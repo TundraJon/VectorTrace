@@ -11,7 +11,8 @@
   Theming (from the approved Stage 0 mockup):
   - Theme-level tokens (fonts, radius, spacing, touch target, icon stroke) live on [data-theme].
   - Mode-level tokens (UI + canvas colors) live on [data-theme][data-mode].
-  - Both attributes sit on <html>. Until Stage 1B adds Settings controls, the URL picks the look:
+  - Both attributes sit on <html>, driven by the saved settings (Settings panel, Stage 1B). For testing and
+    screenshots the URL can override them without saving:
       ?theme=blueprint-cyanotype|sage-botanical&mode=light|dark
   - Components read only var(--vt-*). Canvas drawing reads the same variables via getComputedStyle.
 
@@ -119,6 +120,7 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 
 /* Settings panel (shell only; contents arrive in Stage 1B). Sits behind the bars (z-index -1) and slides down. */
 .settings{position:absolute;left:0;right:0;top:100%;z-index:-1;padding:var(--vt-space-4);
+  display:flex;flex-direction:column;max-height:72vh;max-height:72dvh;
   background:var(--vt-surface);border-bottom:1px solid var(--vt-border);
   transform:translateY(-100%);visibility:hidden;transition:transform .22s ease,visibility 0s linear .22s}
 .settings.open{transform:none;visibility:visible;transition:transform .22s ease,visibility 0s}
@@ -149,6 +151,48 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 .rng input::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:24px;height:24px;margin-top:-10px;border-radius:min(var(--vt-radius),12px);background:var(--vt-accent);border:2px solid var(--vt-bg);box-shadow:0 0 0 1px var(--vt-accent)}
 .rng input::-moz-range-thumb{width:20px;height:20px;border-radius:min(var(--vt-radius),12px);background:var(--vt-accent);border:2px solid var(--vt-bg);box-shadow:0 0 0 1px var(--vt-accent)}
 
+/* ---------- Settings panel contents (Stage 1B) ---------- */
+/* The panel caps at ~72% of the screen; the body scrolls inside it so every group fits on a small phone. */
+.settings-body{overflow-x:hidden;overflow-y:auto;min-height:0;overscroll-behavior:contain;margin:var(--vt-space-2) -4px 0;padding:0 4px}
+/* The 4px side padding (offset by the negative margin) leaves room for the 2px hit-zone ring of controls that sit flush
+   with the panel edge; without it the scroll container clips that ring and the overflow adds a sideways scroll. */
+.sec{display:flex;flex-direction:column;gap:var(--vt-space-3);padding:var(--vt-space-4) 0;border-top:1px solid var(--vt-border)}
+.sec:first-child{border-top:0;padding-top:var(--vt-space-2)}
+.sec h4{margin:0;font:600 11px var(--vt-font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--vt-ink-muted)}
+.srow{display:flex;align-items:center;justify-content:space-between;gap:var(--vt-space-3);min-height:var(--vt-hit-min)}
+.dim{opacity:.45}
+.pair .num:disabled,.pair .rng input:disabled{cursor:not-allowed}
+/* On/off switch: the button is the hit target; the knob is its ::before (::after is reserved for the hit zone). */
+.sw{position:relative;width:56px;height:var(--vt-touch-target);padding:0;border:1px solid var(--vt-border);border-radius:var(--vt-radius);background:var(--vt-bg);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.sw::before{content:"";position:absolute;top:3px;left:3px;width:calc(var(--vt-touch-target) - 8px);height:calc(var(--vt-touch-target) - 8px);border-radius:calc(var(--vt-radius) / 2);background:var(--vt-ink-muted)}
+.sw[aria-checked="true"]{background:var(--vt-accent);border-color:var(--vt-accent)}
+.sw[aria-checked="true"]::before{left:auto;right:3px;background:var(--vt-accent-text)}
+.sw:focus-visible{outline:2px solid var(--vt-accent);outline-offset:2px}
+/* Segmented choice: separate buttons with real gaps so 44px hit zones never overlap. */
+.seg{display:flex;flex-wrap:wrap;gap:var(--vt-space-2)}
+.seg button{min-height:var(--vt-touch-target);padding:0 var(--vt-space-4);border:1px solid var(--vt-border);border-radius:var(--vt-radius);background:var(--vt-surface);color:var(--vt-ink);font:500 14px var(--vt-font-ui);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.seg button[aria-checked="true"]{background:var(--vt-accent);border-color:var(--vt-accent);color:var(--vt-accent-text)}
+.seg button:focus-visible{outline:2px solid var(--vt-accent);outline-offset:2px}
+/* Hex color field: live swatch + text input */
+.hexfield{display:flex;align-items:center;gap:var(--vt-space-3)}
+.hexfield .hexsw{width:var(--vt-touch-target);height:var(--vt-touch-target);flex:none;border:1px solid var(--vt-border);border-radius:var(--vt-radius);background:var(--c,transparent)}
+.hexfield input{width:112px;height:var(--vt-touch-target);padding:0 var(--vt-space-3);background:var(--vt-surface);color:var(--vt-ink);border:1px solid var(--vt-border);border-radius:var(--vt-radius);font:14px var(--vt-font-mono);text-transform:uppercase}
+.hexfield input[aria-invalid="true"]{border-color:#C0392B}
+/* Canvas background options */
+.bgrow{display:flex;flex-wrap:wrap;gap:var(--vt-space-3)}
+.bgcell{display:flex;flex-direction:column;align-items:center;gap:var(--vt-space-1)}
+.bgcell .cap{font-size:11px;color:var(--vt-ink-muted)}
+.bgopt{width:var(--vt-touch-target);height:var(--vt-touch-target);padding:0;border:1px solid var(--vt-border);border-radius:var(--vt-radius);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.bgopt[aria-checked="true"]{box-shadow:inset 0 0 0 2px var(--vt-bg),inset 0 0 0 4px var(--vt-accent)}
+.bgopt:focus-visible{outline:2px solid var(--vt-accent);outline-offset:2px}
+.crow{display:flex;align-items:center;gap:var(--vt-space-3)}
+.crow .hex{flex:1;font:14px var(--vt-font-mono)}
+.bgsw{display:block;width:24px;height:24px;border:1px solid var(--vt-border);border-radius:calc(var(--vt-radius) / 2)}
+/* Quick-cycle background button: just under the tab bar at the right edge; hidden while Settings is open (it would cover the panel's close button). */
+.bgcycle{position:absolute;right:var(--vt-space-3);top:calc(100% + var(--vt-space-3))}
+.settings.open ~ .bgcycle{visibility:hidden}
+.btn[disabled]{opacity:.45;cursor:not-allowed}
+
 /* ---------- Modal (ported from ShipBuilder's name modal, generalized) ---------- */
 .modal{position:fixed;inset:0;z-index:50;display:flex;align-items:center;justify-content:center;padding:var(--vt-space-4);
   background:rgba(0,0,0,.4);opacity:0;visibility:hidden;transition:opacity .2s ease,visibility 0s linear .2s}
@@ -169,6 +213,7 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
   <symbol id="i-load" viewBox="0 0 24 24"><path d="M4 16v4h16v-4M12 4v12M7 9l5-5 5 5"/></symbol>
   <symbol id="i-trace" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/></symbol>
@@ -198,8 +243,9 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
       <h3>Settings</h3>
       <button class="btn btn-icon btn-ghost hit" id="btn-settings-close" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
-    <p class="sub">Settings options arrive in Stage 1B.</p>
+    <div class="settings-body" id="settings-body"></div>
   </section>
+  <button class="btn btn-icon hit bgcycle" id="btn-bgcycle" aria-label="Cycle canvas background"><span class="bgsw" id="bgcycle-sw"></span></button>
 </header>
 
 <section class="sheet" id="sheet" aria-live="polite">
@@ -249,15 +295,26 @@ const lastTouch = { x: 0, y: 0, dist: 0, midX: 0, midY: 0 };
 /* Values behind the stats strip. Later stages update these as points, colors and layers appear. */
 const appState = { canvasW: 400, canvasH: 300, ptsSelected: null, ptsTotal: 0, colors: 0, layers: 0 };
 let srcImg = null;
+let settings = null; /* filled by loadSettings() in Init; shape documented under DEFAULT_SETTINGS */
 
 /* =====================================================================================
-   Theme from URL (temporary until the Settings panel gets theme controls in 1B)
+   Appearance: theme + mode attributes on <html>
    ===================================================================================== */
-function applyThemeFromUrl() {
+function applyAppearance() {
+  root.setAttribute('data-theme', settings.theme);
+  root.setAttribute('data-mode', settings.mode);
+  /* Theme spacing differs (compact vs comfortable), so the top bars can change height. */
+  measureWorkspace();
+  render();
+}
+
+/* ?theme= and ?mode= override the saved look for testing and screenshots. They change the in-memory settings only;
+   nothing is written until the user changes a setting themselves. */
+function applyUrlOverride() {
   const q = new URLSearchParams(location.search);
   const t = q.get('theme'), m = q.get('mode');
-  if (THEMES.indexOf(t) > -1) root.setAttribute('data-theme', t);
-  if (MODES.indexOf(m) > -1) root.setAttribute('data-mode', m);
+  if (THEMES.indexOf(t) > -1) settings.theme = t;
+  if (MODES.indexOf(m) > -1) settings.mode = m;
 }
 
 /* =====================================================================================
@@ -319,12 +376,32 @@ function resizeCanvas() {
   render();
 }
 
+/* Checker tile is cached per device-pixel-ratio: 12 CSS px squares, white and light gray. */
+let checkerCache = { dpr: 0, pattern: null };
+function checkerPattern(dpr) {
+  if (checkerCache.dpr === dpr && checkerCache.pattern) return checkerCache.pattern;
+  const sq = Math.max(1, Math.round(12 * dpr));
+  const t = document.createElement('canvas');
+  t.width = t.height = sq * 2;
+  const c = t.getContext('2d');
+  c.fillStyle = '#ffffff'; c.fillRect(0, 0, sq * 2, sq * 2);
+  c.fillStyle = '#cfcfcf'; c.fillRect(sq, 0, sq, sq); c.fillRect(0, sq, sq, sq);
+  checkerCache = { dpr: dpr, pattern: ctx.createPattern(t, 'repeat') };
+  return checkerCache.pattern;
+}
+
+/* Viewport background comes from the canvas-background setting: black, white, checker, or a custom hex. It is
+   independent of the app theme (Sec 13). */
+function fillViewportBackground(dpr) {
+  const bg = settings.canvasBg;
+  ctx.fillStyle = bg === 'checker' ? checkerPattern(dpr) : bg === 'black' ? '#000000' : bg === 'white' ? '#ffffff' : bg;
+  ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+}
+
 function render() {
   const dpr = canvasEl.width / (canvasEl.clientWidth || 1);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
-  /* Viewport background: white in light mode, near-black in dark. The Black/White/Checker choice is Stage 1B. */
-  ctx.fillStyle = root.getAttribute('data-mode') === 'dark' ? '#0b0b0c' : '#ffffff';
-  ctx.fillRect(0, 0, canvasEl.width, canvasEl.height);
+  fillViewportBackground(dpr);
   if (!srcImg) return;
   /* Same math as screenToImage/imageToScreen, expressed as one canvas matrix. */
   const k = dpr * view.scale;
@@ -462,6 +539,7 @@ scrimEl.addEventListener('click', function () { setSettingsOpen(false); });
    ===================================================================================== */
 function createSliderPair(opts) {
   const min = opts.min, max = opts.max, step = opts.step || 1;
+  const snap = opts.snap || null; /* optional: maps any value to the nearest allowed one (e.g. auto-save minutes) */
   const decimals = (String(step).split('.')[1] || '').length;
   const fmt = function (v) { return decimals ? Number(v).toFixed(decimals) : String(Math.round(v)); };
   const wrap = document.createElement('div');
@@ -476,16 +554,37 @@ function createSliderPair(opts) {
   rng.setAttribute('aria-label', (opts.label || 'Value') + ' slider');
   num.setAttribute('aria-label', (opts.label || 'Value') + ' value');
   function clamp(v) { return Math.min(max, Math.max(min, v)); }
-  function set(v) { v = clamp(v); rng.value = v; num.value = fmt(v); }
+  /* Values land on the step grid (the range input rounds silently, so without this the box could say 3.2 while the
+     slider and the saved value say 3). The optional snap (e.g. auto-save minutes) runs FIRST, on the raw value, so a
+     typed 2.9 snaps to its nearest allowed minute; its results already sit on the grid. */
+  function onGrid(v) { return parseFloat((Math.round((v - min) / step) * step + min).toFixed(decimals + 2)); }
+  function norm(v) { v = clamp(v); if (snap) v = clamp(snap(v)); return clamp(onGrid(v)); }
+  function set(v) { v = norm(v); rng.value = v; num.value = fmt(v); }
   set(opts.value !== undefined ? opts.value : min);
-  rng.addEventListener('input', function () { num.value = fmt(rng.value); if (opts.onChange) opts.onChange(parseFloat(rng.value)); });
-  num.addEventListener('input', function () { const v = parseFloat(num.value); if (!isNaN(v)) { rng.value = clamp(v); if (opts.onChange) opts.onChange(clamp(v)); } });
+  rng.addEventListener('input', function () {
+    const v = norm(parseFloat(rng.value));
+    rng.value = v; num.value = fmt(v);
+    if (opts.onChange) opts.onChange(v);
+  });
+  /* Typing: the slider follows live. With a snap function the callback waits for commit, so typing "1" on the way
+     to "15" doesn't briefly apply 1. */
+  num.addEventListener('input', function () {
+    const v = parseFloat(num.value);
+    if (isNaN(v)) return;
+    rng.value = norm(v);
+    if (!snap && opts.onChange) opts.onChange(norm(v));
+  });
   num.addEventListener('change', function () {
     const v = parseFloat(num.value);
     set(isNaN(v) ? parseFloat(rng.value) : v);
     if (opts.onChange) opts.onChange(parseFloat(rng.value));
   });
-  return { el: wrap, get: function () { return parseFloat(rng.value); }, set: set };
+  return {
+    el: wrap,
+    get: function () { return parseFloat(rng.value); },
+    set: set,
+    setDisabled: function (d) { rng.disabled = num.disabled = !!d; wrap.classList.toggle('dim', !!d); }
+  };
 }
 
 /* =====================================================================================
@@ -533,10 +632,313 @@ document.getElementById('modal-cancel').addEventListener('click', cancelModal);
 });
 
 /* =====================================================================================
+   Settings: model, validation, persistence (Sec 13)
+   ===================================================================================== */
+const SETTINGS_KEY = 'vt-settings-v1';
+const BG_BUILTIN = ['black', 'white', 'checker'];
+const MAX_CUSTOM_BGS = 5;
+const SIDES = ['left', 'right'];
+const SYMMETRY_MODES = ['vertical', 'horizontal', 'both'];
+
+/* Most of these have no feature to act on yet; they are stored now so later stages just read them:
+   toolStripSide, strokeColor, strokeWidth, fillOn, strokeOn -> Stage 5/6; autoSaveOn/autoSaveMinutes -> Stage 2;
+   symmetryMode -> Stage 6. canvasBg, theme and mode apply live today.
+   canvasBg is 'black' | 'white' | 'checker' | '#RRGGBB' (a custom preset). Sec 13 puts custom presets in the project file;
+   until projects exist (Stage 2 / 7) they live here and act as the carry-forward set for new projects. */
+const DEFAULT_SETTINGS = {
+  toolStripSide: 'right',
+  strokeColor: '#000000',
+  strokeWidth: 2,
+  fillOn: true,
+  strokeOn: true,
+  autoSaveOn: true,
+  autoSaveMinutes: 5,
+  canvasBg: 'white',
+  customBgs: [],
+  symmetryMode: 'vertical',
+  theme: 'blueprint-cyanotype',
+  mode: 'light'
+};
+
+/* Accepts "#abc", "abc", "#aabbcc", "aabbcc" in any case; returns "#AABBCC" or null. One normalizer for every color field. */
+function normalizeHex(str) {
+  if (typeof str !== 'string') return null;
+  let h = str.trim().replace(/^#/, '');
+  if (/^[0-9a-fA-F]{3}$/.test(h)) h = h.split('').map(function (c) { return c + c; }).join('');
+  return /^[0-9a-fA-F]{6}$/.test(h) ? '#' + h.toUpperCase() : null;
+}
+
+/* Auto-save snaps to 1 minute, then 5-minute steps up to 30 (Sec 13). */
+function snapAutoSave(v) {
+  v = parseFloat(v);
+  if (isNaN(v)) return null;
+  if (v < 3) return 1;
+  return Math.min(30, Math.max(5, Math.round(v / 5) * 5));
+}
+
+/* Builds a complete, valid settings object from whatever was in storage. Every field is checked on its own, so one bad
+   value only resets that field. */
+function sanitizeSettings(raw) {
+  const d = DEFAULT_SETTINGS, r = (raw && typeof raw === 'object') ? raw : {};
+  const out = {};
+  out.toolStripSide = SIDES.indexOf(r.toolStripSide) > -1 ? r.toolStripSide : d.toolStripSide;
+  out.strokeColor = normalizeHex(r.strokeColor) || d.strokeColor;
+  const sw = parseFloat(r.strokeWidth);
+  out.strokeWidth = isNaN(sw) ? d.strokeWidth : Math.min(50, Math.max(0.5, Math.round(sw * 2) / 2));
+  out.fillOn = typeof r.fillOn === 'boolean' ? r.fillOn : d.fillOn;
+  out.strokeOn = typeof r.strokeOn === 'boolean' ? r.strokeOn : d.strokeOn;
+  out.autoSaveOn = typeof r.autoSaveOn === 'boolean' ? r.autoSaveOn : d.autoSaveOn;
+  out.autoSaveMinutes = snapAutoSave(r.autoSaveMinutes) || d.autoSaveMinutes;
+  const customs = [];
+  (Array.isArray(r.customBgs) ? r.customBgs : []).forEach(function (h) {
+    const n = normalizeHex(h);
+    if (n && customs.indexOf(n) === -1 && customs.length < MAX_CUSTOM_BGS) customs.push(n);
+  });
+  out.customBgs = customs;
+  const bg = r.canvasBg;
+  out.canvasBg = (BG_BUILTIN.indexOf(bg) > -1 || customs.indexOf(bg) > -1) ? bg : d.canvasBg; /* a missing preset falls back to white */
+  out.symmetryMode = SYMMETRY_MODES.indexOf(r.symmetryMode) > -1 ? r.symmetryMode : d.symmetryMode;
+  out.theme = THEMES.indexOf(r.theme) > -1 ? r.theme : d.theme;
+  out.mode = MODES.indexOf(r.mode) > -1 ? r.mode : d.mode;
+  return out;
+}
+
+/* localStorage can throw (private window, blocked site data) or hold junk, so reads and writes never trust it. */
+function loadSettings() {
+  try {
+    const raw = localStorage.getItem(SETTINGS_KEY);
+    return sanitizeSettings(raw ? JSON.parse(raw) : null);
+  } catch (e) { return sanitizeSettings(null); }
+}
+function saveSettings() {
+  try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* non-fatal: settings just won't persist */ }
+}
+function setSetting(key, value) { settings[key] = value; saveSettings(); }
+
+/* =====================================================================================
+   Reusable settings controls (each returns { el, get, set } so the panel and later screens share them)
+   ===================================================================================== */
+/* On/off switch. */
+function createSwitch(opts) {
+  const row = document.createElement('div');
+  row.className = 'srow';
+  const lab = document.createElement('span');
+  lab.textContent = opts.label;
+  const btn = document.createElement('button');
+  btn.type = 'button'; btn.className = 'sw hit';
+  btn.setAttribute('role', 'switch'); btn.setAttribute('aria-label', opts.label);
+  row.appendChild(lab); row.appendChild(btn);
+  let on = !!opts.value;
+  function set(v) { on = !!v; btn.setAttribute('aria-checked', on ? 'true' : 'false'); }
+  set(on);
+  btn.addEventListener('click', function () { set(!on); if (opts.onChange) opts.onChange(on); });
+  return { el: row, get: function () { return on; }, set: set };
+}
+
+/* Segmented radio choice: opts.options = [{ value, label }]. */
+function createSegmented(opts) {
+  const wrap = document.createElement('div');
+  if (opts.label) { const l = document.createElement('div'); l.className = 'sub'; l.style.marginBottom = 'var(--vt-space-2)'; l.textContent = opts.label; wrap.appendChild(l); }
+  const seg = document.createElement('div');
+  seg.className = 'seg'; seg.setAttribute('role', 'radiogroup'); seg.setAttribute('aria-label', opts.label || 'Choice');
+  wrap.appendChild(seg);
+  const buttons = opts.options.map(function (o) {
+    const b = document.createElement('button');
+    b.type = 'button'; b.className = 'hit'; b.setAttribute('role', 'radio'); b.textContent = o.label; b.setAttribute('data-v', o.value);
+    seg.appendChild(b);
+    return b;
+  });
+  let value = opts.value;
+  function set(v) { value = v; buttons.forEach(function (b) { b.setAttribute('aria-checked', b.getAttribute('data-v') === v ? 'true' : 'false'); }); }
+  set(value);
+  buttons.forEach(function (b) { b.addEventListener('click', function () { set(b.getAttribute('data-v')); if (opts.onChange) opts.onChange(value); }); });
+  return { el: wrap, get: function () { return value; }, set: set };
+}
+
+/* Hex color field with a live swatch. A valid entry commits on Enter or blur (onCommit); an invalid one reverts.
+   read() returns the normalized text currently typed (or null), for flows that commit through their own button. */
+function createHexField(opts) {
+  const wrap = document.createElement('div');
+  wrap.innerHTML =
+    (opts.label ? '<div class="sub" style="margin-bottom:var(--vt-space-2)"></div>' : '') +
+    '<div class="hexfield"><span class="hexsw"></span><label class="hit-pad"><input type="text" maxlength="7" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="#RRGGBB"></label></div>';
+  if (opts.label) wrap.firstChild.textContent = opts.label;
+  const sw = wrap.querySelector('.hexsw'), inp = wrap.querySelector('input');
+  inp.setAttribute('aria-label', opts.label || 'Hex color');
+  let committed = '';
+  function paint() { const n = normalizeHex(inp.value); sw.style.setProperty('--c', n || 'transparent'); inp.setAttribute('aria-invalid', (inp.value.trim() && !n) ? 'true' : 'false'); }
+  function set(v) { committed = normalizeHex(v) || ''; inp.value = committed; paint(); }
+  set(opts.value || '');
+  inp.addEventListener('input', paint);
+  inp.addEventListener('change', function () {
+    const n = normalizeHex(inp.value);
+    if (n) { committed = n; inp.value = n; paint(); if (opts.onCommit) opts.onCommit(n); }
+    else { inp.value = committed; paint(); }
+  });
+  inp.addEventListener('keydown', function (e) { if (e.key === 'Enter') inp.blur(); });
+  return {
+    el: wrap,
+    get: function () { return committed; },
+    read: function () { return normalizeHex(inp.value); },
+    set: set,
+    clear: function () { set(''); },
+    markInvalid: function () { inp.setAttribute('aria-invalid', 'true'); }
+  };
+}
+
+/* =====================================================================================
+   Canvas background: black / white / checker / up to 5 custom hex presets, plus the quick-cycle button
+   ===================================================================================== */
+const CHECKER_CSS = 'conic-gradient(#cfcfcf 25%, #ffffff 0 50%, #cfcfcf 0 75%, #ffffff 0) 0 0 / 12px 12px';
+function bgCss(bg) { return bg === 'checker' ? CHECKER_CSS : bg === 'black' ? '#000000' : bg === 'white' ? '#ffffff' : bg; }
+function bgLabel(bg) { return bg === 'checker' ? 'Checker' : bg === 'black' ? 'Black' : bg === 'white' ? 'White' : bg; }
+function bgOrder() { return BG_BUILTIN.concat(settings.customBgs); } /* Black, White, Checker, Custom 1, Custom 2 ... (Sec 13) */
+
+const ui = {}; /* live control handles, filled by buildSettings() */
+
+function updateBgCycleButton() {
+  document.getElementById('bgcycle-sw').style.background = bgCss(settings.canvasBg);
+  document.getElementById('btn-bgcycle').setAttribute('aria-label', 'Canvas background: ' + bgLabel(settings.canvasBg) + '. Tap to change');
+}
+
+function setBackground(bg) {
+  settings.canvasBg = bg;
+  saveSettings();
+  render();
+  renderBgLists();
+  updateBgCycleButton();
+}
+
+function cycleBackground() {
+  const order = bgOrder();
+  setBackground(order[(order.indexOf(settings.canvasBg) + 1) % order.length]);
+}
+
+function addCustomBg(hex) {
+  if (!hex) return false;
+  if (settings.customBgs.indexOf(hex) > -1) { setBackground(hex); return true; } /* already a preset: just select it */
+  if (settings.customBgs.length >= MAX_CUSTOM_BGS) return false;
+  settings.customBgs.push(hex);
+  saveSettings();
+  renderBgLists();
+  return true;
+}
+
+function deleteCustomBg(hex) {
+  const i = settings.customBgs.indexOf(hex);
+  if (i === -1) return;
+  settings.customBgs.splice(i, 1);
+  if (settings.canvasBg === hex) { settings.canvasBg = 'white'; render(); } /* deleting the active preset falls back to white */
+  saveSettings();
+  renderBgLists();
+  updateBgCycleButton();
+}
+
+function bgOptionButton(bg) {
+  const b = document.createElement('button');
+  b.type = 'button'; b.className = 'bgopt hit'; b.setAttribute('role', 'radio');
+  b.setAttribute('aria-label', bgLabel(bg)); b.setAttribute('aria-checked', settings.canvasBg === bg ? 'true' : 'false');
+  b.style.background = bgCss(bg);
+  b.addEventListener('click', function () { setBackground(bg); });
+  return b;
+}
+
+/* Rebuilds the built-in row, the custom rows and the Add button state. The Add field itself is left alone so typed text survives. */
+function renderBgLists() {
+  const builtins = document.getElementById('bg-builtins'), customs = document.getElementById('bg-customs');
+  builtins.innerHTML = '';
+  BG_BUILTIN.forEach(function (bg) {
+    const cell = document.createElement('div'); cell.className = 'bgcell';
+    const cap = document.createElement('span'); cap.className = 'cap'; cap.textContent = bgLabel(bg);
+    cell.appendChild(bgOptionButton(bg)); cell.appendChild(cap); builtins.appendChild(cell);
+  });
+  customs.innerHTML = '';
+  settings.customBgs.forEach(function (hex) {
+    const row = document.createElement('div'); row.className = 'crow';
+    const hx = document.createElement('span'); hx.className = 'hex'; hx.textContent = hex;
+    const del = document.createElement('button');
+    del.type = 'button'; del.className = 'btn btn-icon btn-ghost hit'; del.setAttribute('aria-label', 'Delete ' + hex);
+    del.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#i-trash"/></svg>';
+    del.addEventListener('click', function () { deleteCustomBg(hex); });
+    row.appendChild(bgOptionButton(hex)); row.appendChild(hx); row.appendChild(del); customs.appendChild(row);
+  });
+  const full = settings.customBgs.length >= MAX_CUSTOM_BGS;
+  document.getElementById('bg-add').disabled = full;
+  document.getElementById('bg-count').textContent = settings.customBgs.length + ' of ' + MAX_CUSTOM_BGS + ' custom';
+}
+
+/* =====================================================================================
+   Settings panel contents, in the order of spec Sec 13
+   ===================================================================================== */
+function settingsSection(title) {
+  const s = document.createElement('section'); s.className = 'sec';
+  const h = document.createElement('h4'); h.textContent = title; s.appendChild(h);
+  return s;
+}
+
+function buildSettings() {
+  const body = document.getElementById('settings-body');
+
+  const drawing = settingsSection('Drawing defaults');
+  ui.toolSide = createSegmented({ label: 'Tool strip side', options: [{ value: 'left', label: 'Left' }, { value: 'right', label: 'Right' }], value: settings.toolStripSide,
+    onChange: function (v) { setSetting('toolStripSide', v); } });
+  ui.strokeColor = createHexField({ label: 'Default stroke color', value: settings.strokeColor, onCommit: function (v) { setSetting('strokeColor', v); } });
+  ui.strokeWidth = createSliderPair({ label: 'Default stroke width', min: 0.5, max: 50, step: 0.5, value: settings.strokeWidth, onChange: function (v) { setSetting('strokeWidth', v); } });
+  ui.fillOn = createSwitch({ label: 'Default fill', value: settings.fillOn, onChange: function (v) { setSetting('fillOn', v); } });
+  ui.strokeOn = createSwitch({ label: 'Default stroke', value: settings.strokeOn, onChange: function (v) { setSetting('strokeOn', v); } });
+  [ui.toolSide, ui.strokeColor, ui.strokeWidth, ui.fillOn, ui.strokeOn].forEach(function (c) { drawing.appendChild(c.el); });
+
+  const auto = settingsSection('Auto-save');
+  ui.autoOn = createSwitch({ label: 'Auto-save', value: settings.autoSaveOn, onChange: function (v) { setSetting('autoSaveOn', v); ui.autoMin.setDisabled(!v); } });
+  ui.autoMin = createSliderPair({ label: 'Interval (minutes)', min: 1, max: 30, step: 1, snap: snapAutoSave, value: settings.autoSaveMinutes, onChange: function (v) { setSetting('autoSaveMinutes', v); } });
+  ui.autoMin.setDisabled(!settings.autoSaveOn);
+  auto.appendChild(ui.autoOn.el); auto.appendChild(ui.autoMin.el);
+
+  const canvas = settingsSection('Canvas background');
+  const builtins = document.createElement('div'); builtins.className = 'bgrow'; builtins.id = 'bg-builtins';
+  const customs = document.createElement('div'); customs.id = 'bg-customs'; customs.style.cssText = 'display:flex;flex-direction:column;gap:var(--vt-space-2)';
+  const addRow = document.createElement('div'); addRow.className = 'crow'; addRow.style.flexWrap = 'wrap';
+  ui.bgHex = createHexField({ label: 'Add custom color' });
+  const add = document.createElement('button');
+  add.type = 'button'; add.id = 'bg-add'; add.className = 'btn hit'; add.textContent = 'Add';
+  add.addEventListener('click', function () {
+    const hx = ui.bgHex.read();
+    if (!hx) { ui.bgHex.markInvalid(); return; }
+    if (addCustomBg(hx)) ui.bgHex.clear();
+  });
+  const count = document.createElement('span'); count.id = 'bg-count'; count.className = 'sub';
+  addRow.appendChild(ui.bgHex.el); addRow.appendChild(add);
+  canvas.appendChild(builtins); canvas.appendChild(customs); canvas.appendChild(addRow); canvas.appendChild(count);
+
+  const sym = settingsSection('Symmetry axis mode');
+  ui.symmetry = createSegmented({ label: 'Axis', options: [{ value: 'vertical', label: 'Vertical' }, { value: 'horizontal', label: 'Horizontal' }, { value: 'both', label: 'Horizontal / Vertical' }], value: settings.symmetryMode,
+    onChange: function (v) { setSetting('symmetryMode', v); } });
+  const symNote = document.createElement('div'); symNote.className = 'sub'; symNote.textContent = 'Horizontal / Vertical snaps to 0° or 90° within 44°.';
+  sym.appendChild(ui.symmetry.el); sym.appendChild(symNote);
+
+  const look = settingsSection('App theme');
+  ui.mode = createSegmented({ label: 'Mode', options: [{ value: 'light', label: 'Light' }, { value: 'dark', label: 'Dark' }], value: settings.mode,
+    onChange: function (v) { setSetting('mode', v); applyAppearance(); } });
+  ui.theme = createSegmented({ label: 'Theme', options: [{ value: 'blueprint-cyanotype', label: 'Blueprint Cyanotype' }, { value: 'sage-botanical', label: 'Sage Botanical' }], value: settings.theme,
+    onChange: function (v) { setSetting('theme', v); applyAppearance(); } });
+  look.appendChild(ui.mode.el); look.appendChild(ui.theme.el);
+
+  [drawing, auto, canvas, sym, look].forEach(function (sec) { body.appendChild(sec); });
+  renderBgLists();
+  updateBgCycleButton();
+}
+
+document.getElementById('btn-bgcycle').addEventListener('click', cycleBackground);
+
+/* =====================================================================================
    Init
    ===================================================================================== */
-applyThemeFromUrl();
+settings = loadSettings();
+applyUrlOverride();
+root.setAttribute('data-theme', settings.theme);
+root.setAttribute('data-mode', settings.mode);
 updateStats();
+buildSettings();
 selectTab(0);
 window.addEventListener('resize', resizeCanvas);
 resizeCanvas();

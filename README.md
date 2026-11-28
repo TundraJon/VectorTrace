@@ -3,43 +3,7 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-**Not yet authorized.** Stage 1B — Settings Panel and Persistence
-
-Goal: fill the Stage 1A settings shell with every setting in spec Sec 13, apply the ones that have something to act on today (theme, mode, canvas background), and keep all of them across reloads. Edits `index.html`. Covers the Planner's Stage 1 Settings items.
-
-From the spec (Sec 13, in the spec's order):
-- Tool strip side: Left / Right toggle. Default Right.
-- Default stroke color: customizable, applies to new shapes. Default Black.
-- Default stroke width: slider + number input. Default 2.
-- Default fill on/off: toggle. Default ON.
-- Default stroke on/off: toggle. Default ON.
-- Auto-save interval: slider + number input, 1-30 minutes. Snaps to 5-minute steps from 5 to 30 (5, 10, 15, 20, 25, 30); 1 minute available as the low end. Default 5. Plus an on/off toggle that disables auto-save entirely.
-- Canvas background: Black, White, Checker, plus up to 5 custom hex presets. Each custom preset shows its hex code under its swatch and has a delete button. Quick-cycle button outside Settings: Black, White, Checker, Custom 1, Custom 2, and so on.
-- Symmetry axis mode: three radio options. Vertical, Horizontal, Horizontal/Vertical (drag freely, snaps to 0° or 90° within a fixed 44° tolerance, no slider). No free-angle mode.
-- App theme: Dark / Light toggle for the UI chrome only, independent of the canvas background.
-- App theme choice: Blueprint Cyanotype / Sage Botanical (new; not in Sec 13; Planner Stage 1).
-- Tap tolerance stays fixed and is not a setting (Sec 13 "Explicitly NOT Settings"); `TAP_TOLERANCE_PX` already exists from 1A.
-
-Persistence:
-- One `settings` object saved to localStorage as JSON. Every read and write wrapped in try/catch (CLAUDE.md). Each field is validated on load (type, range, allowed values); anything invalid falls back to its default. Corrupt or blocked storage means defaults and the app still runs.
-- Changes apply immediately: theme, mode and canvas background redraw live. Settings with no feature to act on yet (tool strip side, stroke defaults, auto-save, symmetry mode) are stored only; their features arrive in Stages 2, 5 and 6.
-
-Reusable components (built once, used by every group):
-- `createSwitch()` on/off toggle, `createSegmented()` for Left/Right, Dark/Light, theme choice and the three symmetry radios, `createHexField()` (hex text field with live swatch and validation, accepts `#RGB` or `#RRGGBB`, normalizes to uppercase `#RRGGBB`) used for both the default stroke color and adding custom backgrounds.
-- `createSliderPair()` gains an optional `snap(value)` function so the auto-save slider and number box can snap to 1, 5, 10 ... 30.
-- All controls are 40px visual with 44px hit zones.
-
-*(Added by Claude. Change before authorizing if wanted.)*
-- Defaults the spec leaves open: canvas background White; symmetry mode Vertical; app theme Light with Blueprint Cyanotype (spec says "TBD when visual design is defined"); stroke width range 0.5 to 50 in steps of 0.5.
-- Canvas background, custom presets and the selected background are stored in the same localStorage object for now. Sec 13 says they belong inside the project file, but there are no projects until Stage 2 (and the JONP format in Stage 7), so they move there when those stages are built. They behave as the carry-forward set for new projects.
-- Quick-cycle button: a floating 40px button at the right edge just below the tab bar, showing a swatch of the current background. Alternative: in the stats strip (tight at 360px wide).
-- Checker is drawn on the canvas as 12px squares of white and light gray.
-- Deleting the selected custom preset switches the background to White. The Add button disables at 5 presets.
-- The 1A tie between viewport background and mode is replaced by this setting; the `?theme=` and `?mode=` URL parameters stay as a non-saving override for testing and screenshots.
-- The settings panel gets a max height of about 72% of the screen and scrolls inside, so all groups fit at 360px wide.
-- No "Reset to defaults" button (not in the spec); listed as a proposal.
-
-Verification plan: drive the real page. 0 JS errors; every setting changes, saves and restores after a reload; theme, mode and background apply live in all four looks; auto-save snapping table (1, 2, 3, 7, 12, 29, 31, typed values); hex validation cases; add up to 5 presets, delete one, delete the selected one; quick-cycle order including customs; corrupt JSON and blocked storage fall back to defaults without errors; settings panel scrolls at 360x640; hit areas for every control; screenshots of the open panel in the four looks.
+_Empty — nothing here yet._
 
 ## Build Planner
 
@@ -165,7 +129,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [ ] Sage layer names can truncate at 360px wide ("Horizo…" for "Horizon line"); row has little room at that width (seen in Stage 0 mockup)
 - [x] Tab bar position: spec Sec 2 says tabs "across the top"; the approved Stage 0 mockup showed them at the bottom. Resolved by user: tabs on top (built in 1A)
 - [ ] Sec 13 puts custom canvas-background presets inside the project file, but there are no projects until Stage 2 (JONP in Stage 7). Queue 1B keeps them in localStorage for now
-- [ ] Sec 13 leaves defaults open for canvas background, symmetry mode and stroke-width range, and says app theme default is "TBD when visual design is defined"; Queue 1B proposes values
+- [x] Sec 13 leaves defaults open for canvas background, symmetry mode and stroke-width range, and says app theme default is "TBD when visual design is defined"; Queue 1B proposes values. Resolved: built in 1B with the proposed values (user authorized the build)
 
 ## Build Log
 
@@ -206,3 +170,17 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - Not built: mouse drag and wheel zoom. Touch only, like ShipBuilder; desktop pan/zoom is a proposal. `touchcancel` is handled like `touchend` (ShipBuilder did not).
 - Verification: Playwright against the real file on a touch-emulated phone, synthetic finger gestures through CDP, 74/74 checks. Stats text and state updates; tabs on top, viewport fills the screen behind the panels; tab switches have no transition; settings opens and closes from all 4 tabs; image fitted and centered, red/blue pixels land where expected; one-finger pan moves by exactly the finger delta; pinch doubles and halves zoom and keeps the midpoint fixed; lifting one finger mid-pinch causes no jump; 90° rotation and transform round-trip; slider pair sync, clamp and 44px wrappers; modal Enter, Escape, Cancel, OK and multiline; hit areas for every control with the panel closed and open; all four looks match their tokens and use Plex; 360px has no horizontal scroll and a one-row stats strip; 0 JS errors; 0 failed requests. Screenshots checked for the four looks, settings open, and 360px. Several early failures were test mistakes (CDP touch semantics, a hidden control counted, thresholds), not app bugs.
 - Needs a real-device check: pan and pinch feel and smoothness with a large (12 MP) photo; memory use on big images; `dvh` and safe-area padding on Android WebView and notched phones; Plex rendering in WebView; settings slide smoothness; the file picker on Android (gallery and camera); modal keyboard behavior on mobile; thumb reach for tabs at the top.
+
+### 4. Stage 1B — Settings panel and persistence
+- [x] `index.html`: settings model `DEFAULT_SETTINGS`, `sanitizeSettings()`, `loadSettings()`, `saveSettings()`, `setSetting()`; one JSON object in localStorage key `vt-settings-v1`, every field validated on its own, every storage access in try/catch
+- [x] Panel contents from `buildSettings()` in Sec 13 order: Drawing defaults (tool strip side, stroke color, stroke width, fill, stroke), Auto-save (on/off + interval), Canvas background, Symmetry axis mode, App theme (mode + theme choice). The body scrolls inside a panel capped at 72% of the screen
+- [x] Reusable controls: `createSwitch()`, `createSegmented()`, `createHexField()` with `normalizeHex()` (accepts `#RGB` / `#RRGGBB`, any case); `createSliderPair()` gained `snap`, `setDisabled()` and step-grid rounding
+- [x] Auto-save: `snapAutoSave()` gives 1 minute, then 5-minute steps to 30; typing applies only on commit, dragging snaps live; the toggle disables and dims the interval
+- [x] Canvas background: `fillViewportBackground()`, `checkerPattern()`, `setBackground()`, `cycleBackground()`, `addCustomBg()`, `deleteCustomBg()`, `renderBgLists()`, `updateBgCycleButton()`; up to 5 custom hex presets with hex shown and a delete button; quick-cycle button under the tab bar at the right edge (hidden while Settings is open)
+- [x] Appearance: `applyAppearance()` applies theme and mode live; `applyUrlOverride()` replaces `applyThemeFromUrl()` and no longer saves anything by itself
+- [x] Applied live today: theme, mode, canvas background. Stored only until their features exist: tool strip side, stroke defaults, auto-save (Stage 2), symmetry mode (Stage 6)
+- Behavior choices: a duplicate custom hex selects the existing preset instead of adding a copy; deleting the active preset falls back to white; the 1A tie between viewport background and mode is gone (white by default in both modes)
+- Added by Claude beyond the Queue: captions under the built-in swatches, a one-line note under the symmetry options about the 44° snap, a trash icon in the sprite
+- Findings during verification, fixed in this build: (1) typed values on a slider pair could differ from the saved value because the range input rounds silently; values now land on the step grid, and the snap runs first so 2.9 minutes snaps to 1; (2) the scroll container clipped the 2px hit zone of controls flush with its edges and the overflow added a sideways scroll; fixed with 4px side padding and hidden horizontal overflow
+- Verification: Playwright against the real file, 83/83 new checks plus the full 1A suite again at 74/74 (one 1A expectation updated because the viewport background is now its own setting). Covered: defaults and panel order; every setting changes, saves and restores after a reload; theme and mode apply live and stay independent of the canvas background; hex validation; auto-save snapping table (18 cases), typing without transient values, slider snapping; stroke width grid; background pixels for black, white, checker and a custom color; quick-cycle order including customs and wrap; add, duplicate, 5-preset cap, delete selected and unselected; corrupt JSON, partly invalid JSON and blocked storage all fall back without errors; URL override not saved; panel scroll and reach at 390x844 and 360x640 in both themes; hit areas, no overlapping zones and no sideways scroll; 0 JS errors. Screenshots checked for the panel top and bottom, 360px, and the dark checker look.
+- Needs a real-device check: number and range inputs in Android WebView (decimal keyboard, no spinners); the on-screen keyboard covering the hex fields near the bottom of the panel; scroll feel and overscroll inside the panel; settings surviving the app being killed and reopened; checker scale on a high-density screen; reaching the quick-cycle button with a thumb.
