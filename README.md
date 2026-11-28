@@ -3,7 +3,43 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-_Empty — nothing here yet._
+**Not yet authorized.** Stage 1B — Settings Panel and Persistence
+
+Goal: fill the Stage 1A settings shell with every setting in spec Sec 13, apply the ones that have something to act on today (theme, mode, canvas background), and keep all of them across reloads. Edits `index.html`. Covers the Planner's Stage 1 Settings items.
+
+From the spec (Sec 13, in the spec's order):
+- Tool strip side: Left / Right toggle. Default Right.
+- Default stroke color: customizable, applies to new shapes. Default Black.
+- Default stroke width: slider + number input. Default 2.
+- Default fill on/off: toggle. Default ON.
+- Default stroke on/off: toggle. Default ON.
+- Auto-save interval: slider + number input, 1-30 minutes. Snaps to 5-minute steps from 5 to 30 (5, 10, 15, 20, 25, 30); 1 minute available as the low end. Default 5. Plus an on/off toggle that disables auto-save entirely.
+- Canvas background: Black, White, Checker, plus up to 5 custom hex presets. Each custom preset shows its hex code under its swatch and has a delete button. Quick-cycle button outside Settings: Black, White, Checker, Custom 1, Custom 2, and so on.
+- Symmetry axis mode: three radio options. Vertical, Horizontal, Horizontal/Vertical (drag freely, snaps to 0° or 90° within a fixed 44° tolerance, no slider). No free-angle mode.
+- App theme: Dark / Light toggle for the UI chrome only, independent of the canvas background.
+- App theme choice: Blueprint Cyanotype / Sage Botanical (new; not in Sec 13; Planner Stage 1).
+- Tap tolerance stays fixed and is not a setting (Sec 13 "Explicitly NOT Settings"); `TAP_TOLERANCE_PX` already exists from 1A.
+
+Persistence:
+- One `settings` object saved to localStorage as JSON. Every read and write wrapped in try/catch (CLAUDE.md). Each field is validated on load (type, range, allowed values); anything invalid falls back to its default. Corrupt or blocked storage means defaults and the app still runs.
+- Changes apply immediately: theme, mode and canvas background redraw live. Settings with no feature to act on yet (tool strip side, stroke defaults, auto-save, symmetry mode) are stored only; their features arrive in Stages 2, 5 and 6.
+
+Reusable components (built once, used by every group):
+- `createSwitch()` on/off toggle, `createSegmented()` for Left/Right, Dark/Light, theme choice and the three symmetry radios, `createHexField()` (hex text field with live swatch and validation, accepts `#RGB` or `#RRGGBB`, normalizes to uppercase `#RRGGBB`) used for both the default stroke color and adding custom backgrounds.
+- `createSliderPair()` gains an optional `snap(value)` function so the auto-save slider and number box can snap to 1, 5, 10 ... 30.
+- All controls are 40px visual with 44px hit zones.
+
+*(Added by Claude. Change before authorizing if wanted.)*
+- Defaults the spec leaves open: canvas background White; symmetry mode Vertical; app theme Light with Blueprint Cyanotype (spec says "TBD when visual design is defined"); stroke width range 0.5 to 50 in steps of 0.5.
+- Canvas background, custom presets and the selected background are stored in the same localStorage object for now. Sec 13 says they belong inside the project file, but there are no projects until Stage 2 (and the JONP format in Stage 7), so they move there when those stages are built. They behave as the carry-forward set for new projects.
+- Quick-cycle button: a floating 40px button at the right edge just below the tab bar, showing a swatch of the current background. Alternative: in the stats strip (tight at 360px wide).
+- Checker is drawn on the canvas as 12px squares of white and light gray.
+- Deleting the selected custom preset switches the background to White. The Add button disables at 5 presets.
+- The 1A tie between viewport background and mode is replaced by this setting; the `?theme=` and `?mode=` URL parameters stay as a non-saving override for testing and screenshots.
+- The settings panel gets a max height of about 72% of the screen and scrolls inside, so all groups fit at 360px wide.
+- No "Reset to defaults" button (not in the spec); listed as a proposal.
+
+Verification plan: drive the real page. 0 JS errors; every setting changes, saves and restores after a reload; theme, mode and background apply live in all four looks; auto-save snapping table (1, 2, 3, 7, 12, 29, 31, typed values); hex validation cases; add up to 5 presets, delete one, delete the selected one; quick-cycle order including customs; corrupt JSON and blocked storage fall back to defaults without errors; settings panel scrolls at 360x640; hit areas for every control; screenshots of the open panel in the four looks.
 
 ## Build Planner
 
@@ -128,6 +164,8 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [ ] Touch target 40/44px vs Sec 4 tap tolerance 12-15 px: confirm Sec 4 applies to canvas elements only
 - [ ] Sage layer names can truncate at 360px wide ("Horizo…" for "Horizon line"); row has little room at that width (seen in Stage 0 mockup)
 - [x] Tab bar position: spec Sec 2 says tabs "across the top"; the approved Stage 0 mockup showed them at the bottom. Resolved by user: tabs on top (built in 1A)
+- [ ] Sec 13 puts custom canvas-background presets inside the project file, but there are no projects until Stage 2 (JONP in Stage 7). Queue 1B keeps them in localStorage for now
+- [ ] Sec 13 leaves defaults open for canvas background, symmetry mode and stroke-width range, and says app theme default is "TBD when visual design is defined"; Queue 1B proposes values
 
 ## Build Log
 
