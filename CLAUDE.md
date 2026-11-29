@@ -8,6 +8,7 @@
 - No build or code edit without "go ahead and build it" / "yes, add it". Answers, design talk, "should be fixed", notifications: not permission.
 - Unclear? Ask, wait, build nothing.
 - Bugs and ideas go in Planner/Queue. No unasked fixes, clean-ups, reformatting, or feature changes.
+- Extras I propose go in `PROPOSALS.md` (Open / Done / Set aside; numbered; keep the "Proposed in" line). Add new ones when proposed. Never build them unasked.
 
 ## README build docs (mine)
 - Build Log (append-only, numbered; corrections are new entries), Build Queue (full specs, "Not yet authorized"), Build Planner (ideas).
