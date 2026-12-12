@@ -39,7 +39,7 @@ Per color entry, bottom to top:
 - Timing on a 4 MP frame with 32 colors, worker progress arrives, UI stays responsive.
 - Persistence, Undo, Clear, Out of date label, corrupt data sanitized, 0 JS errors, 390×844 and 360×640 layouts.
 
-**Risk:** biggest build so far. If a phone is too slow at 4 MP, the fallback is a 2 MP trace cap. No hunter benchmark image in the repo, so quality is judged on synthetic images unless you add one.
+**Risk:** biggest build so far. If a phone is too slow at 4 MP, the fallback is a 2 MP trace cap. Hunter benchmark image is in `samples/hunter_benchmark.png` (848×1264); I'll judge quality on it plus the synthetic checks.
 
 ## Build Planner
 
