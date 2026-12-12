@@ -3,7 +3,32 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-_Empty — nothing here yet._
+### P19 — Auto Pick colors (Colors sub-tab) — Not yet authorized
+**Target version:** next build after 4B (no app version number yet). **Depends on P21 (whole-image matching):** auto-picked colors must match everywhere, not by flood fill. Queue P21 first, or build both together.
+
+**What you get** *(Added by Claude. Change before authorizing if wanted.)*
+- Colors sub-tab: an **Auto Pick** button beside Add New Color and Clear All. It opens a small panel in the list slide: **Number of colors** slider + number (2–32, default 8), **Pick** and **Cancel**.
+- Pick fills the list with that many entries, named Color N like any other. Each is a normal entry (rename later, tweak tolerance, delete, Subtract taps). Existing entries stay; the new ones are added after them, up to the 32 max (the number is capped by the room left).
+- One undo step for the whole pick. The picked colors show with their own hues on Show All.
+
+**How it picks**
+1. Sample the canvas frame raster, shrunk to at most 256×256 px, skipping transparent pixels.
+2. K-means (k-means++ start, fixed seed so the same image gives the same result, 10 rounds) on RGB with the same redmean distance the tolerance uses. Runs on the main thread (about 65k pixels, well under 100 ms).
+3. Each cluster becomes one entry: base swatch = the real pixel nearest the cluster center; one Add tap placed on that pixel (frame units, so it saves and restores like any tap); scope = whole image (P21).
+4. Tolerance per entry = the radius that holds about 90% of its cluster, converted to the 0–100 scale, clamped to 5–60. Entries are sorted largest cluster first.
+5. Clusters under 0.1% of the pixels are skipped, so asking for 12 colors on a 5-color image gives about 5.
+
+**Not included:** it never runs Run Trace for you; it does not merge with or edit existing entries.
+
+**Checks I will run**
+- Zones image (red, blue, patch, green): Auto Pick 4 gives 4 entries whose bases are those four colors and whose masks cover about 100% of the frame with no overlap.
+- Asking for more colors than the image has returns fewer entries, no empties.
+- Same image twice gives identical entries (fixed seed).
+- 32-cap respected with existing entries; one undo removes them all; Cancel changes nothing.
+- Hunter image, 8 colors: runs in under 1 s, entries sensible (sky, snow, shadow, coat, outline...), Run Trace works on them.
+- Persistence (save, resume), Rotate 90 / flip, 0 JS errors, 390×844 and 360×640 layouts.
+
+**Risk:** k-means on soft gradients (the hunter's sky) splits one sky into several bands; that is expected, and the trace layers will stack cleanly, but you may want fewer colors there.
 
 ## Build Planner
 

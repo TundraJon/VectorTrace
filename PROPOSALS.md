@@ -89,11 +89,12 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 ### P18. Live low-resolution preview while you drag the Lines sliders
 - Proposed in: Stage 4B. Re-trace a small copy as you move Point density or Smoothing, so you see the effect without pressing Run Trace.
 
-### P19. Suggest colors automatically
-- Proposed in: Stage 4B. One tap picks the dominant colors of the image (palette quantizing) and fills the Colors list for you. Vectorizer-style apps and Inkscape's multi-color trace do this.
-
 ### P20. Per-layer point count and merge
 - Proposed in: Stage 4B. Show points per layer, and merge a tiny layer into its neighbor.
+
+### P21. Whole-image color matching (instead of flood fill)
+- Proposed in: Stage 4B planning, at your request. Add a per-color **Connected / Whole image** switch in the focus panel. Whole image = every pixel in the frame within tolerance of the tapped color, wherever it is (all the sky bits, every dark outline). Connected = today's flood fill. Suggested default: Whole image. Needed by P19 (Auto Pick).
+- Size: small. About 20 lines in `computeMask()` (a single pass over the raster instead of the flood), one new field saved with each color, one segmented control in the focus panel. Subtract works the same way.
 
 ---
 
