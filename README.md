@@ -3,7 +3,20 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-_Empty — nothing here yet._
+### Stage 3 — Load Tab (Not yet authorized)
+
+Source: Sec 6. Load Image button, pan and pinch-zoom already exist from 1A; this stage adds the rest of the Load tab.
+
+- [ ] **Rotate 90°** button: calls the existing `rotateClockwise()`; adds 90° to the view's quarter-turn count
+- [ ] **Fine rotation** slider + number pair (`createSliderPair`): range -45 to 45, step 0.1, unit °. Stacks on top of the 90° steps (total view angle = quarter turns × 90 + fine). *(Added by Claude. Change before authorizing if wanted.)*
+- [ ] **Canvas size**: width and height number inputs, integers, range 1–10000 px, default 400×300; values feed the stats strip chip *(range added by Claude)*
+- [ ] **Match Image** button: fills width/height from the loaded image's natural size; inputs stay editable after. Disabled until an image is loaded *(Added by Claude)*
+- [ ] **Canvas frame**: thin outline of the canvas rectangle drawn over the image in the viewport, centered on the image origin, following the view transform (pan, zoom, rotation). Uses the theme's canvas accent color. No dimming outside it. *(Added by Claude. Spec Sec 6 has no outline; user chose it.)*
+- [ ] Rotation (quarter turns and fine) resets when a new image loads *(Added by Claude)*
+- [ ] Viewport stays the crop window; no built-in crop (Sec 6)
+- [ ] Controls: 40px visual, 44px hit zones, both themes, light and dark, 360px width, 0 JS errors
+- [ ] Not included: P8 double-tap reset view (stays in PROPOSALS.md)
+- Coordinate note: "Match Image" on large photos relies on the per-file scale decision in Stage 7; nothing is encoded in this stage.
 
 ## Build Planner
 
