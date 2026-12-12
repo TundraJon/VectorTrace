@@ -3,20 +3,7 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Stage 3 — Load Tab (Not yet authorized)
-
-Source: Sec 6. Load Image button, pan and pinch-zoom already exist from 1A; this stage adds the rest of the Load tab.
-
-- [ ] **Rotate 90°** button: calls the existing `rotateClockwise()`; adds 90° to the view's quarter-turn count
-- [ ] **Fine rotation** slider + number pair (`createSliderPair`): range -45 to 45, step 0.1, unit °. Stacks on top of the 90° steps (total view angle = quarter turns × 90 + fine). *(Added by Claude. Change before authorizing if wanted.)*
-- [ ] **Canvas size**: width and height number inputs, integers, range 1–10000 px, default 400×300; values feed the stats strip chip *(range added by Claude)*
-- [ ] **Match Image** button: fills width/height from the loaded image's natural size; inputs stay editable after. Disabled until an image is loaded *(Added by Claude)*
-- [ ] **Canvas frame**: thin outline of the canvas rectangle drawn over the image in the viewport, centered on the image origin, following the view transform (pan, zoom, rotation). Uses the theme's canvas accent color. No dimming outside it. *(Added by Claude. Spec Sec 6 has no outline; user chose it.)*
-- [ ] Rotation (quarter turns and fine) resets when a new image loads *(Added by Claude)*
-- [ ] Viewport stays the crop window; no built-in crop (Sec 6)
-- [ ] Controls: 40px visual, 44px hit zones, both themes, light and dark, 360px width, 0 JS errors
-- [ ] **Reset view (P8)**: double-tap the viewport refits the image to the screen at the same 80% fit used on load. Resets pan and zoom only; keeps rotation. One finger, two taps within 300 ms and within `TAP_TOLERANCE_PX` (14) of each other; a drag or pinch never counts as a tap. *(Added by Claude. Change before authorizing if wanted. Proposed in Stage 1A, user approved.)*
-- Coordinate note: "Match Image" on large photos relies on the per-file scale decision in Stage 7; nothing is encoded in this stage.
+_Empty — nothing here yet._
 
 ## Build Planner
 
@@ -197,3 +184,16 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - Findings during verification, fixed in this build: (1) typed values on a slider pair could differ from the saved value because the range input rounds silently; values now land on the step grid, and the snap runs first so 2.9 minutes snaps to 1; (2) the scroll container clipped the 2px hit zone of controls flush with its edges and the overflow added a sideways scroll; fixed with 4px side padding and hidden horizontal overflow
 - Verification: Playwright against the real file, 83/83 new checks plus the full 1A suite again at 74/74 (one 1A expectation updated because the viewport background is now its own setting). Covered: defaults and panel order; every setting changes, saves and restores after a reload; theme and mode apply live and stay independent of the canvas background; hex validation; auto-save snapping table (18 cases), typing without transient values, slider snapping; stroke width grid; background pixels for black, white, checker and a custom color; quick-cycle order including customs and wrap; add, duplicate, 5-preset cap, delete selected and unselected; corrupt JSON, partly invalid JSON and blocked storage all fall back without errors; URL override not saved; panel scroll and reach at 390x844 and 360x640 in both themes; hit areas, no overlapping zones and no sideways scroll; 0 JS errors. Screenshots checked for the panel top and bottom, 360px, and the dark checker look.
 - Needs a real-device check: number and range inputs in Android WebView (decimal keyboard, no spinners); the on-screen keyboard covering the hex fields near the bottom of the panel; scroll feel and overscroll inside the panel; settings surviving the app being killed and reopened; checker scale on a high-density screen; reaching the quick-cycle button with a thumb.
+
+### 5. Stage 3 — Load tab (rotate, fine rotation, canvas size, canvas frame, double-tap reset)
+- [x] `index.html` Load tab: `#load-controls` replaces the placeholder text on the Load tab; holds Load Image, Rotate 90°, fine rotation, canvas size inputs and Match Image. Other tabs keep their placeholder text
+- [x] Rotation: `rot { quarters, fine }`, `applyRotation()`, `rotateClockwise()` (now bumps `rot.quarters`), `resetRotation()`. Total angle = quarters × 90° + fine; fine rotation is `createSliderPair` -45..45, step 0.1; both rotate about the image center
+- [x] Canvas size: `canvas-w` / `canvas-h` number inputs (whole pixels, 1–10000), `clampSize()`, `setCanvasSize()`, `syncSizeInputs()`; typing updates stats and frame live once in range; commit corrects to a clean in-range integer or reverts if empty
+- [x] Match Image: fills from the image's natural size; disabled until an image loads; inputs stay editable
+- [x] Canvas frame: drawn in `render()` over the image in the same matrix (pans, zooms and rotates with it), 2 screen px, color from the theme token `--vt-canvas-path-stroke` (cached in `frameColor`, cleared by `applyAppearance()`); no dimming outside it
+- [x] Reset view (P8): `fitView()` (extracted from the image-load code; the load now calls it) and a double-tap in `onTouchEnd()` (`DOUBLE_TAP_MS = 300`, `TAP_TOLERANCE_PX`); resets pan and zoom only, keeps rotation; drags and pinches never count as taps
+- [x] New image resets rotation (quarters, fine, slider); canvas size is left as it was
+- [x] Shared styles: `.size-field .num` reuses the slider-pair number field styling; `i-rotate` icon added to the sprite
+- Behavior choices: Match Image uses the image's natural size, not its rotated footprint; rotation is not applied to the size; the frame is drawn only when an image is loaded; a frame larger than the visible area runs off-screen (e.g. the default 400×300 on a phone)
+- Verification: Playwright against the real file, 72/72 new checks; 1B suite 83/83; 1A suite 73/74 (the one miss is a stale expectation: it read the Load Image button's own `hidden` flag, which now sits on its container; checked directly that the button is visible on Load only). Covered: controls on Load only; defaults; Match Image disabled/enabled and values; live typing, clamping (0, 20000, decimal, empty); frame pixels at the canvas edges, at 90° and at combined rotation; clockwise direction; four turns back to 0; fine range/step/grid/clamp; stacking (90° + 10.5° = 100.5°); reset on new image; double-tap (refit, rotation kept, single tap, 450 ms apart, 80 px apart, drag then tap, pinch then tap, works again after pan/pinch); 44px zones and 4px gaps; both themes, light and dark, at 390×844 and 360×640 with no scrolling in the panel and no sideways scroll; 0 JS errors. Screenshots checked for Sage 360 light and Blueprint 390 dark.
+- Needs a real-device check: the Rotate button and slider with a thumb; the numeric keyboard for the size inputs (Android WebView); double-tap timing against the browser's own double-tap-zoom (the canvas has `touch-action: none`, so it should not fire); frame visibility on a photo with busy edges; large photos (4000 px) rendering speed while rotating with the slider.

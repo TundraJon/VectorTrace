@@ -49,12 +49,6 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - Why it might be gold: the spec says the app runs on desktop too.
 - Suggested home: any time; small.
 
-### P8. "Reset view" double-tap
-- Proposed in: Stage 1A
-- What: double-tap the viewport to refit the image to the screen.
-- Suggested home: Stage 3 (Load tab), next to the rotate controls.
-- Status: approved by user and queued in Stage 3. Moves to Done when built.
-
 ### P9. "Reset to defaults" button in Settings
 - Proposed in: Stage 1B
 - What: one button (with a confirm) that puts every setting back to its default.
@@ -74,6 +68,9 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 ---
 
 ## Done
+
+### D2. "Reset view" double-tap (was P8)
+- Proposed in: Stage 1A. Built in Stage 3: double-tap refits pan and zoom, keeps rotation.
 
 ### D1. Remember the last theme and mode
 - Proposed in: Stage 1A. Built in Stage 1B: every setting, including theme, mode and canvas background, is saved and restored.

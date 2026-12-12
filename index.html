@@ -137,13 +137,23 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 .sheet p{margin:0 0 var(--vt-space-3)}
 .sheet p:last-child{margin-bottom:0}
 
+/* ---------- Load tab controls (Stage 3) ---------- */
+.load-controls{display:flex;flex-direction:column;gap:var(--vt-space-2)}
+.load-controls[hidden]{display:none}
+.load-row{display:flex;align-items:center;gap:var(--vt-space-3)}
+.load-row .btn{flex:1;min-width:0}
+.size-row{display:flex;align-items:center;gap:var(--vt-space-1);flex-wrap:wrap}
+.size-field{display:flex;align-items:center;gap:var(--vt-space-1)}
+.size-field .num{width:76px}
+.size-x{color:var(--vt-ink-muted)}
+
 /* ---------- Slider + number pair (mandatory on every slider, Sec 4) ---------- */
 .pair{display:flex;align-items:center;gap:var(--vt-space-3)}
-.pair .num{width:76px;height:var(--vt-touch-target);padding:0 var(--vt-space-3);text-align:right;
+.pair .num,.size-field .num{width:76px;height:var(--vt-touch-target);padding:0 var(--vt-space-3);text-align:right;
   background:var(--vt-surface);color:var(--vt-ink);border:1px solid var(--vt-border);border-radius:var(--vt-radius);font:14px var(--vt-font-mono);
   -moz-appearance:textfield;appearance:textfield}
 /* Spinner arrows ate the width and clipped values; they're also a poor touch control, so the slider does that job. */
-.pair .num::-webkit-inner-spin-button,.pair .num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.pair .num::-webkit-inner-spin-button,.pair .num::-webkit-outer-spin-button,.size-field .num::-webkit-inner-spin-button,.size-field .num::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
 .pair .rng{flex:1;min-width:0;display:block}
 .pair .rng input{-webkit-appearance:none;appearance:none;display:block;width:100%;height:var(--vt-hit-min);margin:0;background:transparent;cursor:pointer}
 .rng input::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--vt-border)}
@@ -161,7 +171,7 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 .sec h4{margin:0;font:600 11px var(--vt-font-ui);letter-spacing:.08em;text-transform:uppercase;color:var(--vt-ink-muted)}
 .srow{display:flex;align-items:center;justify-content:space-between;gap:var(--vt-space-3);min-height:var(--vt-hit-min)}
 .dim{opacity:.45}
-.pair .num:disabled,.pair .rng input:disabled{cursor:not-allowed}
+.pair .num:disabled,.pair .rng input:disabled,.size-field .num:disabled{cursor:not-allowed}
 /* On/off switch: the button is the hit target; the knob is its ::before (::after is reserved for the hit zone). */
 .sw{position:relative;width:56px;height:var(--vt-touch-target);padding:0;border:1px solid var(--vt-border);border-radius:var(--vt-radius);background:var(--vt-bg);cursor:pointer;-webkit-tap-highlight-color:transparent}
 .sw::before{content:"";position:absolute;top:3px;left:3px;width:calc(var(--vt-touch-target) - 8px);height:calc(var(--vt-touch-target) - 8px);border-radius:calc(var(--vt-radius) / 2);background:var(--vt-ink-muted)}
@@ -213,6 +223,7 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
   <symbol id="i-load" viewBox="0 0 24 24"><path d="M4 16v4h16v-4M12 4v12M7 9l5-5 5 5"/></symbol>
   <symbol id="i-trace" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
@@ -251,7 +262,20 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 <section class="sheet" id="sheet" aria-live="polite">
   <h3 id="sheet-title"></h3>
   <p class="sub" id="sheet-text"></p>
-  <button class="btn btn-primary hit" id="btn-load-image" hidden>Load Image</button>
+  <div class="load-controls" id="load-controls">
+    <div class="load-row">
+      <button class="btn btn-primary hit" id="btn-load-image">Load Image</button>
+      <button class="btn hit" id="btn-rotate90" aria-label="Rotate 90 degrees clockwise"><svg class="icon" aria-hidden="true"><use href="#i-rotate"/></svg>Rotate 90°</button>
+    </div>
+    <div id="fine-rot-host"></div>
+    <div class="sub">Canvas size (px)</div>
+    <div class="size-row">
+      <label class="size-field hit-pad"><input class="num" id="canvas-w" type="number" inputmode="numeric" min="1" max="10000" step="1" aria-label="Canvas width"></label>
+      <span class="size-x" aria-hidden="true">×</span>
+      <label class="size-field hit-pad"><input class="num" id="canvas-h" type="number" inputmode="numeric" min="1" max="10000" step="1" aria-label="Canvas height"></label>
+      <button class="btn hit" id="btn-match-image" disabled>Match Image</button>
+    </div>
+  </div>
 </section>
 
 <input type="file" id="file-input" accept="image/*" hidden>
@@ -295,6 +319,7 @@ const lastTouch = { x: 0, y: 0, dist: 0, midX: 0, midY: 0 };
 /* Values behind the stats strip. Later stages update these as points, colors and layers appear. */
 const appState = { canvasW: 400, canvasH: 300, ptsSelected: null, ptsTotal: 0, colors: 0, layers: 0 };
 let srcImg = null;
+let frameColor = null; /* canvas-frame outline color, read from the theme tokens; null = re-read on next render */
 let settings = null; /* filled by loadSettings() in Init; shape documented under DEFAULT_SETTINGS */
 
 /* =====================================================================================
@@ -303,6 +328,7 @@ let settings = null; /* filled by loadSettings() in Init; shape documented under
 function applyAppearance() {
   root.setAttribute('data-theme', settings.theme);
   root.setAttribute('data-mode', settings.mode);
+  frameColor = null;
   /* Theme spacing differs (compact vs comfortable), so the top bars can change height. */
   measureWorkspace();
   render();
@@ -349,9 +375,37 @@ function imageToScreen(ix, iy) {
   return { x: rx * view.scale + view.tx, y: ry * view.scale + view.ty };
 }
 
-/* Quarter-turn clockwise about the current view center. The Load tab's rotate button (Stage 3) will call this. */
+/* Rotation is two stacked parts (Stage 3): whole 90-degree turns from the Rotate button, plus a fine angle in degrees from
+   the slider. Keeping them apart means straightening a crooked scan never fights the quarter turns. Both rotate about the
+   image center, like the rest of the view transform. */
+const rot = { quarters: 0, fine: 0 };
+function applyRotation() {
+  setViewRotation((rot.quarters * 90 + rot.fine) * Math.PI / 180);
+}
+
+/* Quarter-turn clockwise (the Load tab's Rotate 90 button). */
 function rotateClockwise() {
-  setViewRotation(view.rotation + Math.PI / 2);
+  rot.quarters = (rot.quarters + 1) % 4;
+  applyRotation();
+  render();
+}
+
+/* Back to 0 on every new image (and keeps the slider in step). */
+function resetRotation() {
+  rot.quarters = 0;
+  rot.fine = 0;
+  applyRotation();
+  if (loadUi.fine) loadUi.fine.set(0);
+}
+
+/* Fit with 20% breathing room inside the visible workspace. Used on image load and by the double-tap reset. Pan and zoom
+   only: rotation is left alone. */
+function fitView() {
+  if (!srcImg) return;
+  measureWorkspace();
+  view.tx = workspace.cx;
+  view.ty = workspace.cy;
+  view.scale = Math.min(workspace.h * 0.8 / srcImg.naturalHeight, workspace.w * 0.8 / srcImg.naturalWidth);
   render();
 }
 
@@ -408,6 +462,12 @@ function render() {
   ctx.setTransform(k * view.cos, k * view.sin, -k * view.sin, k * view.cos, view.tx * dpr, view.ty * dpr);
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(srcImg, -srcImg.naturalWidth / 2, -srcImg.naturalHeight / 2);
+  /* Canvas frame: the output canvas rectangle, centered on the image center, so the size inputs have something to point
+     at. Drawn in the same matrix, so it pans, zooms and rotates with the image; the line stays 2 screen px wide. */
+  if (!frameColor) frameColor = getComputedStyle(root).getPropertyValue('--vt-canvas-path-stroke').trim() || '#0055D4';
+  ctx.strokeStyle = frameColor;
+  ctx.lineWidth = 2 / view.scale;
+  ctx.strokeRect(-appState.canvasW / 2, -appState.canvasH / 2, appState.canvasW, appState.canvasH);
   ctx.setTransform(1, 0, 0, 1, 0, 0);
 }
 
@@ -424,13 +484,9 @@ fileInput.addEventListener('change', function (e) {
     const im = new Image();
     im.onload = function () {
       srcImg = im;
-      measureWorkspace();
-      view.tx = workspace.cx;
-      view.ty = workspace.cy;
-      setViewRotation(0);
-      /* Fit with 20% breathing room inside the visible workspace. */
-      view.scale = Math.min(workspace.h * 0.8 / im.naturalHeight, workspace.w * 0.8 / im.naturalWidth);
-      render();
+      resetRotation();
+      matchBtn.disabled = false;
+      fitView();
     };
     im.src = evt.target.result;
   };
@@ -441,6 +497,10 @@ fileInput.addEventListener('change', function (e) {
    Touch: one finger pans, two fingers pinch-zoom around their midpoint (ported from ShipBuilder's normal-view path)
    ===================================================================================== */
 let touchStartX = 0, touchStartY = 0, touchMoved = false, twoFingerUsed = false;
+/* Double-tap reset view (P8): two clean one-finger taps within DOUBLE_TAP_MS and TAP_TOLERANCE_PX of each other. A drag or
+   a pinch sets touchMoved/twoFingerUsed, so it never counts as a tap. */
+const DOUBLE_TAP_MS = 300;
+let lastTapTime = 0, lastTapX = 0, lastTapY = 0;
 
 function onTouchStart(e) {
   if (e.touches.length === 1) {
@@ -488,6 +548,15 @@ function onTouchEnd(e) {
     lastTouch.x = e.touches[0].clientX;
     lastTouch.y = e.touches[0].clientY;
   }
+  if (e.type === 'touchend' && e.touches.length === 0 && e.changedTouches.length === 1 && !touchMoved && !twoFingerUsed) {
+    const t = e.changedTouches[0], now = performance.now();
+    if (now - lastTapTime <= DOUBLE_TAP_MS && Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY) <= TAP_TOLERANCE_PX) {
+      lastTapTime = 0;
+      fitView();
+    } else {
+      lastTapTime = now; lastTapX = t.clientX; lastTapY = t.clientY;
+    }
+  }
 }
 
 canvasEl.addEventListener('touchstart', onTouchStart, { passive: false });
@@ -499,7 +568,7 @@ canvasEl.addEventListener('touchcancel', onTouchEnd, { passive: false });
    Tabs: instant switching, placeholder content per tab
    ===================================================================================== */
 const TABS = [
-  { title: 'Load', text: 'Load and position the source image. Rotate, fine rotation and canvas size controls arrive in Stage 3.' },
+  { title: 'Load', text: '' }, /* the Load tab shows controls instead of text */
   { title: 'Auto Trace', text: 'Automated color detection and vectorization. Arrives in Stage 4.' },
   { title: 'Fine Edit', text: 'Manual point editing and shape management. Arrives in Stages 5 and 6.' },
   { title: 'Output', text: 'Export and save options. Arrives in Stage 7.' }
@@ -509,12 +578,70 @@ const tabButtons = Array.prototype.slice.call(document.querySelectorAll('#tabs .
 function selectTab(i) {
   tabButtons.forEach(function (b, j) { b.setAttribute('aria-selected', j === i ? 'true' : 'false'); });
   document.getElementById('sheet-title').textContent = TABS[i].title;
-  document.getElementById('sheet-text').textContent = TABS[i].text;
-  document.getElementById('btn-load-image').hidden = i !== 0;
+  const st = document.getElementById('sheet-text');
+  st.textContent = TABS[i].text;
+  st.hidden = !TABS[i].text;
+  document.getElementById('load-controls').hidden = i !== 0;
   measureWorkspace(); /* the panel's height differs per tab, which moves the workspace center */
 }
 tabButtons.forEach(function (b, i) { b.addEventListener('click', function () { selectTab(i); }); });
 document.getElementById('btn-load-image').addEventListener('click', function () { fileInput.click(); });
+
+/* =====================================================================================
+   Load tab controls (Stage 3): Rotate 90, fine rotation, canvas size + Match Image
+   ===================================================================================== */
+const CANVAS_MIN = 1, CANVAS_MAX = 10000;
+const loadUi = { fine: null };
+const canvasWEl = document.getElementById('canvas-w');
+const canvasHEl = document.getElementById('canvas-h');
+const matchBtn = document.getElementById('btn-match-image');
+
+document.getElementById('btn-rotate90').addEventListener('click', rotateClockwise);
+
+loadUi.fine = createSliderPair({ label: 'Fine rotation (°)', min: -45, max: 45, step: 0.1, value: 0, onChange: function (v) {
+  rot.fine = v;
+  applyRotation();
+  render();
+} });
+document.getElementById('fine-rot-host').appendChild(loadUi.fine.el);
+
+/* Whole pixels only, kept inside CANVAS_MIN..CANVAS_MAX. */
+function clampSize(v, fallback) {
+  v = Math.round(v);
+  return isNaN(v) ? fallback : Math.min(CANVAS_MAX, Math.max(CANVAS_MIN, v));
+}
+function setCanvasSize(w, h) {
+  appState.canvasW = w;
+  appState.canvasH = h;
+  updateStats();
+  render();
+}
+function syncSizeInputs() {
+  canvasWEl.value = appState.canvasW;
+  canvasHEl.value = appState.canvasH;
+}
+/* Typing: the frame follows once the value is in range (so typing "1" on the way to "1200" doesn't flash a 1 px frame past
+   the minimum check; anything below the minimum waits). On commit the box is corrected to a clean in-range integer. */
+[[canvasWEl, 'canvasW'], [canvasHEl, 'canvasH']].forEach(function (pair) {
+  const el = pair[0], key = pair[1];
+  el.addEventListener('input', function () {
+    const v = parseFloat(el.value);
+    if (isNaN(v) || v < CANVAS_MIN || v > CANVAS_MAX) return;
+    setCanvasSize(key === 'canvasW' ? Math.round(v) : appState.canvasW, key === 'canvasH' ? Math.round(v) : appState.canvasH);
+  });
+  el.addEventListener('change', function () {
+    const v = clampSize(parseFloat(el.value), appState[key]);
+    setCanvasSize(key === 'canvasW' ? v : appState.canvasW, key === 'canvasH' ? v : appState.canvasH);
+    syncSizeInputs();
+  });
+});
+/* Match Image: the image's natural size (not its rotated footprint). Inputs stay editable afterwards. */
+matchBtn.addEventListener('click', function () {
+  if (!srcImg) return;
+  setCanvasSize(clampSize(srcImg.naturalWidth, appState.canvasW), clampSize(srcImg.naturalHeight, appState.canvasH));
+  syncSizeInputs();
+});
+syncSizeInputs();
 
 /* =====================================================================================
    Settings panel shell: slides down from under the bars; scrim fades in; reachable from any tab
