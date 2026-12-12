@@ -94,14 +94,6 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 
 ---
 
-### P23. Auto Pick that keeps flesh tones (and other small distinct colors) apart
-- Proposed in: P22 queue talk. On the hunter image Auto Pick merged face tones into coat, hat, gloves and boots. Cause: k-means counts pixels, so a small face loses to big areas, and it measures distance in RGB, where skin and leather browns sit close together.
-- Option A: pick centers in a perceptual space (Lab) and weight by the square root of pixel count, so small distinct regions still earn a center. Fixes the cause for every small color, not just skin.
-- Option B: a "Skin tones" count (default 2) that reserves centers from pixels in a skin-hue range before the rest are picked. Direct, but brown leather and tan coats fall in the same range, so it can steal their pixels.
-- Pick: A first, B only if A isn't enough.
-
----
-
 ## Done
 
 ### D3. Flip image H / V (was P15)

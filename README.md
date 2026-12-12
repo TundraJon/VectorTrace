@@ -28,6 +28,22 @@ App to Trace images to Vectors
 
 **Risk:** every coordinate path (taps, masks, trace, overlays) now depends on the offset, so a missed spot would shift one of them against the image.
 
+### P23 (option A). Auto Pick in a perceptual color space
+**Status:** Not yet authorized. **Target version:** next build after P22.
+
+**Why:** On the hunter image Auto Pick merged the face with the coat, hat, gloves and boots. Cause: k-means counts pixels, so a small face loses to big areas, and the distance (redmean-weighted RGB) puts skin and leather browns close together.
+
+**Change (`pickCenters()`, `ensureAutoMasks()`)**
+- Distance in CIELAB (D65), straight Euclidean (ΔE76), replacing `rmDist2` for Auto Pick only. Manual colors and tolerance keep their current math. *(Added by Claude. Change before authorizing if wanted.)*
+- Lab values are computed once per histogram bin (and per 6-bit table entry for the nearest-center regions), not per pixel, so speed stays about the same.
+- Seeding and center updates weight each bin by the square root of its pixel count, so small distinct areas still earn a center. *(Added by Claude. Change before authorizing if wanted.)*
+- Unchanged: fixed seed (same image, same colors), 10 rounds, the 0.1% drop rule uses true pixel counts, centers sorted by true size, 32 cap, default 16, only unclaimed pixels, full coverage, replace-on-repress.
+- Region assignment (nearest center) uses the same Lab distance, so what gets picked and what gets painted agree.
+
+**Checks:** hunter at 16 colors: face, coat, hat, glove and boot sample points fall in at least 4 different auto colors (today they merge). Zones: manual red + Auto Pick 3 still gives exactly 27500/2500/1600, 100% covered, no overlap. Determinism. Hunter pick time within 2x of today (0.1 s); 4 MP x 32 colors pick under 1 s. Trace with auto layers still works. Regression suites (P19, 4B, P21) pass; update any expectation that depends on the exact picked colors.
+
+**Risk:** every Auto Pick result changes, so auto colors picked before this build will differ if pressed again (saved ones stay as they are).
+
 ## Build Planner
 
 Source: `VectorTrace_ProjectDefinition.md` v1.6. Nothing below is authorized. Section numbers refer to that doc.
@@ -89,6 +105,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Color entry: base swatch, tolerance gradient bar, tolerance slider + input, delete
 - [x] Max 32 entries; Clear All; Add New Color
 - [x] Focus mode: other entries slide away, controls expand, compact pinned swatch, larger viewport, Done button
+- [ ] Skin tones option for Auto Pick (P23 option B): a "Skin tones" count (default 2) reserves centers from pixels in a skin-hue range before the rest are picked. Tan coats and brown leather fall in the same range, so decide after P23 option A is tested
 
 **Lines sub-tab (Sec 7B)**
 - [x] Point density slider + input
