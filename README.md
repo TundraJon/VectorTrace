@@ -3,46 +3,7 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### P19 — Auto Pick colors (Colors sub-tab) — Not yet authorized
-**Target version:** next build after P21 (no app version number yet). **Depends on P21 (built)**: whole-image matching and the shared `makeMatcher()`.  The color limit stays at 32.
-
-**What you get** *(Added by Claude. Change before authorizing if wanted.)*
-- **Auto Pick** button beside Add New Color and Clear All. It opens a small panel in the list slide: **Number of colors** slider + number (2–32, default 16), **Pick**, **Cancel**.
-- You pick the important colors by hand first. Auto Pick then covers **only the pixels your manual colors have not claimed** ("remaining"). After it runs, every opaque pixel in the frame belongs to a manual color or to exactly one auto color. Nothing is left over and the auto colors never overlap each other. Pixels outside the image (transparent) are not counted.
-- Auto colors are named Color N like the rest and show a small **Auto** tag. They are nearest-color regions: no tolerance slider, no taps, not focusable. You can delete one (its pixels go to the nearest remaining auto color, so coverage stays complete) or Clear All.
-- Auto regions follow your manual colors: change or delete a manual color later and the auto regions rebalance on their own, so coverage stays complete.
-- Pressing Auto Pick again **replaces** the current auto colors (one auto group at a time). One undo step for a pick.
-- If nothing is left over, it says "Everything is already selected." and does nothing.
-- If the number asked for is more than the room left (32 total), it is capped to the room left.
-
-**See what is selected** *(your request)*
-- **Coverage view**, two small switches under Show All, each with an Off state (both Off by default, so nothing changes until you ask):
-  - **Covered:** Normal | **Dark grey** | **Green**. Covered pixels (claimed by a manual or auto color) show as the image in dark greyscale (about 40% brightness), or get a green tint (about 45% opacity, the same green as Add mode) over their real colors.
-  - **Uncovered:** Normal | **Yellow**. Unclaimed pixels get a yellow tint (about 45% opacity) over their real colors.
-- Any mix works, e.g. covered dark grey with uncovered yellow (the "what is left" view), or covered green with uncovered Normal (the "what is done" view). With auto colors in place nothing is uncovered, so Yellow shows nothing and the whole image reads covered.
-- Both are view-only: not saved, not undoable, reset to Normal on a new image. Show All and Coverage view can be on together; Coverage view draws underneath the color tints.
-- A readout above the list: "Selected: 92.4% of the image" (manual + auto, opaque pixels only). Shown whenever there is at least one color.
-
-**How it picks**
-1. Remaining pixels = opaque frame pixels not matched by any manual color's region.
-2. Sample the remaining pixels from the frame raster, shrunk to at most 256×256, then k-means (k-means++ start, fixed seed so the same image gives the same result, 10 rounds) in RGB with the same redmean distance the tolerance uses. Main thread, well under 100 ms.
-3. Each cluster center becomes one auto entry: `scope: 'nearest'`, the center color (also its swatch), and a shared group id. Clusters under 0.1% of the remaining pixels are skipped, so asking for 12 colors on a 5-color image gives about 5.
-4. An auto entry's region = remaining pixels whose nearest center in the group is its own, computed over the **full raster** (not the sample). It is cached by raster, manual-color versions and the group's centers.
-5. Sorted largest region first. The group (centers + id) is saved in snapshots like any entry; old snapshots load unchanged.
-
-**Not included:** it never runs Run Trace for you; editing an auto color's region by hand; renaming (Stage 5). Note: Minimum region size (Lines tab) drops tiny islands at trace time, which can leave a few pixels uncovered in the trace. Set it to 0 for full coverage.
-
-**Checks I will run**
-- Zones image, red picked by hand, Auto Pick 3: auto colors cover exactly the remaining pixels, no overlap between them, and manual + auto = every opaque pixel (exact pixel counts). Selected readout reads 100%.
-- Coverage view: Dark grey makes claimed pixels R=G=B and dark while unclaimed keep their image color; Green tints only claimed pixels; Yellow tints only unclaimed pixels; Normal restores the image; the four mixes behave; with auto colors in place Yellow shows nothing; not saved, reset on a new image (exact pixel reads).
-- Delete an auto color: its pixels go to its neighbors, coverage still 100%. Delete a manual color: auto regions grow into its pixels.
-- Auto Pick again replaces the group; one undo step; Cancel changes nothing; "Everything is already selected" path.
-- Asking for more colors than exist gives fewer entries, no empties; same image twice gives identical results.
-- 16 and 32 colors on the hunter image: that many entries, 100% coverage, pick under 1 s, Run Trace with 32 layers works.
-- 4 MP frame, 32 auto colors: overlay and readout update within about 1 s, no out-of-memory.
-- Persistence (save, resume), corrupt data sanitized, Rotate 90 / flip, 0 JS errors, 390×844 and 360×640 layouts.
-
-**Risk:** the coverage readout and Coverage view loop over every color's mask, which is slowest at 4 MP with 32 colors (checked above). The two extra switch rows may not fit at 360×640 next to the list; if not, they collapse into a single "Coverage" row that opens a small panel. Soft gradients (the hunter's sky) split into several bands; fewer colors there. Auto entries have no tolerance, so they cannot be fine-tuned in this version.
+_Empty — nothing here yet._
 
 ## Build Planner
 
@@ -177,10 +138,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ## Build Log
 
-_Entries before #7 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 7. P15 — Flip image H / V (Load tab)
-`index.html`: `flip`, `flipScreenAxis()` (toggles the flag and negates rotation so it mirrors on screen), `view.fx/fy` in `screenToImage`, `imageToScreen`, `render`; snapshot `flipX/flipY`; Flip buttons and Load Image moved to the title row. Worked? Yes, 0 JS errors; 57/59 new checks. Misses: Sage at 360×640 overflows the panel by 14px (the Stage 3 suite shows the same).
+_Entries before #8 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 8. Load panel height
 `index.html`: `.sheet.tall` (44dvh) toggled in `selectTab()` for the Load tab only. Worked? Yes, 0 JS errors; Stage 3 suite 72/72 and P15 suite 59/59 (the Sage 360×640 scroll is gone).
@@ -193,3 +151,6 @@ _Entries before #7 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 11. P21 — Whole-image color matching
 `index.html`: `makeMatcher()` (shared similarity test), `wholeInto()`, `entry.scope` (`'whole'` default for new colors, saved in snapshots, in the trace signature), "Match" row in the focus panel, `.sheet.focusing` limit 42dvh. Colors saved before this build restore as Connected. Worked? Yes, 0 JS errors; 24/24 new checks.
+
+### 12. P19 — Auto Pick colors, Coverage view (Colors sub-tab)
+`index.html`: `pickCenters()` (seeded k-means over a 6-bit histogram of the unclaimed pixels), `ensureAutoMasks()` (nearest-center regions, follow the manual colors), `getCoverage()`, `getCoverageOverlay()`, `updateCoverageReadout()`, `autoPick()`, `isSampled()`, auto entries in `serializeColors()` / `restoreColors()`, trace signature and list rows (Auto tag). Changes from the Queue: k-means reads every remaining pixel through a histogram instead of a 256×256 sample; Auto Pick and Coverage sit on the Show All row as two collapsible panels. Worked? Yes, 0 JS errors; 48/48 new checks; hunter 16/32 colors in about 0.1 s, 100% covered; 4 MP × 32 colors picks in 0.5 s.

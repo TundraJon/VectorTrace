@@ -186,6 +186,18 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 .tprog .sub{margin:var(--vt-space-1) 0 0}
 #trace-status{margin-top:var(--vt-space-2)}
 .focus-scope .sub{flex:none;margin:0}
+/* Auto Pick + Coverage view (P19) */
+.colors-row2{display:flex;align-items:center;gap:var(--vt-space-3);padding:2px}
+.colors-row2 .btn{flex:1;min-width:0;padding:0 var(--vt-space-2)}
+.ap-panel{padding:var(--vt-space-2) 2px}
+.ap-panel .colors-bar{padding:0;margin-top:var(--vt-space-2)}
+.ap-msg{min-height:16px;margin:var(--vt-space-1) 0 0}
+.cov-panel .focus-row .sub{flex:none;margin:0}
+.cov-panel .seg{flex-wrap:nowrap}
+@media (max-width:380px){.cov-panel .focus-row{flex-direction:column;align-items:flex-start;gap:0}} /* label above its switch: side by side would wrap at 360px */
+.cov-readout{margin:var(--vt-space-1) 2px var(--vt-space-2)}
+.catag{flex:none;margin-left:var(--vt-space-2);padding:1px 6px;border:1px solid var(--vt-border);border-radius:var(--vt-radius);font:500 11px var(--vt-font-ui);color:var(--vt-ink-muted)}
+.clrow.auto{cursor:default}
 .focus-row{display:flex;align-items:center;justify-content:space-between;gap:var(--vt-space-3);padding:2px}
 .seg.addsub button[data-v="add"]{border-color:#2E8B57}
 .seg.addsub button[data-v="subtract"]{border-color:#C0392B}
@@ -379,7 +391,21 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
           <button class="btn btn-primary hit" id="btn-add-color">Add New Color</button>
           <button class="btn hit" id="btn-clear-colors">Clear All</button>
         </div>
-        <label class="chk hit-pad"><input type="checkbox" id="chk-showall"><span>Show All</span></label>
+        <div class="colors-row2">
+          <label class="chk hit-pad"><input type="checkbox" id="chk-showall"><span>Show All</span></label>
+          <button class="btn hit" id="btn-auto-pick" aria-expanded="false" disabled>Auto Pick</button>
+          <button class="btn hit" id="btn-cov-toggle" aria-expanded="false">Coverage</button>
+        </div>
+        <div class="slide away" id="autopick-slide" inert><div class="slide-in"><div class="ap-panel">
+          <div id="ap-count-host"></div>
+          <div class="sub ap-msg" id="ap-msg" role="status"></div>
+          <div class="colors-bar"><button class="btn btn-primary hit" id="btn-ap-pick">Pick</button><button class="btn hit" id="btn-ap-cancel">Cancel</button></div>
+        </div></div></div>
+        <div class="slide away" id="cov-slide" inert><div class="slide-in"><div class="cov-panel">
+          <div class="focus-row"><span class="sub">Covered</span><div id="cov-covered-host"></div></div>
+          <div class="focus-row"><span class="sub">Uncovered</span><div id="cov-uncovered-host"></div></div>
+        </div></div></div>
+        <p class="sub cov-readout" id="cov-readout" role="status" hidden></p>
         <div class="color-list" id="color-list"></div>
       </div></div>
       <div class="slide away" id="colors-focus-slide" inert><div class="slide-in">
@@ -640,6 +666,14 @@ function render() {
      image but stays LEVEL on screen while the image rotates or flips beneath it, so straightening a crooked scan changes
      what the frame holds (Stage 4A samples exactly the frame). The line stays 2 screen px wide. */
   ctx.setTransform(k, 0, 0, k, view.tx * dpr, view.ty * dpr);
+  if (currentTab === 1 && subTab === 0) {
+    const cv = getCoverageOverlay(getRaster());
+    if (cv) {
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(cv.canvas, -cv.w / (2 * cv.s), -cv.h / (2 * cv.s), cv.w / cv.s, cv.h / cv.s);
+      ctx.imageSmoothingEnabled = true;
+    }
+  }
   if (currentTab === 1 && subTab === 0 && colors.entries.length) {
     const ov = getOverlay(getRaster());
     if (ov) {
@@ -784,6 +818,7 @@ function selectTab(i) {
   document.getElementById('trace-controls').hidden = i !== 1;
   currentTab = i;
   refreshTraceUi();
+  updateCoverageReadout();
   sheet.classList.toggle('focusing', i === 1 && colors.focus);
   measureWorkspace(); /* the panel's height differs per tab, which moves the workspace center */
   render(); /* the color overlay shows on Auto Trace only */
@@ -1754,14 +1789,18 @@ function computeMask(entry, r) {
   });
   entry.maskGen = r.gen; entry.maskVer++; entry.maskDirty = false;
 }
-function ensureMask(entry, r) { if (entry.maskDirty || entry.maskGen !== r.gen || !entry.mask) computeMask(entry, r); }
+function isSampled(e) { return e.auto === true || e.taps.length > 0; }
+function ensureMask(entry, r) {
+  if (entry.auto) { ensureAutoMasks(r); return; } /* an auto region depends on the other auto colors and on the manual colors */
+  if (entry.maskDirty || entry.maskGen !== r.gen || !entry.mask) computeMask(entry, r);
+}
 
 /* ---------- Overlay: all visible masks composited into one canvas, cached until something visible changes ---------- */
 let overlay = { key: '', canvas: null, w: 0, h: 0, s: 1 };
 function hexToRgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
 function overlayList() {
   return colors.entries.filter(function (e) {
-    return e.taps.length && (colors.showAll || (colors.focus && e.id === colors.activeId) || e.fadeAnim !== null);
+    return isSampled(e) && (colors.showAll || (colors.focus && e.id === colors.activeId) || e.fadeAnim !== null);
   });
 }
 function getOverlay(r) {
@@ -1814,6 +1853,7 @@ function selectSubTab(i) {
   subPanes.forEach(function (pn, j) { pn.hidden = j !== i; });
   sheet.classList.toggle('xtall', currentTab === 1 && i === 1);
   refreshTraceUi();
+  updateCoverageReadout();
   measureWorkspace();
   render();
 }
@@ -1879,25 +1919,28 @@ function renderColorList() {
   const list = document.getElementById('color-list');
   list.textContent = '';
   colors.entries.forEach(function (e) {
-    const row = mk('div', 'clrow');
-    row.tabIndex = 0;
-    row.setAttribute('role', 'button');
-    row.setAttribute('aria-label', e.name);
+    const row = mk('div', 'clrow' + (e.auto ? ' auto' : ''));
+    if (!e.auto) { row.tabIndex = 0; row.setAttribute('role', 'button'); } /* auto colors are nearest-color regions: nothing to focus */
+    row.setAttribute('aria-label', e.name + (e.auto ? ' (auto)' : ''));
     const sw = mk('span', 'cswatch' + (e.base ? '' : ' empty'));
     if (e.base) sw.style.background = e.base;
     const mid = mk('div', 'cmid');
-    mid.appendChild(mk('div', 'cname', e.name));
+    const nm = mk('div', 'cname', e.name);
+    if (e.auto) nm.appendChild(mk('span', 'catag', 'Auto'));
+    mid.appendChild(nm);
     const g = mk('div', 'cgrad');
-    g.style.background = gradCss(e);
+    g.style.background = e.auto ? e.base : gradCss(e);
     mid.appendChild(g);
     const del = iconBtn('', 'Delete ' + e.name, 'i-trash');
     del.addEventListener('click', function (ev) { ev.stopPropagation(); deleteEntry(e); });
     row.appendChild(sw); row.appendChild(mid); row.appendChild(del);
-    activate(row, function () { enterFocus(e); });
+    if (!e.auto) activate(row, function () { enterFocus(e); });
     list.appendChild(row);
   });
   addColorBtn.disabled = colors.entries.length >= MAX_COLORS;
   clearColorsBtn.disabled = !colors.entries.length;
+  autoPickBtn.disabled = !srcImg;
+  updateCoverageReadout();
 }
 
 function setSlides(focus) {
@@ -1995,13 +2038,15 @@ function sampleTap(sx, sy) {
 
 /* ---------- Saved with the project (snapshot.colors). Stored values are re-validated on the way back in. ---------- */
 function serializeColors() {
-  return colors.entries.filter(function (e) { return e.taps.length; }).map(function (e) {
+  return colors.entries.filter(isSampled).map(function (e) {
+    if (e.auto) return { id: e.id, name: e.name, auto: true, grp: e.grp, center: e.center.slice(), base: e.base };
     return { id: e.id, name: e.name, tolerance: e.tolerance, scope: e.scope, base: e.base, taps: e.taps.map(function (t) { return { x: t.x, y: t.y, mode: t.mode }; }) };
   });
 }
 function restoreColors(arr) {
   colors.entries = []; colors.activeId = null; colors.focus = false; colors.seq = 0;
   if (Array.isArray(arr)) arr.slice(0, MAX_COLORS).forEach(function (c) {
+    if (c && c.auto === true) { restoreAuto(c); return; }
     if (!c || !Array.isArray(c.taps)) return;
     const e = newEntry();
     if (typeof c.id === 'string' && c.id.length < 40) e.id = c.id;
@@ -2012,12 +2057,235 @@ function restoreColors(arr) {
     e.taps = c.taps.slice(0, 500).filter(function (t) { return t && isFinite(t.x) && isFinite(t.y); }).map(function (t) { return { x: +t.x, y: +t.y, mode: t.mode === 'subtract' ? 'subtract' : 'add' }; });
     if (e.taps.length) colors.entries.push(e);
   });
-  raster = null; overlay.key = '';
+  raster = null; overlay.key = ''; autoCache.key = ''; covCache.key = ''; covOv.key = '';
+  cview.covered = 'normal'; cview.uncovered = 'normal'; cui.covered.set('normal'); cui.uncovered.set('normal'); /* Coverage view is view-only: back to Normal on a new image or resume */
+  setPanel(apSlide, false); setPanel(covSlide, false);
   setSlides(false);
   renderColorList(); syncColorStats();
 }
 function resetColors() { restoreColors([]); }
 
+
+
+/* =====================================================================================
+   Auto Pick + Coverage view (P19)
+   Auto Pick covers only the pixels no manual color has claimed. It builds a histogram of those pixels (6 bits per channel, so
+   every remaining pixel counts, not a sample), runs a seeded k-means over the histogram, and keeps the cluster centers. An auto
+   color's region = the remaining pixels whose nearest center (in the group) is its own, so the regions never overlap and leave
+   nothing out. Regions follow the manual colors, so editing one later rebalances the auto regions on its own.
+   ===================================================================================== */
+const cview = { covered: 'normal', uncovered: 'normal' }; /* view-only, never saved */
+let autoCache = { key: '' }, covCache = { key: '', cov: null, opaque: 0, covered: 0 }, covOv = { key: '', canvas: null, w: 0, h: 0, s: 1 };
+const COV_GREEN = [46, 139, 87], COV_YELLOW = [255, 212, 0], COV_TINT_ALPHA = 115, COV_GREY = 0.4; /* about 45% tint, grey at 40% brightness */
+function rgbHex(c) { return '#' + c.map(function (v) { return v.toString(16).padStart(2, '0'); }).join(''); }
+/* Same redmean distance the tolerance uses (see makeMatcher). */
+function rmDist2(r1, g1, b1, r2, g2, b2) { const dr = r1 - r2, dg = g1 - g2, db = b1 - b2, rm = (r1 + r2) / 2; return (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db; }
+function binKey(d, q) { return ((d[q] >> 2) << 12) | ((d[q + 1] >> 2) << 6) | (d[q + 2] >> 2); }
+
+/* Union of the masks of the given entries (the pixels some color has claimed). */
+function unionMasks(list, r) {
+  const n = r.w * r.h, u = new Uint8Array(n);
+  list.forEach(function (e) { ensureMask(e, r); const m = e.mask; for (let i = 0; i < n; i++) if (m[i]) u[i] = 1; });
+  return u;
+}
+
+/* Region of every auto color: nearest center among the group, over the pixels the manual colors have not claimed. Cached by
+   raster, the manual colors' versions and the centers. A 6-bit color table keeps it to one lookup per pixel. */
+function ensureAutoMasks(r) {
+  const autos = colors.entries.filter(function (e) { return e.auto; });
+  if (!autos.length) return;
+  const manuals = colors.entries.filter(function (e) { return !e.auto; }), n = r.w * r.h;
+  manuals.forEach(function (e) { ensureMask(e, r); });
+  const key = r.gen + '|' + manuals.map(function (e) { return e.id + ':' + e.maskVer; }).join(',') + '|' + autos.map(function (e) { return e.id + ':' + e.center.join('.'); }).join(',');
+  if (autoCache.key === key && autos.every(function (e) { return e.mask && e.mask.length === n; })) return;
+  const claimed = unionMasks(manuals, r), d = r.data, table = new Int8Array(262144).fill(-1);
+  autos.forEach(function (e) { if (!e.mask || e.mask.length !== n) e.mask = new Uint8Array(n); else e.mask.fill(0); });
+  for (let p = 0; p < n; p++) {
+    if (claimed[p]) continue;
+    const q = p * 4;
+    if (d[q + 3] < 128) continue;
+    const k = binKey(d, q);
+    let ci = table[k];
+    if (ci < 0) { /* first pixel of this 6-bit color decides for the whole bin */
+      let best = Infinity;
+      for (let c = 0; c < autos.length; c++) { const ct = autos[c].center, dd = rmDist2(d[q], d[q + 1], d[q + 2], ct[0], ct[1], ct[2]); if (dd < best) { best = dd; ci = c; } }
+      table[k] = ci;
+    }
+    autos[ci].mask[p] = 1;
+  }
+  autos.forEach(function (e) { e.maskVer++; e.maskGen = r.gen; e.maskDirty = false; });
+  autoCache.key = key;
+}
+
+/* Seeded k-means (k-means++ start, 10 rounds) over the histogram of the unclaimed pixels. Returns null when none are left, else
+   the centers sorted largest region first. Clusters under 0.1% of the pixels are dropped. */
+function pickCenters(r, claimed, want) {
+  const d = r.data, n = r.w * r.h, cnt = new Uint32Array(262144), sr = new Uint32Array(262144), sg = new Uint32Array(262144), sb = new Uint32Array(262144);
+  let remaining = 0;
+  for (let p = 0; p < n; p++) {
+    if (claimed[p]) continue;
+    const q = p * 4;
+    if (d[q + 3] < 128) continue;
+    const k = binKey(d, q);
+    cnt[k]++; sr[k] += d[q]; sg[k] += d[q + 1]; sb[k] += d[q + 2]; remaining++;
+  }
+  if (!remaining) return null;
+  const R = [], G = [], B = [], W = [];
+  for (let k = 0; k < 262144; k++) if (cnt[k]) { R.push(sr[k] / cnt[k]); G.push(sg[k] / cnt[k]); B.push(sb[k] / cnt[k]); W.push(cnt[k]); }
+  const m = W.length, k = Math.min(want, m);
+  let seed = 0x9E3779B9; /* fixed seed: the same image always gives the same colors */
+  function rnd() { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
+  const cr = [], cg = [], cb = [], near = new Float64Array(m).fill(Infinity);
+  function addCenter(i) { cr.push(R[i]); cg.push(G[i]); cb.push(B[i]); for (let j = 0; j < m; j++) { const dd = rmDist2(R[j], G[j], B[j], R[i], G[i], B[i]); if (dd < near[j]) near[j] = dd; } }
+  let target = rnd() * remaining, first = 0;
+  for (let j = 0; j < m; j++) { target -= W[j]; if (target <= 0) { first = j; break; } }
+  addCenter(first);
+  while (cr.length < k) {
+    let tot = 0;
+    for (let j = 0; j < m; j++) tot += W[j] * near[j];
+    if (!(tot > 0)) break;
+    let t = rnd() * tot, pick = m - 1;
+    for (let j = 0; j < m; j++) { t -= W[j] * near[j]; if (t <= 0) { pick = j; break; } }
+    addCenter(pick);
+  }
+  const kk = cr.length, assign = new Int16Array(m);
+  function assignAll() {
+    const wsum = new Float64Array(kk);
+    for (let j = 0; j < m; j++) {
+      let best = Infinity, bi = 0;
+      for (let c = 0; c < kk; c++) { const dd = rmDist2(R[j], G[j], B[j], cr[c], cg[c], cb[c]); if (dd < best) { best = dd; bi = c; } }
+      assign[j] = bi; wsum[bi] += W[j];
+    }
+    return wsum;
+  }
+  for (let it = 0; it < 10; it++) {
+    const wsum = assignAll(), mr = new Float64Array(kk), mg = new Float64Array(kk), mb = new Float64Array(kk);
+    for (let j = 0; j < m; j++) { const c = assign[j]; mr[c] += R[j] * W[j]; mg[c] += G[j] * W[j]; mb[c] += B[j] * W[j]; }
+    for (let c = 0; c < kk; c++) if (wsum[c] > 0) { cr[c] = mr[c] / wsum[c]; cg[c] = mg[c] / wsum[c]; cb[c] = mb[c] / wsum[c]; }
+  }
+  const wsum = assignAll(), keep = [];
+  for (let c = 0; c < kk; c++) if (wsum[c] >= remaining * 0.001) keep.push(c);
+  if (!keep.length) keep.push(0);
+  /* the dropped clusters' pixels fall to the nearest kept center, so recount against the kept ones only */
+  const kr = keep.map(function (c) { return Math.round(cr[c]); }), kg = keep.map(function (c) { return Math.round(cg[c]); }), kb = keep.map(function (c) { return Math.round(cb[c]); }), kw = keep.map(function () { return 0; });
+  for (let j = 0; j < m; j++) {
+    let best = Infinity, bi = 0;
+    for (let c = 0; c < keep.length; c++) { const dd = rmDist2(R[j], G[j], B[j], kr[c], kg[c], kb[c]); if (dd < best) { best = dd; bi = c; } }
+    kw[bi] += W[j];
+  }
+  const order = keep.map(function (_, i) { return i; }).sort(function (a, b) { return kw[b] - kw[a]; });
+  return { centers: order.map(function (i) { return [kr[i], kg[i], kb[i]]; }), remaining: remaining };
+}
+
+/* ---------- Coverage: which pixels some color (manual or auto) has claimed ---------- */
+function getCoverage(r) {
+  colors.entries.forEach(function (e) { ensureMask(e, r); });
+  const key = r.gen + '|' + colors.entries.map(function (e) { return e.id + ':' + e.maskVer; }).join(',');
+  if (covCache.key === key && covCache.cov) return covCache;
+  const n = r.w * r.h, d = r.data;
+  if (!covCache.cov || covCache.cov.length !== n) covCache.cov = new Uint8Array(n); else covCache.cov.fill(0);
+  const cov = covCache.cov;
+  colors.entries.forEach(function (e) { const m = e.mask; for (let i = 0; i < n; i++) if (m[i]) cov[i] = 1; });
+  let opaque = 0, covered = 0;
+  for (let i = 0; i < n; i++) if (d[i * 4 + 3] >= 128) { opaque++; if (cov[i]) covered++; }
+  covCache.opaque = opaque; covCache.covered = covered; covCache.key = key;
+  return covCache;
+}
+function updateCoverageReadout() {
+  const el = document.getElementById('cov-readout');
+  if (!srcImg || !colors.entries.length || colors.focus || currentTab !== 1 || subTab !== 0) { el.hidden = true; return; }
+  const c = getCoverage(getRaster());
+  el.hidden = false;
+  el.textContent = 'Selected: ' + (c.opaque ? (100 * c.covered / c.opaque).toFixed(1) : '0.0') + '% of the image';
+}
+/* View-only tint layer: covered pixels dark grey (the image at 40% brightness) or green; uncovered pixels yellow. Drawn under the
+   color tints. Pixel alpha is baked in, so it is drawn at full alpha. */
+function getCoverageOverlay(r) {
+  if (!r || (cview.covered === 'normal' && cview.uncovered === 'normal')) return null;
+  const c = getCoverage(r), key = c.key + '#' + cview.covered + cview.uncovered;
+  if (covOv.key === key && covOv.canvas) return covOv;
+  if (!covOv.canvas || covOv.w !== r.w || covOv.h !== r.h) { covOv.canvas = document.createElement('canvas'); covOv.canvas.width = r.w; covOv.canvas.height = r.h; }
+  const g = covOv.canvas.getContext('2d'), img = g.createImageData(r.w, r.h), u32 = new Uint32Array(img.data.buffer), d = r.data;
+  const green = ((COV_TINT_ALPHA << 24) | (COV_GREEN[2] << 16) | (COV_GREEN[1] << 8) | COV_GREEN[0]) >>> 0;
+  const yellow = ((COV_TINT_ALPHA << 24) | (COV_YELLOW[2] << 16) | (COV_YELLOW[1] << 8) | COV_YELLOW[0]) >>> 0;
+  for (let i = 0, n = r.w * r.h; i < n; i++) {
+    const q = i * 4;
+    if (d[q + 3] < 128) continue;
+    if (c.cov[i]) {
+      if (cview.covered === 'green') u32[i] = green;
+      else if (cview.covered === 'grey') { const v = Math.round((0.299 * d[q] + 0.587 * d[q + 1] + 0.114 * d[q + 2]) * COV_GREY); u32[i] = ((255 << 24) | (v << 16) | (v << 8) | v) >>> 0; }
+    } else if (cview.uncovered === 'yellow') u32[i] = yellow;
+  }
+  g.putImageData(img, 0, 0);
+  covOv.key = key; covOv.w = r.w; covOv.h = r.h; covOv.s = r.s;
+  return covOv;
+}
+
+/* ---------- UI: Auto Pick and Coverage panels (one open at a time, smooth slide) ---------- */
+const autoPickBtn = document.getElementById('btn-auto-pick');
+const covToggleBtn = document.getElementById('btn-cov-toggle');
+const apSlide = document.getElementById('autopick-slide');
+const covSlide = document.getElementById('cov-slide');
+function setPanel(slide, open) {
+  slide.classList.toggle('away', !open); slide.inert = !open;
+  (slide === apSlide ? autoPickBtn : covToggleBtn).setAttribute('aria-expanded', open ? 'true' : 'false');
+  measureWorkspace();
+  setTimeout(measureWorkspace, 300);
+}
+cui.apCount = createSliderPair({ label: 'Number of colors', min: 2, max: MAX_COLORS, step: 1, value: 16 });
+document.getElementById('ap-count-host').appendChild(cui.apCount.el);
+const apMsg = document.getElementById('ap-msg');
+function apRoom() { return MAX_COLORS - colors.entries.filter(function (e) { return !e.auto; }).length; }
+function openAutoPick() {
+  if (!srcImg) return;
+  const open = apSlide.classList.contains('away');
+  setPanel(covSlide, false);
+  setPanel(apSlide, open);
+  if (!open) return;
+  const room = apRoom(), max = Math.max(2, Math.min(MAX_COLORS, room));
+  [cui.apCount.el.querySelector('input[type=range]'), cui.apCount.el.querySelector('input[type=number]')].forEach(function (i) { i.max = max; });
+  cui.apCount.set(Math.min(cui.apCount.get(), max));
+  cui.apCount.setDisabled(room < 2);
+  apMsg.textContent = room < 1 ? 'No room: ' + MAX_COLORS + ' colors max.' : room < 2 ? 'Only 1 free slot (' + MAX_COLORS + ' colors max).' : '';
+  document.getElementById('btn-ap-pick').disabled = room < 1;
+}
+function autoPick() {
+  if (!srcImg) return;
+  const r = getRaster(), manuals = colors.entries.filter(function (e) { return !e.auto; }), room = MAX_COLORS - manuals.length;
+  if (room < 1) { apMsg.textContent = 'No room: ' + MAX_COLORS + ' colors max.'; return; }
+  const claimed = unionMasks(manuals, r), want = Math.min(Math.round(cui.apCount.get()), room), res = pickCenters(r, claimed, want);
+  if (!res) { apMsg.textContent = 'Everything is already selected.'; return; }
+  const prev = colors.entries.slice(), prevSeq = colors.seq;
+  colors.entries.filter(function (e) { return e.auto; }).reverse().forEach(releaseName); /* pressing Auto Pick again replaces the old group */
+  colors.entries = manuals;
+  const grp = 'g' + Math.random().toString(36).slice(2, 7);
+  res.centers.forEach(function (c) { const e = newEntry(); e.auto = true; e.scope = 'nearest'; e.grp = grp; e.center = c; e.base = rgbHex(c); colors.entries.push(e); });
+  pushUndo('Auto Pick', function () { colors.entries = prev; colors.seq = prevSeq; markDirty(); renderColorList(); syncColorStats(); render(); });
+  markDirty(); renderColorList(); syncColorStats(); render();
+  if (res.centers.length < want) apMsg.textContent = 'Picked ' + res.centers.length + ': the image has no more distinct colors left.';
+  else setPanel(apSlide, false);
+}
+function restoreAuto(c) {
+  if (!Array.isArray(c.center) || c.center.length !== 3 || !c.center.every(function (v) { return isFinite(v); })) return;
+  const e = newEntry();
+  if (typeof c.id === 'string' && c.id.length < 40) e.id = c.id;
+  if (typeof c.name === 'string' && c.name.trim()) e.name = c.name.slice(0, 60);
+  e.auto = true; e.scope = 'nearest';
+  e.grp = typeof c.grp === 'string' ? c.grp.slice(0, 40) : 'g';
+  e.center = c.center.map(function (v) { return Math.min(255, Math.max(0, Math.round(v))); });
+  e.base = rgbHex(e.center);
+  colors.entries.push(e);
+}
+autoPickBtn.addEventListener('click', openAutoPick);
+document.getElementById('btn-ap-pick').addEventListener('click', autoPick);
+document.getElementById('btn-ap-cancel').addEventListener('click', function () { setPanel(apSlide, false); });
+covToggleBtn.addEventListener('click', function () { const open = covSlide.classList.contains('away'); setPanel(apSlide, false); setPanel(covSlide, open); });
+cui.covered = createSegmented({ options: [{ value: 'normal', label: 'Normal' }, { value: 'grey', label: 'Dark grey' }, { value: 'green', label: 'Green' }], value: 'normal', onChange: function (v) { cview.covered = v; render(); } });
+cui.covered.el.querySelector('.seg').setAttribute('aria-label', 'Covered pixels');
+document.getElementById('cov-covered-host').appendChild(cui.covered.el);
+cui.uncovered = createSegmented({ options: [{ value: 'normal', label: 'Normal' }, { value: 'yellow', label: 'Yellow' }], value: 'normal', onChange: function (v) { cview.uncovered = v; render(); } });
+cui.uncovered.el.querySelector('.seg').setAttribute('aria-label', 'Uncovered pixels');
+document.getElementById('cov-uncovered-host').appendChild(cui.uncovered.el);
 
 /* =====================================================================================
    Auto Trace > Lines + Trace (Stage 4B, Sec 7B/7C)
@@ -2183,7 +2451,8 @@ function hash32(str) { let hh = 2166136261; for (let i = 0; i < str.length; i++)
 function traceSig() {
   const parts = [appState.canvasW, appState.canvasH, rot.quarters, rot.fine, flip.x ? 1 : 0, flip.y ? 1 : 0, lines.density, lines.smoothing, lines.minRegion, lines.gap ? 1 : 0];
   colors.entries.forEach(function (e) {
-    if (e.taps.length) parts.push(e.id + ':' + e.tolerance + ':' + e.scope + ':' + e.taps.map(function (t) { return Math.round(t.x * 100) + ',' + Math.round(t.y * 100) + t.mode[0]; }).join(';'));
+    if (e.auto) parts.push(e.id + ':auto:' + e.center.join(','));
+    else if (e.taps.length) parts.push(e.id + ':' + e.tolerance + ':' + e.scope + ':' + e.taps.map(function (t) { return Math.round(t.x * 100) + ',' + Math.round(t.y * 100) + t.mode[0]; }).join(';'));
   });
   return hash32(parts.join('|'));
 }
@@ -2221,7 +2490,7 @@ function setTraceProgress(f, label) {
   document.getElementById('trace-stage').textContent = label + ' ' + pct + '%';
 }
 function refreshTraceUi() {
-  const sampled = colors.entries.some(function (e) { return e.taps.length; });
+  const sampled = colors.entries.some(isSampled);
   runTraceBtn.disabled = trace.running || !sampled || !srcImg;
   clearTraceBtn.disabled = !trace.running && !trace.layers.length;
   traceProg.hidden = !trace.running;
@@ -2234,7 +2503,7 @@ function setTrace(layers, sig) { trace.layers = layers; trace.sig = sig; refresh
 
 function runTrace() {
   if (trace.running || !srcImg) return;
-  const ents = colors.entries.filter(function (e) { return e.taps.length; });
+  const ents = colors.entries.filter(isSampled);
   if (!ents.length) return;
   const r = getRaster(), runId = ++trace.runId, sig = traceSig(), prev = { layers: trace.layers, sig: trace.sig };
   const eps = traceEps() * r.s, minArea = lines.minRegion * r.s * r.s;
