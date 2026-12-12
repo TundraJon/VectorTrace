@@ -3,7 +3,7 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Trace quality: stacking + speckle absorption
+### Trace quality: stacking + speckle absorption + crossing guard
 **Status:** Not yet authorized. **Target version:** next build after P19.
 
 **Why:** Today each layer is traced alone, so neighbors leave seams (patched by the 1 px Gap fill) and small regions are dropped, leaving holes in coverage. VTracer stacks layers and absorbs speckles instead.
@@ -17,6 +17,14 @@ App to Trace images to Vectors
 - A region/island below Minimum region size is recolored to the touching layer it shares the longest border with, instead of being dropped. Isolated specks with no neighbor are dropped.
 - Runs before tracing, on the layer masks. *(Added by Claude. Change before authorizing if wanted.)*
 - Minimum region size max stays 500 px (open Needs Decision).
+
+**3. Crossing guard (`traceCore` simplify step)**
+- Before a point is removed (Douglas–Peucker or chamfer), check that the new shortcut segment doesn't cross any other segment of the ring set. If it would, keep the point. Same idea as VTracer's segment index.
+- Fixes thin features (2 px lines, narrow necks) collapsing or self-crossing at low Density. Chamfer stays area-neutral; VTracer's outward-biased corner rule is NOT adopted.
+- Uses a grid index of segments so cost stays near-linear. *(Added by Claude. Change before authorizing if wanted.)*
+- Cost: a few % more points at low density on thin shapes.
+
+**Checks:** 2 px diagonal line at Density 20/Smooth 50 survives (today it vanishes); circle area error unchanged; zero self-crossings on hunter image at 8/16/32 colors. Time on hunter and 4 MP stays within ~20% of today.
 
 **Checks:** twin squares and zones: no seams, exact coverage. Hunter image: layer count, point count, time vs 4B (0.35 s at 8 colors). 4 MP × 32 colors still ~2.3 s. Old saved traces load. Undo/Run/Clear still work. Regression suites (4B, P21, P19) pass.
 
