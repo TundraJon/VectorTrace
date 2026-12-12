@@ -3,7 +3,37 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-_Empty — nothing here yet._
+### Stage 5 — Fine Edit core (split into three builds, like 4A/4B)
+**Status:** Not yet authorized. Each part is authorized on its own. Order: 5A, 5B, 5C. **Target version:** 5A next, then 5B, 5C.
+**Why split:** the full list in Sec 8 is bigger than any build so far. Splitting keeps each one testable and keeps a working app between builds.
+
+#### 5A. Parts, Fine Edit view, selection, Layers panel
+- **Parts model.** `parts[]` is the source for Fine Edit and later Output. A part: `id`, `name`, `group` (color entry id or `'manual'`), `type` (`'traced'` now; drawn types in Stage 6), `rings` (same format as trace layers: points in frame units, hole flag), `fill {on, color}`, `stroke {on, color, width}`, `opacity` 0-100, `visible`, `locked`. Array order = draw order (first = back).
+- **From the trace.** One part per trace layer, named after its color entry, so a part keeps its holes (even-odd). A trace run creates or replaces the traced parts; "Manual" parts are never touched. If a traced part was edited since the last run, a confirm modal appears before it is replaced. *(Added by Claude. Change before authorizing if wanted.)*
+- **Traced part defaults:** fill ON in the layer's color, stroke OFF, opacity 100. Drawn shapes (Stage 6) use the Settings defaults (stroke black, ON). *(Added by Claude. Change before authorizing if wanted.)*
+- **Fine Edit tab** draws the parts (fill, stroke, opacity) over the image. The Trace sub-tab keeps showing the raw trace result as it does today. *(Added by Claude. Change before authorizing if wanted.)*
+- **Permanent tool strip**, side from Settings (already built): Select, Point Edit (switches on in 5C), Layers toggle, Eyedropper (works in 5B), Settings. Drawing tools are added in Stage 6, not shown now. 44 px zones, flips with the Settings choice.
+- **Select tool:** tap a shape to select it (hit test = inside a filled shape or within 14 px of its edge, topmost wins; locked and hidden parts are skipped). Selected shape gets a highlight outline. Tap empty space to deselect. A lower layer hidden under a smaller one is chosen from the Layers panel.
+- **Layers panel:** slides in from the left, tap canvas to dismiss. Groups named after the Tab 2 color entries, "Manual" appears with the first drawn shape; triangle expand/collapse. Part row: drag handle, visibility, lock, fill swatch, stroke swatch, name, type icon. Two-way selection (tap row = highlight on canvas; tap shape = row scrolls into view). Drag to reorder within and across groups; list order = draw order. Long press: rename, duplicate, delete.
+- **Stats strip** now shows the real layer count and, once a part is selected, `[selected/total pts]`.
+- **Save/undo:** `parts` saved in snapshots (older ones load with none; traced parts rebuild from a saved trace on first open of Fine Edit). Every change is one undo step.
+- **Checks:** parts match the trace layers (rings, holes, order); rerun replaces traced parts only and the edited-part confirm shows; tap selection picks the topmost, skips locked/hidden, 14 px tolerance on a thin line; panel slide/dismiss; two-way selection; reorder within and across groups changes canvas order; long-press actions; hide/lock work; tool strip flips with Settings; save/resume; undo; 4 MP trace (about 240k points) still pans smoothly and taps respond in under 100 ms; 360x640 and 390x844 layouts fit; 0 JS errors.
+- **Risk:** parts become a second copy of the trace data, so memory use roughly doubles for big traces and the two must not drift.
+
+#### 5B. Appearance, palette, transform, part actions
+- **Fill and stroke** per part: independent swatches with on/off toggles, match-stroke-to-fill checkbox. Fill OFF + Stroke OFF is blocked with a warning (the toggle that would cause it is refused).
+- **Context bar** (slides up when a shape is selected, down on deselect), shape mode. Appearance: fill swatch + toggle, stroke swatch + toggle, match checkbox, opacity slider + number, stroke width slider + number. Transform: Flip H, Flip V, Scale % number input, pinch to scale on canvas (about the shape's center). Actions: Name (inline rename), Duplicate, Simplify Path (button here, working in 5C), Move to Group, Delete. Every slider has its number box.
+- **Color palette** sheet: Tab 2 colors at the top (auto and manual, by name), HSL picker for custom colors, Eyedropper (tap any pixel of the background image; samples the image under the tap, not the frame crop), Recently used (last 12). All saved with the project. *(Recent count: Added by Claude. Change before authorizing if wanted.)*
+- **Checks:** every control changes the right part and renders; the four fill/stroke states (and the blocked one); match-stroke follows fill; opacity; flip and scale about the shape's center (rings with holes stay intact); pinch scales; duplicate/rename/delete/move to group update the Layers panel; eyedropper sample equals the image pixel under the tap; palette and recents survive save/resume; undo for each; layouts at 360x640 and 390x844 (the bar must not cover the selected shape's handles); 0 JS errors.
+- **Risk:** the context bar and the Layers panel both edit the same part, so a stale row or swatch after an edit is the likely bug.
+
+#### 5C. Point edit and Simplify Path
+- **Point Edit tool** shows a part's points as dots (a screen-size cap on dot count: very dense parts show points only inside the viewport). Context bar switches to point mode.
+- **Selection tools:** Select (adds), Deselect (removes from the selection, still counts for Invert), Remove (takes points out of the working set; Invert ignores them). Each works by drag rectangle and by tap (14 px tolerance).
+- **Selection actions:** Select All, Deselect All, Invert, Delete (selected points), Delete Unselected (ignores removed points). A ring that drops below 3 points is deleted; a part with no rings is deleted after a confirm.
+- **Simplify Path:** 0.1° to 45.0° slider + number, live preview, Confirm / Cancel. Rule: walking each ring, a point is removed when the direction change at it is under the threshold angle, measured against the last kept segment (so slow curves are simplified and sharp corners stay). Works on the selected points if any, else the whole part. *(Added by Claude. Change before authorizing if wanted.)*
+- **Checks:** rectangle and tap selection, Deselect/Remove/Invert semantics (removed points stay out of Invert and Delete Unselected), Delete and Delete Unselected counts, ring-size guard, simplify at 0.1 / 5 / 45° on a circle and on the hunter (point counts fall, shape stays within tolerance), cancel restores, one undo step per action, stats strip `[selected/total pts]`, save/resume, 4 MP part stays responsive, layouts, 0 JS errors.
+- **Risk:** deleting points rewrites a part's rings in place, so an index kept elsewhere (selection, undo) can point at the wrong point.
 
 ## Build Planner
 
