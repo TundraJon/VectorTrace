@@ -3,7 +3,53 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-_Empty — nothing here yet._
+### Stage 4A — Auto Trace: Colors sub-tab (Not yet authorized)
+
+Target version: v0.4a *(Added by Claude: the app has no version string yet; this is the stage label)*. Source: Sec 7A, Sec 3, Sec 5 (colors saved with the project).
+
+**Decision needed:** what pixels the flood fill samples. My pick (A) is written below; change before authorizing if wanted.
+- A *(pick)*: the canvas frame: the image resampled into the W×H canvas at the current rotation, so a tap and the final vector share one coordinate space and what the frame shows is what is sampled
+- B: whatever is visible in the viewport right now (changes with zoom)
+- C: the raw image, ignoring rotation and canvas size
+
+**Sub-tab bar**
+- [ ] Auto Trace tab gets a Colors / Lines / Trace sub-tab bar, instant switching (Sec 7). Lines and Trace show placeholder text until 4B
+
+**Sampling raster** *(Added by Claude)*
+- [ ] Per option A: an offscreen raster of the frame, rebuilt when the image, rotation or canvas size changes; capped at 4 MP (scaled down above that; taps and output stay in frame units)
+- [ ] Taps are stored in frame coordinates, so a changed raster re-runs the same taps on whatever is there now
+
+**Flood fill and region**
+- [ ] 4-connected scanline fill from the tap point; similarity = perceptual-weighted RGB distance (redmean) to the tapped pixel's color, tolerance 0–100 (default 20) *(Added by Claude)*
+- [ ] Region = the entry's taps applied in order: Add tap unions, Subtract tap removes (relative to the tapped pixel's own color, so purple bleed can be removed from a blue selection); base swatch = first Add tap's color *(Added by Claude)*
+- [ ] One tolerance slider + number pair per entry (`createSliderPair`); region re-runs on change
+- [ ] Add / Subtract toggle, green / red (`createSegmented`)
+- [ ] Undo button removes the entry's last tap (entry-level, not the global stack)
+
+**Overlay** (Sec 7A)
+- [ ] Selecting (entry active in focus mode): bright highlight, magenta at ~60% *(color Added by Claude)*; locked: the entry's own color at ~60%; 250 ms crossfade
+- [ ] An entry locks when Done is pressed, or another entry/Add New Color is chosen *(Added by Claude)*
+- [ ] Show All checkbox: off = only the active entry's overlay; on = all, each in its own color
+
+**Color list** (sheet, Colors sub-tab)
+- [ ] Row: base swatch, gradient bar (base darkened to lightened by the tolerance), delete. Tap a row = focus mode
+- [ ] Max 32; Add New Color (creates an empty entry and enters focus mode; first tap sets the base); Clear All asks to confirm; single delete has no confirm but is undoable
+- [ ] Default names "Color 1", "Color 2"... stored now (rename UI comes in Stage 5)
+- [ ] Stats strip `[N colors]` follows the entry count
+
+**Focus mode**
+- [ ] Other rows slide away; expanded controls: larger gradient bar, tolerance pair, Add/Subtract, Undo, compact pinned swatch, Done; the panel shrinks so the viewport grows (workspace re-measured after the slide)
+- [ ] In focus mode a tap on the viewport samples immediately; double-tap reset view is off while focus mode is on *(Added by Claude)*
+- [ ] Taps outside the focus mode on the Auto Trace tab do nothing
+
+**Persistence and undo**
+- [ ] Entries saved in each snapshot's `colors` (`{id, name, tolerance, taps: [{x, y, mode}], base}`), restored on resume (re-validated)
+- [ ] Global undo (`pushUndo`) covers Add New Color, delete, Clear All and tolerance commit (one step per drag/typed commit)
+
+**Performance** *(Added by Claude)*
+- [ ] Slider drags recompute the region at most once per animation frame
+
+**Not included:** Lines and Trace sub-tabs (4B); color renaming UI (Stage 5); the trace itself.
 
 ## Build Planner
 
@@ -11,51 +57,51 @@ Source: `VectorTrace_ProjectDefinition.md` v1.6. Nothing below is authorized. Se
 Stage order is as approved. Stage 0 added at user's request (visual design pass before Stage 1).
 
 ### Stage 0 — Visual Design (Sec 1)
-- [ ] Two selectable themes: Blueprint Cyanotype and Sage Botanical, each with light and dark mode
-- [ ] Theme tokens as CSS variables: colors, fonts, spacing, radius, touch target, canvas colors, icon stroke
-- [ ] Fonts: Latin-subset base64 woff2 for UI sans, system monospace stack for mono
-- [ ] Touch target 40px visual, 44px minimum padded hit area, both themes
-- [ ] Side-by-side mockup approved by user before Stage 1 starts
+- [x] Two selectable themes: Blueprint Cyanotype and Sage Botanical, each with light and dark mode
+- [x] Theme tokens as CSS variables: colors, fonts, spacing, radius, touch target, canvas colors, icon stroke
+- [x] Fonts: Latin-subset base64 woff2 for UI sans, system monospace stack for mono
+- [x] Touch target 40px visual, 44px minimum padded hit area, both themes
+- [x] Side-by-side mockup approved by user before Stage 1 starts
 
 ### Stage 1 — Foundation
-- [ ] Single HTML file shell, canvas rendering, mobile-first (Sec 1)
-- [ ] Visual design defined: typography, colors, spacing, icons (Sec 1)
-- [ ] Persistent viewport; image always behind panels (Sec 2)
-- [ ] Four tabs: Load, Auto Trace, Fine Edit, Output; instant switching (Sec 2)
-- [ ] Stats strip: `[-/1247 pts] [12 colors] [38 layers] [400×300]` (Sec 2)
-- [ ] Settings icon in stats strip opening the settings panel (Sec 2)
-- [ ] Settings: tool strip side, default stroke color, stroke width, fill on/off, stroke on/off (Sec 13)
-- [ ] Settings: auto-save interval (1-30 min, 5-min snaps) plus on/off (Sec 13)
-- [ ] Settings: canvas background Black/White/Checker plus up to 5 custom hex presets, project-persistent, carried to new projects (Sec 13)
-- [ ] Quick-cycle background button outside Settings (Sec 13)
-- [ ] Settings: symmetry axis mode (Vertical / Horizontal / Horizontal-Vertical, 44° snap) (Sec 13)
-- [ ] Settings: dark/light theme, independent of canvas background (Sec 13)
-- [ ] Settings: theme choice, Blueprint Cyanotype / Sage Botanical, independent of dark/light and canvas background (new, not in Sec 13)
-- [ ] Slider + number input pair component, used on every slider (Sec 4)
-- [ ] Tap tolerance 12-15 px on all selectable elements (Sec 4)
-- [ ] Animation rules: instant tabs/sub-tabs, smooth slide/fade elsewhere (Sec 3)
-- [ ] Reusable port from Ship Builder: file loading, pan/zoom/rotate, transforms, HSL picker, parts system, modal system (Sec 14)
+- [x] Single HTML file shell, canvas rendering, mobile-first (Sec 1)
+- [x] Visual design defined: typography, colors, spacing, icons (Sec 1)
+- [x] Persistent viewport; image always behind panels (Sec 2)
+- [x] Four tabs: Load, Auto Trace, Fine Edit, Output; instant switching (Sec 2)
+- [x] Stats strip: `[-/1247 pts] [12 colors] [38 layers] [400×300]` (Sec 2)
+- [x] Settings icon in stats strip opening the settings panel (Sec 2)
+- [x] Settings: tool strip side, default stroke color, stroke width, fill on/off, stroke on/off (Sec 13)
+- [x] Settings: auto-save interval (1-30 min, 5-min snaps) plus on/off (Sec 13)
+- [x] Settings: canvas background Black/White/Checker plus up to 5 custom hex presets, project-persistent, carried to new projects (Sec 13) — stored in localStorage for now
+- [x] Quick-cycle background button outside Settings (Sec 13)
+- [x] Settings: symmetry axis mode (Vertical / Horizontal / Horizontal-Vertical, 44° snap) (Sec 13)
+- [x] Settings: dark/light theme, independent of canvas background (Sec 13)
+- [x] Settings: theme choice, Blueprint Cyanotype / Sage Botanical, independent of dark/light and canvas background (new, not in Sec 13)
+- [x] Slider + number input pair component, used on every slider (Sec 4)
+- [ ] Tap tolerance 12-15 px on all selectable elements (Sec 4) — `TAP_TOLERANCE_PX = 14` declared, unused until shapes are selectable (Stage 5)
+- [x] Animation rules: instant tabs/sub-tabs, smooth slide/fade elsewhere (Sec 3)
+- [ ] Reusable port from Ship Builder: file loading, pan/zoom/rotate, transforms, HSL picker, parts system, modal system (Sec 14) — file loading, view transform, pan/pinch, modal done; HSL picker and parts system come with Stages 5-6
 
 ### Stage 2 — Save System and Resume Screen
-- [ ] Loading screen on every app open (Sec 12)
-- [ ] Empty-state landing page with "Start New Project" (Sec 12)
-- [ ] Auto-save, rolling 10 slots (Sec 5)
-- [ ] Slot contents: project data, colors with names, timestamp, ~120×80 base64 thumbnail (Sec 5)
-- [ ] Manual save into the same 10-slot system (Sec 5)
-- [ ] Resume screen: up to 10 cards, editable name, timestamp, delete with confirmation, Start New Project pinned below (Sec 12)
-- [ ] Smooth fade into resumed session (Sec 5, 12)
-- [ ] Undo stack, 20 levels, covers every action, resets on session load (Sec 8)
-- [ ] localStorage/IndexedDB wrapped in try/catch
+- [x] Loading screen on every app open (Sec 12)
+- [x] Empty-state landing page with "Start New Project" (Sec 12)
+- [x] Auto-save, rolling 10 slots (Sec 5) — 10 rolling snapshots per project
+- [ ] Slot contents: project data, colors with names, timestamp, ~120×80 base64 thumbnail (Sec 5) — everything but colors; the `colors` field is saved empty until Stage 4A
+- [x] Manual save into the same 10-slot system (Sec 5)
+- [x] Resume screen: up to 10 cards, editable name, timestamp, delete with confirmation, Start New Project pinned below (Sec 12) — one card per project, snapshot list on tap
+- [x] Smooth fade into resumed session (Sec 5, 12)
+- [x] Undo stack, 20 levels, covers every action, resets on session load (Sec 8)
+- [x] localStorage/IndexedDB wrapped in try/catch
 
 ### Stage 3 — Load Tab
-- [ ] Load Image button (file picker), one image at a time (Sec 6)
-- [ ] Pinch pan/zoom (Sec 6)
-- [ ] 90° rotate button (Sec 6)
-- [ ] Fine rotation slider + number input (Sec 6)
-- [ ] Canvas width/height inputs and "Match Image" button, still editable after (Sec 6)
-- [ ] Viewport acts as crop window; no built-in crop (Sec 6)
+- [x] Load Image button (file picker), one image at a time (Sec 6)
+- [x] Pinch pan/zoom (Sec 6)
+- [x] 90° rotate button (Sec 6)
+- [x] Fine rotation slider + number input (Sec 6)
+- [x] Canvas width/height inputs and "Match Image" button, still editable after (Sec 6)
+- [x] Viewport acts as crop window; no built-in crop (Sec 6)
 
-### Stage 4 — Auto Trace Tab
+### Stage 4 — Auto Trace Tab (split: 4A Colors sub-tab, 4B Lines + Trace sub-tabs)
 **Colors sub-tab (Sec 7A)**
 - [ ] Tap-to-flood-fill sampling, additive across taps
 - [ ] One combined tolerance slider + number input
