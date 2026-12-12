@@ -3,24 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### P15 — Flip image H / V, Load tab (Not yet authorized; build first, then 4A)
-
-Target version: v0.3b *(Added by Claude: stage label, the app has no version string yet)*. Source: PROPOSALS.md P15, user request.
-
-**Behavior** *(my pick; change before authorizing if wanted)*
-- [ ] Flip H mirrors the image left/right **as you see it on screen**, Flip V top/bottom, whatever the current rotation. Because a screen mirror also reverses the tilt, each press toggles that axis' flip flag and negates the rotation (quarter turns `q → (4 − q) mod 4`, fine angle `f → −f`; fine slider and number follow)
-- [ ] State: `flip { x, y }` next to `rot`; applied in the render matrix, `screenToImage` and `imageToScreen` (flip first, then rotate); the canvas frame is symmetric about the center, so it is unaffected
-- [ ] One undo step per press (restores flags, quarter turns and fine angle); marks the session dirty
-- [ ] New image resets flips to off; double-tap reset view keeps them (pan and zoom only)
-- [ ] Saved in each snapshot as `flipX`, `flipY` (schema stays 1; older snapshots without them load as off); restored on resume
-- [ ] Stage 4A's sampling raster must apply the flips (noted in its spec)
-
-**Layout** *(Added by Claude)*
-- [ ] New icons `i-flip-h`, `i-flip-v`; Flip buttons are icon-only 40px (44px hit zones) with aria-labels "Flip horizontally" / "Flip vertically"
-- [ ] Load Image moves up into the panel's title row (right-aligned); Rotate 90° and the two Flip buttons share the next row. Keeps the panel from growing much; if it still scrolls at 360×640 the check fails and I report it
-
-**Not included:** flipping individual shapes (Stage 5, Sec 8); any change to Rotate 90° or the fine slider.
-
 ### Stage 4A — Auto Trace: Colors sub-tab (Not yet authorized)
 
 Target version: v0.4a *(Added by Claude: the app has no version string yet; this is the stage label)*. Source: Sec 7A, Sec 3, Sec 5 (colors saved with the project).
@@ -199,15 +181,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ## Build Log
 
-_Entries before #2 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 2. Stage 0 — Sage Botanical font changed to IBM Plex Sans
-- [x] Replaced Plus Jakarta Sans with IBM Plex Sans for Sage Botanical, at the user's request; both themes now share one UI font family (Entry 1 still names Plus Jakarta Sans; this entry supersedes it)
-- [x] `mockups/stage0_theme_mockup.html`: removed the three Jakarta `@font-face` blocks; Sage `--vt-font-ui` now the Plex stack; Sage caption updated
-- [x] Embedded font data now 3 files (Plex 400/500/600); mockup file 177 KB to 128 KB
-- [x] Themes still differ in colors, radius (3px / 10px), spacing density, icon cap/join and stroke width
-- Verification: Playwright against the real file, 59/59 checks (was 60; the two per-family font checks collapsed into one). All 3 font faces loaded, both panels render Plex, tokens unchanged, hit areas and canvas checks still pass, 0 JS errors, 0 failed requests. Screenshots checked: side by side light/dark and 360px. At 360px "Sun disc" now fits in Sage; "Horizon line" still truncates (logged in Needs Decision).
-- Needs a real-device check: Plex rendering and weights in Android WebView; whether Sage still feels distinct enough from Blueprint with the same font.
+_Entries before #3 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 3. Stage 1A — App shell, themes, tabs, stats strip, viewport
 - [x] `index.html`: new single-file, offline app shell (126 KB); IBM Plex Sans 400/500/600 embedded
@@ -272,3 +246,6 @@ _Entries before #2 are in `BUILD_LOG_ARCHIVE.md`._
 - Behavior choices: a new image always starts a new project; snapshot rows have no delete; Start New Project does nothing else (the app opens empty); a project with no snapshots is not listed; the landing page only appears on app open
 - Verification: Playwright against the real file, 93/93 new checks; the Stage 3 suite 72/72, 1B 83/83, 1A 73/74 (the known stale check on the Load Image button's own `hidden` flag). The 1A/1B/3 scratch tests were patched to tap Start New Project first, since the landing overlay now covers the app on open. Covered: splash and timing; empty state; Start New fade; Save now on Output only; saved record (size, rotation, view, original file bytes, 120×80 JPEG); rolling (12 saves leave 10); auto-save (idle, pan only, change, off, back on, interval restart); new image = new project; reload shows both cards, newest first; snapshot list and Back; rename (modal over the landing, blank ignored, survives reload); resuming an older snapshot restores its own values and draws the image; resumed project keeps saving into itself; undo (grouping, order, empty, cap of 20, cleared on new image / resume / Start New); delete (confirm, cancel, last-project empty state, OK label restored); corrupt stored values; IndexedDB unavailable; storage full; four layouts × light/dark at 390×844 and 360×640 (no sideways scroll, Start New pinned, 44px zones); 0 JS errors. Screenshots checked for the list, snapshot list and 360 Sage.
 - Needs a real-device check: IndexedDB and Blob storage in Android WebView (including after the OS clears space); save/resume speed with a 4000 px photo; the 120×80 thumbnail looking right on a high-density screen; whether the Output tab's Save now is easy to find until Stage 7; the splash length; time formatting in the phone's locale; app killed mid-save.
+
+### 7. P15 — Flip image H / V (Load tab)
+`index.html`: `flip`, `flipScreenAxis()` (toggles the flag and negates rotation so it mirrors on screen), `view.fx/fy` in `screenToImage`, `imageToScreen`, `render`; snapshot `flipX/flipY`; Flip buttons and Load Image moved to the title row. Worked? Yes, 0 JS errors; 57/59 new checks. Misses: Sage at 360×640 overflows the panel by 14px (the Stage 3 suite shows the same).

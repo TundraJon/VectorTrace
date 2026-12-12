@@ -80,14 +80,12 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - What: a copy button on each card to branch a project before trying something risky.
 - Suggested home: after Stage 2.
 
-### P15. Flip image horizontally / vertically (Load tab)
-- Proposed in: Stage 4A planning (user asked)
-- What: Flip H and Flip V buttons beside Rotate 90°, mirroring the loaded image. Two flags, saved in snapshots, covered by undo; flips apply before rotation.
-- Suggested home: small build before Stage 4A (touches the render matrix, `screenToImage`, snapshot shape).
-
 ---
 
 ## Done
+
+### D3. Flip image H / V (was P15)
+- Proposed in: Stage 4A planning. Built as its own small build before 4A: screen-space mirror, icon buttons on the Load tab.
 
 ### D2. "Reset view" double-tap (was P8)
 - Proposed in: Stage 1A. Built in Stage 3: double-tap refits pan and zoom, keeps rotation.
