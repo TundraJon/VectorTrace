@@ -3,11 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Load panel height (Not yet authorized; build first, then 4A)
-
-Target version: v0.3c *(Added by Claude: stage label)*. Source: P15 verification, user pick A.
-- [ ] On the Load tab only, the panel's max height rises from 40dvh to 44dvh (a `.sheet` modifier toggled in `selectTab()`); other tabs stay at 40dvh. Fixes the 14px scroll in Sage at 360×640. Re-run the Stage 3 and P15 "panel needs no scrolling" checks
-
 ### Stage 4A — Auto Trace: Colors sub-tab (Not yet authorized)
 
 Target version: v0.4a *(Added by Claude: the app has no version string yet; this is the stage label)*. Source: Sec 7A, Sec 3, Sec 5 (colors saved with the project).
@@ -186,25 +181,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ## Build Log
 
-_Entries before #3 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 3. Stage 1A — App shell, themes, tabs, stats strip, viewport
-- [x] `index.html`: new single-file, offline app shell (126 KB); IBM Plex Sans 400/500/600 embedded
-- [x] Themes: Stage 0 token blocks copied as-is onto `<html data-theme data-mode>`; `applyThemeFromUrl()` reads `?theme=` and `?mode=` (invalid values fall back to Blueprint / light)
-- [x] Viewport: `<canvas id="vp">` fixed behind all panels (`dvh` height); `resizeCanvas()`, `measureWorkspace()`, `render()` (device-pixel-ratio aware; background white in light mode, near-black in dark)
-- [x] Stats strip: `appState`, `updateStats()` renders `[-/0 pts] [0 colors] [0 layers] [400×300]`
-- [x] Tabs on top, instant: `selectTab()` with placeholder panel content per tab; Load Image button on the Load tab
-- [x] Settings shell: `setSettingsOpen()`, slide-down panel behind the bars, fading scrim; opens from any tab; close button or scrim tap closes
-- [x] `createSliderPair()`: reusable slider + number component (sync, clamp on commit, 44px wrappers, spinners hidden)
-- [x] `showNameModal()`, `confirmModal()`, `cancelModal()`: ShipBuilder's modal generalized (single-line and multiline)
-- [x] Ported from ShipBuilder: FileReader image load, `setViewRotation()`, `screenToImage()`, `imageToScreen()`, `rotateClockwise()`, one-finger pan and two-finger pinch-zoom about the midpoint
-- [x] `TAP_TOLERANCE_PX = 14` declared; not used until stages with selectable shapes
-- [x] Controls are 40px visual with 44px hit zones (`.hit`, `.hit-pad`)
-- Correction to the Queue: it said pan, pinch and twist-rotate. In ShipBuilder the two-finger twist rotates a selected part, not the view, so the view gets pan and pinch-zoom only. View rotation is `rotateClockwise()`; its button arrives in Stage 3.
-- Deviations from the Stage 0 mockup: stats chips are text-only so the strip stays one row at 360px (Sage's roomier spacing wrapped in the mockup); the active-tab bar is on the bottom edge now that tabs are on top.
-- Not built: mouse drag and wheel zoom. Touch only, like ShipBuilder; desktop pan/zoom is a proposal. `touchcancel` is handled like `touchend` (ShipBuilder did not).
-- Verification: Playwright against the real file on a touch-emulated phone, synthetic finger gestures through CDP, 74/74 checks. Stats text and state updates; tabs on top, viewport fills the screen behind the panels; tab switches have no transition; settings opens and closes from all 4 tabs; image fitted and centered, red/blue pixels land where expected; one-finger pan moves by exactly the finger delta; pinch doubles and halves zoom and keeps the midpoint fixed; lifting one finger mid-pinch causes no jump; 90° rotation and transform round-trip; slider pair sync, clamp and 44px wrappers; modal Enter, Escape, Cancel, OK and multiline; hit areas for every control with the panel closed and open; all four looks match their tokens and use Plex; 360px has no horizontal scroll and a one-row stats strip; 0 JS errors; 0 failed requests. Screenshots checked for the four looks, settings open, and 360px. Several early failures were test mistakes (CDP touch semantics, a hidden control counted, thresholds), not app bugs.
-- Needs a real-device check: pan and pinch feel and smoothness with a large (12 MP) photo; memory use on big images; `dvh` and safe-area padding on Android WebView and notched phones; Plex rendering in WebView; settings slide smoothness; the file picker on Android (gallery and camera); modal keyboard behavior on mobile; thumb reach for tabs at the top.
+_Entries before #4 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 4. Stage 1B — Settings panel and persistence
 - [x] `index.html`: settings model `DEFAULT_SETTINGS`, `sanitizeSettings()`, `loadSettings()`, `saveSettings()`, `setSetting()`; one JSON object in localStorage key `vt-settings-v1`, every field validated on its own, every storage access in try/catch
@@ -254,3 +231,6 @@ _Entries before #3 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 7. P15 — Flip image H / V (Load tab)
 `index.html`: `flip`, `flipScreenAxis()` (toggles the flag and negates rotation so it mirrors on screen), `view.fx/fy` in `screenToImage`, `imageToScreen`, `render`; snapshot `flipX/flipY`; Flip buttons and Load Image moved to the title row. Worked? Yes, 0 JS errors; 57/59 new checks. Misses: Sage at 360×640 overflows the panel by 14px (the Stage 3 suite shows the same).
+
+### 8. Load panel height
+`index.html`: `.sheet.tall` (44dvh) toggled in `selectTab()` for the Load tab only. Worked? Yes, 0 JS errors; Stage 3 suite 72/72 and P15 suite 59/59 (the Sage 360×640 scroll is gone).

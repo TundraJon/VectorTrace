@@ -133,6 +133,7 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 .sheet{position:fixed;left:var(--vt-space-3);right:var(--vt-space-3);bottom:calc(var(--vt-space-3) + env(safe-area-inset-bottom));z-index:5;
   max-height:40%;max-height:40dvh;overflow:auto;padding:var(--vt-space-4);
   background:var(--vt-surface);border:1px solid var(--vt-border);border-radius:calc(var(--vt-radius) + 4px)}
+.sheet.tall{max-height:44%;max-height:44dvh} /* Load tab only: its controls need ~268px at 360x640, 40dvh is 256 */
 .sheet h3{margin:0 0 var(--vt-space-2);font:600 15px var(--vt-font-ui)}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:var(--vt-space-3);margin:0 0 var(--vt-space-2)}
 .sheet-head h3{margin:0}
@@ -670,6 +671,7 @@ function selectTab(i) {
   st.textContent = TABS[i].text;
   st.hidden = !TABS[i].text;
   document.getElementById('load-controls').hidden = i !== 0;
+  sheet.classList.toggle('tall', i === 0);
   document.getElementById('btn-load-image').hidden = i !== 0;
   document.getElementById('output-controls').hidden = i !== 3;
   measureWorkspace(); /* the panel's height differs per tab, which moves the workspace center */
