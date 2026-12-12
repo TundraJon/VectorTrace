@@ -15,7 +15,7 @@ Source: Sec 6. Load Image button, pan and pinch-zoom already exist from 1A; this
 - [ ] Rotation (quarter turns and fine) resets when a new image loads *(Added by Claude)*
 - [ ] Viewport stays the crop window; no built-in crop (Sec 6)
 - [ ] Controls: 40px visual, 44px hit zones, both themes, light and dark, 360px width, 0 JS errors
-- [ ] Not included: P8 double-tap reset view (stays in PROPOSALS.md)
+- [ ] **Reset view (P8)**: double-tap the viewport refits the image to the screen at the same 80% fit used on load. Resets pan and zoom only; keeps rotation. One finger, two taps within 300 ms and within `TAP_TOLERANCE_PX` (14) of each other; a drag or pinch never counts as a tap. *(Added by Claude. Change before authorizing if wanted. Proposed in Stage 1A, user approved.)*
 - Coordinate note: "Match Image" on large photos relies on the per-file scale decision in Stage 7; nothing is encoded in this stage.
 
 ## Build Planner

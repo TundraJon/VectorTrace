@@ -53,6 +53,7 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - Proposed in: Stage 1A
 - What: double-tap the viewport to refit the image to the screen.
 - Suggested home: Stage 3 (Load tab), next to the rotate controls.
+- Status: approved by user and queued in Stage 3. Moves to Done when built.
 
 ### P9. "Reset to defaults" button in Settings
 - Proposed in: Stage 1B
