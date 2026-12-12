@@ -133,7 +133,7 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 .sheet{position:fixed;left:var(--vt-space-3);right:var(--vt-space-3);bottom:calc(var(--vt-space-3) + env(safe-area-inset-bottom));z-index:5;
   max-height:40%;max-height:40dvh;overflow:auto;padding:var(--vt-space-4);
   background:var(--vt-surface);border:1px solid var(--vt-border);border-radius:calc(var(--vt-radius) + 4px)}
-.sheet.tall{max-height:44%;max-height:44dvh}
+.sheet.tall{max-height:50%;max-height:50dvh}
 .sheet.xtall{max-height:54%;max-height:54dvh} /* Lines sub-tab: three slider pairs + toggle need ~332px at 360x640 */ /* Load tab only: its controls need ~268px at 360x640, 40dvh is 256 */
 .sheet h3{margin:0 0 var(--vt-space-2);font:600 15px var(--vt-font-ui)}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:var(--vt-space-3);margin:0 0 var(--vt-space-2)}
@@ -147,6 +147,8 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 .load-row{display:flex;align-items:center;gap:var(--vt-space-3)}
 .load-row .btn{flex:1;min-width:0}
 .load-row .btn-icon{flex:none}
+.load-row .btn.btn-fixed{flex:none}
+.load-row .sub{flex:1;min-width:0;margin:0}
 
 /* ---------- Auto Trace > Colors (Stage 4A) ---------- */
 .trace-controls[hidden]{display:none}
@@ -367,6 +369,10 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
       <button class="btn btn-icon hit" id="btn-flip-v" aria-label="Flip vertically"><svg class="icon" aria-hidden="true"><use href="#i-flip-v"/></svg></button>
     </div>
     <div id="fine-rot-host"></div>
+    <div class="load-row">
+      <button class="btn btn-fixed hit" id="btn-center-image" disabled>Center image</button>
+      <span class="sub" id="slide-hint">Drag to slide the image under the frame.</span>
+    </div>
     <div class="sub">Canvas size (px)</div>
     <div class="size-row">
       <label class="size-field hit-pad"><input class="num" id="canvas-w" type="number" inputmode="numeric" min="1" max="10000" step="1" aria-label="Canvas width"></label>
@@ -483,6 +489,9 @@ const sheet = document.getElementById('sheet');
 const view = { tx: 0, ty: 0, scale: 1, rotation: 0, cos: 1, sin: 0, fx: 1, fy: 1 }; /* fx/fy: -1 when the image is flipped on that axis */
 /* The visible area between the top bars and the floating panel; images are fitted and centered here. */
 const workspace = { cx: 0, cy: 0, w: 0, h: 0 };
+/* P22: where the image center sits relative to the canvas frame center, in level frame pixels (the frame never rotates). 0,0 = centered.
+   Dragging on the Load tab changes it; pan/zoom on every other tab moves the frame and image together as before. */
+const imgOff = { x: 0, y: 0 };
 const lastTouch = { x: 0, y: 0, dist: 0, midX: 0, midY: 0 };
 
 /* Values behind the stats strip. Later stages update these as points, colors and layers appear. */
@@ -533,8 +542,8 @@ function setViewRotation(rad) {
 }
 
 function screenToImage(sx, sy) {
-  const dx = (sx - view.tx) / view.scale;
-  const dy = (sy - view.ty) / view.scale;
+  const dx = (sx - view.tx) / view.scale - imgOff.x;
+  const dy = (sy - view.ty) / view.scale - imgOff.y;
   /* Undo the rotation, then the flip (a flip is its own inverse). */
   return { x: (dx * view.cos + dy * view.sin) * view.fx, y: (-dx * view.sin + dy * view.cos) * view.fy };
 }
@@ -543,7 +552,7 @@ function imageToScreen(ix, iy) {
   ix *= view.fx; iy *= view.fy; /* flip first, then rotate */
   const rx = ix * view.cos - iy * view.sin;
   const ry = ix * view.sin + iy * view.cos;
-  return { x: rx * view.scale + view.tx, y: ry * view.scale + view.ty };
+  return { x: (rx + imgOff.x) * view.scale + view.tx, y: (ry + imgOff.y) * view.scale + view.ty };
 }
 
 /* Rotation is two stacked parts (Stage 3): whole 90-degree turns from the Rotate button, plus a fine angle in degrees from
@@ -596,6 +605,17 @@ function resetRotation() {
   applyRotation();
   if (loadUi.fine) loadUi.fine.set(0);
 }
+
+/* P22: keep the frame touching the image. The limit is the rotated image's bounding box grown by the frame, so the image can slide until
+   only a sliver of its box is still under the frame. */
+function clampImgOff() {
+  if (!srcImg) { imgOff.x = 0; imgOff.y = 0; return; }
+  const a = (rot.quarters * 90 + rot.fine) * Math.PI / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), iw = srcImg.naturalWidth, ih = srcImg.naturalHeight;
+  const lx = ((iw * c + ih * sn) + appState.canvasW) / 2 - 1, ly = ((iw * sn + ih * c) + appState.canvasH) / 2 - 1;
+  imgOff.x = Math.min(lx, Math.max(-lx, imgOff.x));
+  imgOff.y = Math.min(ly, Math.max(-ly, imgOff.y));
+}
+const centerBtn = document.getElementById('btn-center-image');
 
 /* Fit with 20% breathing room inside the visible workspace. Used on image load and by the double-tap reset. Pan and zoom
    only: rotation is left alone. */
@@ -658,7 +678,7 @@ function render() {
   if (!srcImg) return;
   /* Same math as screenToImage/imageToScreen, expressed as one canvas matrix. */
   const k = dpr * view.scale;
-  ctx.setTransform(k * view.cos, k * view.sin, -k * view.sin, k * view.cos, view.tx * dpr, view.ty * dpr);
+  ctx.setTransform(k * view.cos, k * view.sin, -k * view.sin, k * view.cos, (view.tx + imgOff.x * view.scale) * dpr, (view.ty + imgOff.y * view.scale) * dpr); /* image center = frame center + offset */
   ctx.scale(view.fx, view.fy); /* flip about the image center (the frame below is symmetric, so unaffected) */
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(srcImg, -srcImg.naturalWidth / 2, -srcImg.naturalHeight / 2);
@@ -707,6 +727,8 @@ fileInput.addEventListener('change', function (e) {
       srcImg = im;
       beginProject(file); /* a new image is a new project; the old one stays as saved */
       resetRotation();
+      imgOff.x = 0; imgOff.y = 0;
+      centerBtn.disabled = false;
       matchBtn.disabled = false;
       saveBtn.disabled = false;
       fitView();
@@ -720,6 +742,7 @@ fileInput.addEventListener('change', function (e) {
    Touch: one finger pans, two fingers pinch-zoom around their midpoint (ported from ShipBuilder's normal-view path)
    ===================================================================================== */
 let touchStartX = 0, touchStartY = 0, touchMoved = false, twoFingerUsed = false;
+let offDrag = null; /* P22: the offset when a Load-tab drag began, for one undo step per drag */
 /* Double-tap reset view (P8): two clean one-finger taps within DOUBLE_TAP_MS and TAP_TOLERANCE_PX of each other. A drag or
    a pinch sets touchMoved/twoFingerUsed, so it never counts as a tap. */
 const DOUBLE_TAP_MS = 300;
@@ -731,6 +754,7 @@ function onTouchStart(e) {
     lastTouch.y = touchStartY = e.touches[0].clientY;
     touchMoved = false;
     twoFingerUsed = false;
+    offDrag = (currentTab === 0 && srcImg) ? { x: imgOff.x, y: imgOff.y } : null;
   } else if (e.touches.length === 2) {
     twoFingerUsed = true;
     lastTouch.dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
@@ -743,8 +767,14 @@ function onTouchMove(e) {
   e.preventDefault();
   if (e.touches.length === 1) {
     if (Math.hypot(e.touches[0].clientX - touchStartX, e.touches[0].clientY - touchStartY) > 8) touchMoved = true;
-    view.tx += e.touches[0].clientX - lastTouch.x;
-    view.ty += e.touches[0].clientY - lastTouch.y;
+    if (currentTab === 0 && srcImg) { /* Load tab: the drag slides the image under the frame (P22) */
+      imgOff.x += (e.touches[0].clientX - lastTouch.x) / view.scale;
+      imgOff.y += (e.touches[0].clientY - lastTouch.y) / view.scale;
+      clampImgOff();
+    } else {
+      view.tx += e.touches[0].clientX - lastTouch.x;
+      view.ty += e.touches[0].clientY - lastTouch.y;
+    }
     lastTouch.x = e.touches[0].clientX;
     lastTouch.y = e.touches[0].clientY;
   } else if (e.touches.length === 2) {
@@ -766,6 +796,13 @@ function onTouchMove(e) {
 }
 
 function onTouchEnd(e) {
+  if (e.touches.length === 0 && offDrag) { /* end of a slide: one undo step, and the saved project changed */
+    const prev = offDrag; offDrag = null;
+    if (prev.x !== imgOff.x || prev.y !== imgOff.y) {
+      markDirty();
+      pushUndo('Slide image', function () { imgOff.x = prev.x; imgOff.y = prev.y; markDirty(); refreshTraceUi(); render(); });
+    }
+  }
   /* A finger lifting mid-pinch: resync to the remaining finger so the pan handler doesn't see a stale delta. */
   if (twoFingerUsed && e.touches.length === 1) {
     lastTouch.x = e.touches[0].clientX;
@@ -900,10 +937,20 @@ function syncSizeInputs() {
 /* Match Image: the image's natural size (not its rotated footprint). Inputs stay editable afterwards. */
 matchBtn.addEventListener('click', function () {
   if (!srcImg) return;
-  const before = { w: appState.canvasW, h: appState.canvasH };
+  const before = { w: appState.canvasW, h: appState.canvasH }, offBefore = { x: imgOff.x, y: imgOff.y };
+  imgOff.x = 0; imgOff.y = 0; /* P22: the full image is the frame again, so it is centered too */
   setCanvasSize(clampSize(srcImg.naturalWidth, appState.canvasW), clampSize(srcImg.naturalHeight, appState.canvasH));
   syncSizeInputs();
-  pushSizeUndo(before);
+  if (offBefore.x === 0 && offBefore.y === 0) pushSizeUndo(before);
+  else pushUndo('Match image', function () { imgOff.x = offBefore.x; imgOff.y = offBefore.y; setCanvasSize(before.w, before.h); syncSizeInputs(); refreshTraceUi(); });
+});
+/* P22: back to centered (one undo step). */
+centerBtn.addEventListener('click', function () {
+  if (!srcImg || (imgOff.x === 0 && imgOff.y === 0)) return;
+  const prev = { x: imgOff.x, y: imgOff.y };
+  imgOff.x = 0; imgOff.y = 0;
+  markDirty(); refreshTraceUi(); render();
+  pushUndo('Center image', function () { imgOff.x = prev.x; imgOff.y = prev.y; markDirty(); refreshTraceUi(); render(); });
 });
 syncSizeInputs();
 
@@ -1432,7 +1479,7 @@ function doSave(kind) {
   if (!srcImg || !session.imageBlob) return Promise.reject(new Error('nothing to save'));
   const wasStored = session.stored;
   const snap = { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
-    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap }, trace: serializeTrace(), schema: 1 };
+    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap }, trace: serializeTrace(), schema: 1 };
   session.dirty = false; /* anything changing from here on counts for the next save */
   return openDb().then(function (db) {
     return new Promise(function (resolve, reject) {
@@ -1650,6 +1697,10 @@ function resumeSnapshot(en, sn) {
     loadUi.fine.set(rot.fine);
     appState.canvasW = clampSize(sn.canvasW, 400);
     appState.canvasH = clampSize(sn.canvasH, 300);
+    imgOff.x = isFinite(sn.imgOffX) ? +sn.imgOffX : 0; /* snapshots saved before P22 load centered */
+    imgOff.y = isFinite(sn.imgOffY) ? +sn.imgOffY : 0;
+    clampImgOff();
+    centerBtn.disabled = false;
     restoreColors(sn.colors);
     restoreTrace(sn.lines, sn.trace);
     syncSizeInputs();
@@ -1716,7 +1767,7 @@ let raster = null, rasterGen = 0;
 function getRaster() {
   if (!srcImg) return null;
   const W = appState.canvasW, H = appState.canvasH;
-  if (raster && raster.src === srcImg && raster.W === W && raster.H === H && raster.q === rot.quarters && raster.f === rot.fine && raster.fx === flip.x && raster.fy === flip.y) return raster;
+  if (raster && raster.src === srcImg && raster.W === W && raster.H === H && raster.q === rot.quarters && raster.f === rot.fine && raster.fx === flip.x && raster.fy === flip.y && raster.ox === imgOff.x && raster.oy === imgOff.y) return raster;
   const s = Math.min(1, Math.sqrt(SAMPLE_MAX_PIXELS / (W * H)));
   const w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
   const c = document.createElement('canvas');
@@ -1725,11 +1776,12 @@ function getRaster() {
   /* translate, scale, rotate, flip, draw: the same order as the on-screen matrix, so the raster shows what the frame shows. */
   g.translate(w / 2, h / 2);
   g.scale(s, s);
+  g.translate(imgOff.x, imgOff.y); /* P22: the image center sits off the frame center */
   g.rotate((rot.quarters * 90 + rot.fine) * Math.PI / 180);
   g.scale(flip.x ? -1 : 1, flip.y ? -1 : 1);
   g.imageSmoothingQuality = 'high';
   g.drawImage(srcImg, -srcImg.naturalWidth / 2, -srcImg.naturalHeight / 2);
-  raster = { src: srcImg, W: W, H: H, q: rot.quarters, f: rot.fine, fx: flip.x, fy: flip.y, s: s, w: w, h: h, data: g.getImageData(0, 0, w, h).data, gen: ++rasterGen };
+  raster = { src: srcImg, W: W, H: H, q: rot.quarters, f: rot.fine, fx: flip.x, fy: flip.y, ox: imgOff.x, oy: imgOff.y, s: s, w: w, h: h, data: g.getImageData(0, 0, w, h).data, gen: ++rasterGen };
   return raster;
 }
 function rasterIndex(r, fx, fy) {
@@ -2579,6 +2631,7 @@ function hash32(str) { let hh = 2166136261; for (let i = 0; i < str.length; i++)
 /* Everything a trace depends on. A different signature than the stored one = "Out of date". */
 function traceSig() {
   const parts = [appState.canvasW, appState.canvasH, rot.quarters, rot.fine, flip.x ? 1 : 0, flip.y ? 1 : 0, lines.density, lines.smoothing, lines.minRegion, lines.gap ? 1 : 0];
+  if (imgOff.x || imgOff.y) parts.push('off' + imgOff.x.toFixed(1) + ',' + imgOff.y.toFixed(1));
   colors.entries.forEach(function (e) {
     if (e.auto) parts.push(e.id + ':auto:' + e.center.join(','));
     else if (e.taps.length) parts.push(e.id + ':' + e.tolerance + ':' + e.scope + ':' + e.taps.map(function (t) { return Math.round(t.x * 100) + ',' + Math.round(t.y * 100) + t.mode[0]; }).join(';'));

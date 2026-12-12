@@ -3,30 +3,7 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### P22. Slide the image under the canvas frame (Load tab)
-**Status:** Not yet authorized. **Target version:** next build.
-
-**Why:** The frame is locked to the image center, so a smaller canvas size can only crop the middle. Jon's idea: keep the same pan/zoom interface and move the image behind the frame.
-
-**Behavior**
-- New image offset (X, Y) in frame units: where the image center sits relative to the frame center. Default 0, 0.
-- Load tab: one-finger drag slides the image under the frame (the frame stays put on screen). Pinch still zooms the whole view (frame and image together), as today.
-- Other tabs: drag pans the view as today, so the positioning you set stays.
-- A short hint under the Load controls: "Drag to slide the image under the frame." *(Added by Claude. Change before authorizing if wanted.)*
-- "Center image" button resets the offset to 0, 0. "Match Image" also resets it. *(Added by Claude. Change before authorizing if wanted.)*
-- Rotation stays about the image center, flip too; the offset is applied after, in level frame units. *(Added by Claude. Change before authorizing if wanted.)*
-- Limit: the image can't slide so far that the frame no longer touches it. *(Added by Claude. Change before authorizing if wanted.)*
-- Pixels of the frame outside the image stay empty, as they are today when the frame is bigger than the image.
-- No image scaling: one frame pixel stays one image pixel, so trace precision doesn't change. Zoom is view zoom only. *(Added by Claude. Change before authorizing if wanted.)*
-
-**What it touches**
-- `render()`, `screenToImage()`, `imageToScreen()` and `getRaster()` get the offset; the raster rebuilds when it changes.
-- Saved in snapshots (`imgOffX`, `imgOffY`); older projects load with 0, 0. Part of undo (one step per drag) and of `traceSig()`.
-- Taps, colors and traces stay in frame units, like with rotation: after sliding the image, masks recompute from what is now under the frame and an existing trace shows "Out of date".
-
-**Checks:** drag moves the image and not the frame; frame crop of a known corner (zones) matches expected pixels; pinch still zooms both; other tabs still pan the view; Center and Match reset; limit holds; undo/redo; save, resume and old snapshot load; rotate + offset + flip give the right crop; trace after sliding covers the new area; double-tap reset view still works; 360×640 and 390×844 layouts fit; 0 JS errors.
-
-**Risk:** every coordinate path (taps, masks, trace, overlays) now depends on the offset, so a missed spot would shift one of them against the image.
+_Empty — nothing here yet._
 
 ## Build Planner
 
@@ -162,10 +139,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ## Build Log
 
-_Entries before #10 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 10. Stage 4B — Auto Trace: Lines + Trace sub-tabs
-`index.html`: `traceCore()` (edge tracing, staircase removal, smoothing, simplify; also runs in a Web Worker via Blob URL, main-thread fallback), `runTrace()`, `clearTrace()`, `drawTrace()`, `traceSig()` ("Out of date"), `lines` settings, `serializeTrace()` / `restoreTrace()` in snapshots, `.sheet.xtall` (54dvh) for Lines. Worked? Yes, 0 JS errors; 52/52 new checks; hunter image 6 layers in 0.35 s, 4 MP × 32 colors in 2.3 s. Notes: density curve is squared (4 px to 0.25 px), Minimum region max 500; old 4A/Stage 3 placeholder-text checks are stale by design.
+_Entries before #11 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 11. P21 — Whole-image color matching
 `index.html`: `makeMatcher()` (shared similarity test), `wholeInto()`, `entry.scope` (`'whole'` default for new colors, saved in snapshots, in the trace signature), "Match" row in the focus panel, `.sheet.focusing` limit 42dvh. Colors saved before this build restore as Connected. Worked? Yes, 0 JS errors; 24/24 new checks.
@@ -178,3 +152,6 @@ _Entries before #10 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 14. P23 (option A) — Auto Pick in CIELAB
 `index.html`: `rgbToLab()`, `labDist2()` (replace `rmDist2`), `pickCenters()` (Lab distance, square-root pixel weights for seeding and center updates), `ensureAutoMasks()` (nearest center in Lab). Worked? Yes, 0 JS errors; P19 48/48, 4B 52/52, P21 24/24. Hunter at 16 colors: the face now gets its own skin tones (#9a7b63, #cbb499) where it used to share grays with the hat and coat. Pick time unchanged (0.1 s).
+
+### 15. P22 — Slide the image under the canvas frame (Load tab)
+`index.html`: `imgOff` (image center vs frame center, level frame px), `clampImgOff()`, `screenToImage()` / `imageToScreen()` / `render()` / `getRaster()` use it, Load-tab one-finger drag in `onTouchMove()` / `onTouchEnd()` (one undo step per drag), "Center image" button and hint, Match Image resets it, `imgOffX/imgOffY` in snapshots (older ones load centered), added to `traceSig()` only when non-zero. `.sheet.tall` 44dvh to 50dvh for the extra row. Worked? Yes, 0 JS errors; 25/25 new checks; P15, 1B, 2, 4B, P19, P21 pass. Two Stage 3 and 1A checks that expected a Load-tab drag to pan now fail by design.
