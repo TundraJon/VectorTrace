@@ -2079,7 +2079,16 @@ let autoCache = { key: '' }, covCache = { key: '', cov: null, opaque: 0, covered
 const COV_GREEN = [46, 139, 87], COV_YELLOW = [255, 212, 0], COV_TINT_ALPHA = 115, COV_GREY = 0.4; /* about 45% tint, grey at 40% brightness */
 function rgbHex(c) { return '#' + c.map(function (v) { return v.toString(16).padStart(2, '0'); }).join(''); }
 /* Same redmean distance the tolerance uses (see makeMatcher). */
-function rmDist2(r1, g1, b1, r2, g2, b2) { const dr = r1 - r2, dg = g1 - g2, db = b1 - b2, rm = (r1 + r2) / 2; return (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db; }
+/* Auto Pick measures color distance in CIELAB (D65), plain Euclidean (dE76): equal steps look equally different, so skin and leather
+   browns stay apart where weighted RGB put them close together. Values 0-255; fractional values (bin means) are fine. */
+function rgbToLab(r, g, b) {
+  function lin(v) { v /= 255; return v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); }
+  function f(t) { return t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116; }
+  const R = lin(r), G = lin(g), B = lin(b);
+  const x = f((0.4124564 * R + 0.3575761 * G + 0.1804375 * B) / 0.95047), y = f(0.2126729 * R + 0.7151522 * G + 0.072175 * B), z = f((0.0193339 * R + 0.119192 * G + 0.9503041 * B) / 1.08883);
+  return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+function labDist2(l1, a1, b1, l2, a2, b2) { const dl = l1 - l2, da = a1 - a2, db = b1 - b2; return dl * dl + da * da + db * db; }
 function binKey(d, q) { return ((d[q] >> 2) << 12) | ((d[q + 1] >> 2) << 6) | (d[q + 2] >> 2); }
 
 /* Union of the masks of the given entries (the pixels some color has claimed). */
@@ -2098,7 +2107,7 @@ function ensureAutoMasks(r) {
   manuals.forEach(function (e) { ensureMask(e, r); });
   const key = r.gen + '|' + manuals.map(function (e) { return e.id + ':' + e.maskVer; }).join(',') + '|' + autos.map(function (e) { return e.id + ':' + e.center.join('.'); }).join(',');
   if (autoCache.key === key && autos.every(function (e) { return e.mask && e.mask.length === n; })) return;
-  const claimed = unionMasks(manuals, r), d = r.data, table = new Int8Array(262144).fill(-1);
+  const claimed = unionMasks(manuals, r), d = r.data, table = new Int8Array(262144).fill(-1), labs = autos.map(function (e) { return rgbToLab(e.center[0], e.center[1], e.center[2]); });
   autos.forEach(function (e) { if (!e.mask || e.mask.length !== n) e.mask = new Uint8Array(n); else e.mask.fill(0); });
   for (let p = 0; p < n; p++) {
     if (claimed[p]) continue;
@@ -2108,7 +2117,8 @@ function ensureAutoMasks(r) {
     let ci = table[k];
     if (ci < 0) { /* first pixel of this 6-bit color decides for the whole bin */
       let best = Infinity;
-      for (let c = 0; c < autos.length; c++) { const ct = autos[c].center, dd = rmDist2(d[q], d[q + 1], d[q + 2], ct[0], ct[1], ct[2]); if (dd < best) { best = dd; ci = c; } }
+      const px = rgbToLab(d[q], d[q + 1], d[q + 2]);
+      for (let c = 0; c < autos.length; c++) { const dd = labDist2(px[0], px[1], px[2], labs[c][0], labs[c][1], labs[c][2]); if (dd < best) { best = dd; ci = c; } }
       table[k] = ci;
     }
     autos[ci].mask[p] = 1;
@@ -2117,8 +2127,10 @@ function ensureAutoMasks(r) {
   autoCache.key = key;
 }
 
-/* Seeded k-means (k-means++ start, 10 rounds) over the histogram of the unclaimed pixels. Returns null when none are left, else
-   the centers sorted largest region first. Clusters under 0.1% of the pixels are dropped. */
+/* Seeded k-means (k-means++ start, 10 rounds) over the histogram of the unclaimed pixels, measured in CIELAB. Seeding and center
+   updates weight each bin by the square root of its pixel count, so a small distinct area (a face) still earns a center next to big
+   ones (a coat). Returns null when none are left, else the centers sorted largest region first. Clusters under 0.1% of the pixels
+   (true counts) are dropped. */
 function pickCenters(r, claimed, want) {
   const d = r.data, n = r.w * r.h, cnt = new Uint32Array(262144), sr = new Uint32Array(262144), sg = new Uint32Array(262144), sb = new Uint32Array(262144);
   let remaining = 0;
@@ -2132,20 +2144,22 @@ function pickCenters(r, claimed, want) {
   if (!remaining) return null;
   const R = [], G = [], B = [], W = [];
   for (let k = 0; k < 262144; k++) if (cnt[k]) { R.push(sr[k] / cnt[k]); G.push(sg[k] / cnt[k]); B.push(sb[k] / cnt[k]); W.push(cnt[k]); }
-  const m = W.length, k = Math.min(want, m);
+  const m = W.length, k = Math.min(want, m), SW = W.map(Math.sqrt), LL = new Float64Array(m), LA = new Float64Array(m), LB = new Float64Array(m);
+  let swTot = 0;
+  for (let j = 0; j < m; j++) { const lab = rgbToLab(R[j], G[j], B[j]); LL[j] = lab[0]; LA[j] = lab[1]; LB[j] = lab[2]; swTot += SW[j]; }
   let seed = 0x9E3779B9; /* fixed seed: the same image always gives the same colors */
   function rnd() { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
-  const cr = [], cg = [], cb = [], near = new Float64Array(m).fill(Infinity);
-  function addCenter(i) { cr.push(R[i]); cg.push(G[i]); cb.push(B[i]); for (let j = 0; j < m; j++) { const dd = rmDist2(R[j], G[j], B[j], R[i], G[i], B[i]); if (dd < near[j]) near[j] = dd; } }
-  let target = rnd() * remaining, first = 0;
-  for (let j = 0; j < m; j++) { target -= W[j]; if (target <= 0) { first = j; break; } }
+  const cr = [], cg = [], cb = [], cl = [], ca = [], cB = [], near = new Float64Array(m).fill(Infinity);
+  function addCenter(i) { cr.push(R[i]); cg.push(G[i]); cb.push(B[i]); cl.push(LL[i]); ca.push(LA[i]); cB.push(LB[i]); for (let j = 0; j < m; j++) { const dd = labDist2(LL[j], LA[j], LB[j], LL[i], LA[i], LB[i]); if (dd < near[j]) near[j] = dd; } }
+  let target = rnd() * swTot, first = 0;
+  for (let j = 0; j < m; j++) { target -= SW[j]; if (target <= 0) { first = j; break; } }
   addCenter(first);
   while (cr.length < k) {
     let tot = 0;
-    for (let j = 0; j < m; j++) tot += W[j] * near[j];
+    for (let j = 0; j < m; j++) tot += SW[j] * near[j];
     if (!(tot > 0)) break;
     let t = rnd() * tot, pick = m - 1;
-    for (let j = 0; j < m; j++) { t -= W[j] * near[j]; if (t <= 0) { pick = j; break; } }
+    for (let j = 0; j < m; j++) { t -= SW[j] * near[j]; if (t <= 0) { pick = j; break; } }
     addCenter(pick);
   }
   const kk = cr.length, assign = new Int16Array(m);
@@ -2153,24 +2167,25 @@ function pickCenters(r, claimed, want) {
     const wsum = new Float64Array(kk);
     for (let j = 0; j < m; j++) {
       let best = Infinity, bi = 0;
-      for (let c = 0; c < kk; c++) { const dd = rmDist2(R[j], G[j], B[j], cr[c], cg[c], cb[c]); if (dd < best) { best = dd; bi = c; } }
+      for (let c = 0; c < kk; c++) { const dd = labDist2(LL[j], LA[j], LB[j], cl[c], ca[c], cB[c]); if (dd < best) { best = dd; bi = c; } }
       assign[j] = bi; wsum[bi] += W[j];
     }
     return wsum;
   }
   for (let it = 0; it < 10; it++) {
-    const wsum = assignAll(), mr = new Float64Array(kk), mg = new Float64Array(kk), mb = new Float64Array(kk);
-    for (let j = 0; j < m; j++) { const c = assign[j]; mr[c] += R[j] * W[j]; mg[c] += G[j] * W[j]; mb[c] += B[j] * W[j]; }
-    for (let c = 0; c < kk; c++) if (wsum[c] > 0) { cr[c] = mr[c] / wsum[c]; cg[c] = mg[c] / wsum[c]; cb[c] = mb[c] / wsum[c]; }
+    assignAll();
+    const sw = new Float64Array(kk), mr = new Float64Array(kk), mg = new Float64Array(kk), mb = new Float64Array(kk);
+    for (let j = 0; j < m; j++) { const c = assign[j]; sw[c] += SW[j]; mr[c] += R[j] * SW[j]; mg[c] += G[j] * SW[j]; mb[c] += B[j] * SW[j]; }
+    for (let c = 0; c < kk; c++) if (sw[c] > 0) { cr[c] = mr[c] / sw[c]; cg[c] = mg[c] / sw[c]; cb[c] = mb[c] / sw[c]; const lab = rgbToLab(cr[c], cg[c], cb[c]); cl[c] = lab[0]; ca[c] = lab[1]; cB[c] = lab[2]; }
   }
   const wsum = assignAll(), keep = [];
   for (let c = 0; c < kk; c++) if (wsum[c] >= remaining * 0.001) keep.push(c);
   if (!keep.length) keep.push(0);
   /* the dropped clusters' pixels fall to the nearest kept center, so recount against the kept ones only */
-  const kr = keep.map(function (c) { return Math.round(cr[c]); }), kg = keep.map(function (c) { return Math.round(cg[c]); }), kb = keep.map(function (c) { return Math.round(cb[c]); }), kw = keep.map(function () { return 0; });
+  const kr = keep.map(function (c) { return Math.round(cr[c]); }), kg = keep.map(function (c) { return Math.round(cg[c]); }), kb = keep.map(function (c) { return Math.round(cb[c]); }), kw = keep.map(function () { return 0; }), kl = keep.map(function (_, i) { return rgbToLab(kr[i], kg[i], kb[i]); });
   for (let j = 0; j < m; j++) {
     let best = Infinity, bi = 0;
-    for (let c = 0; c < keep.length; c++) { const dd = rmDist2(R[j], G[j], B[j], kr[c], kg[c], kb[c]); if (dd < best) { best = dd; bi = c; } }
+    for (let c = 0; c < keep.length; c++) { const dd = labDist2(LL[j], LA[j], LB[j], kl[c][0], kl[c][1], kl[c][2]); if (dd < best) { best = dd; bi = c; } }
     kw[bi] += W[j];
   }
   const order = keep.map(function (_, i) { return i; }).sort(function (a, b) { return kw[b] - kw[a]; });

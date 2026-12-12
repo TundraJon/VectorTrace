@@ -28,22 +28,6 @@ App to Trace images to Vectors
 
 **Risk:** every coordinate path (taps, masks, trace, overlays) now depends on the offset, so a missed spot would shift one of them against the image.
 
-### P23 (option A). Auto Pick in a perceptual color space
-**Status:** Not yet authorized. **Target version:** next build after P22.
-
-**Why:** On the hunter image Auto Pick merged the face with the coat, hat, gloves and boots. Cause: k-means counts pixels, so a small face loses to big areas, and the distance (redmean-weighted RGB) puts skin and leather browns close together.
-
-**Change (`pickCenters()`, `ensureAutoMasks()`)**
-- Distance in CIELAB (D65), straight Euclidean (ΔE76), replacing `rmDist2` for Auto Pick only. Manual colors and tolerance keep their current math. *(Added by Claude. Change before authorizing if wanted.)*
-- Lab values are computed once per histogram bin (and per 6-bit table entry for the nearest-center regions), not per pixel, so speed stays about the same.
-- Seeding and center updates weight each bin by the square root of its pixel count, so small distinct areas still earn a center. *(Added by Claude. Change before authorizing if wanted.)*
-- Unchanged: fixed seed (same image, same colors), 10 rounds, the 0.1% drop rule uses true pixel counts, centers sorted by true size, 32 cap, default 16, only unclaimed pixels, full coverage, replace-on-repress.
-- Region assignment (nearest center) uses the same Lab distance, so what gets picked and what gets painted agree.
-
-**Checks:** hunter at 16 colors: face, coat, hat, glove and boot sample points fall in at least 4 different auto colors (today they merge). Zones: manual red + Auto Pick 3 still gives exactly 27500/2500/1600, 100% covered, no overlap. Determinism. Hunter pick time within 2x of today (0.1 s); 4 MP x 32 colors pick under 1 s. Trace with auto layers still works. Regression suites (P19, 4B, P21) pass; update any expectation that depends on the exact picked colors.
-
-**Risk:** every Auto Pick result changes, so auto colors picked before this build will differ if pressed again (saved ones stay as they are).
-
 ## Build Planner
 
 Source: `VectorTrace_ProjectDefinition.md` v1.6. Nothing below is authorized. Section numbers refer to that doc.
@@ -178,10 +162,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ## Build Log
 
-_Entries before #9 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 9. Stage 4A — Auto Trace: Colors sub-tab
-`index.html`: sub-tab bar; `colors`, `getRaster()`, `floodInto()`, `computeMask()`, `getOverlay()`, `fadeTo()`, focus mode (`enterFocus()`, `exitFocus()`, `sampleTap()`), list/delete/clear, `serializeColors()` / `restoreColors()` in snapshots. Corrections: the canvas frame now stays level on screen while the image rotates or flips (it rotated with the image, so straightening changed nothing); Subtract taps flood at half the tolerance (full tolerance would flood back into the selection); an empty dropped color returns its number. Worked? Yes, 0 JS errors; 93/93 new checks, older suites pass (Stage 3 test expectations updated for the level frame and the Auto Trace tab).
+_Entries before #10 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 10. Stage 4B — Auto Trace: Lines + Trace sub-tabs
 `index.html`: `traceCore()` (edge tracing, staircase removal, smoothing, simplify; also runs in a Web Worker via Blob URL, main-thread fallback), `runTrace()`, `clearTrace()`, `drawTrace()`, `traceSig()` ("Out of date"), `lines` settings, `serializeTrace()` / `restoreTrace()` in snapshots, `.sheet.xtall` (54dvh) for Lines. Worked? Yes, 0 JS errors; 52/52 new checks; hunter image 6 layers in 0.35 s, 4 MP × 32 colors in 2.3 s. Notes: density curve is squared (4 px to 0.25 px), Minimum region max 500; old 4A/Stage 3 placeholder-text checks are stale by design.
@@ -194,3 +175,6 @@ _Entries before #9 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 13. Trace quality: stacking, speckle absorption, crossing guard
 `index.html`: `runTrace()` (largest-first order, each job mask = itself + all smaller layers above), `absorbSpecks()` (specks under Minimum region size go to the neighbour with the longest border, on private mask copies), `traceCore()` two phases with a grid segment index, `chordCrosses()`, and a retry with a finer tolerance when a ring would lose over 30% of its area. Layer `area` is now the stacked area. Worked? Yes, 0 JS errors; 15/15 new checks.
+
+### 14. P23 (option A) — Auto Pick in CIELAB
+`index.html`: `rgbToLab()`, `labDist2()` (replace `rmDist2`), `pickCenters()` (Lab distance, square-root pixel weights for seeding and center updates), `ensureAutoMasks()` (nearest center in Lab). Worked? Yes, 0 JS errors; P19 48/48, 4B 52/52, P21 24/24. Hunter at 16 colors: the face now gets its own skin tones (#9a7b63, #cbb499) where it used to share grays with the hat and coat. Pick time unchanged (0.1 s).
