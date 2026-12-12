@@ -2292,11 +2292,15 @@ document.getElementById('cov-uncovered-host').appendChild(cui.uncovered.el);
    VTracer-style pipeline in plain JS (no WASM: single file, offline). traceCore() is self-contained on purpose: its source text
    is also shipped to a Web Worker through a Blob URL, so the page stays responsive and progress is real. It runs one color
    layer at a time:
-   1. optional 1 px dilation of the mask (Gap fill) so a layer tucks under its neighbours
+   0. (runTrace, before this) layers are STACKED: each job's mask is its own color plus every smaller layer above it, so lower layers
+      sit under upper ones (no seams, few holes). Specks under the minimum size are first handed to the neighbouring layer (absorbSpecks).
+   1. optional 1 px dilation of the mask (Gap fill), now only matters where no layer covers
    2. pixel-edge contour tracing (fg on the right-hand side, 4-connected, outer rings and holes)
    3. regions smaller than the minimum are dropped (rings by exact pixel area)
    4. staircase removal: corners between very short runs are chamfered, so stair-steps become straight diagonals
    5. smoothing: pinned-corner averaging (turns over 60 degrees stay sharp), then penalty-limited (Douglas-Peucker) simplification
+   6. crossing guard (VTracer idea): all rings of the layer are indexed in a grid first; a simplifying chord that would cut across any
+      other segment is refused, and a ring that would lose over 30% of its area (thin lines, narrow necks) is retried with a finer tolerance.
    Output rings are in FRAME units (same space as the taps), rounded to 0.1.
    ===================================================================================== */
 function traceCore(job, progress) {
@@ -2312,6 +2316,27 @@ function traceCore(job, progress) {
   var W1 = w + 1, used = new Uint8Array(W1 * (h + 1)), DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
   function P(px, py) { return px >= 0 && py >= 0 && px < w && py < h && m[py * w + px] === 1; }
   function sg(v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
+  /* Crossing-guard index: every pre-simplification segment of the layer in a uniform grid (CS px cells), filled in phase 2. */
+  var pre = [], segRing = null, segIdx = null, cellStart = null, cellList = null, CS = 8, gw = Math.ceil(w / CS) + 1, gh = Math.ceil(h / CS) + 1;
+  function orient(ox, oy, px, py, qx, qy) { return (px - ox) * (qy - oy) - (py - oy) * (qx - ox); }
+  function cellOf(v, max) { var c = Math.floor(v / CS); return c < 0 ? 0 : c > max ? max : c; }
+  /* Does the chord ring ri, point a -> b cross any indexed segment? The chain a..b of its own ring is skipped (it wiggles around the chord by design);
+     segments that only touch the chord's end points are not crossings (strict test). */
+  function chordCrosses(ri, a, b, ax, ay, bx, by) {
+    if (!cellStart) return false;
+    var cx0 = cellOf(Math.min(ax, bx), gw - 1), cx1 = cellOf(Math.max(ax, bx), gw - 1), cy0 = cellOf(Math.min(ay, by), gh - 1), cy1 = cellOf(Math.max(ay, by), gh - 1), cx, cy, q;
+    for (cy = cy0; cy <= cy1; cy++) for (cx = cx0; cx <= cx1; cx++) {
+      var c = cy * gw + cx;
+      for (q = cellStart[c]; q < cellStart[c + 1]; q++) {
+        var id = cellList[q], sr = segRing[id], k = segIdx[id];
+        if (sr === ri && k >= a && k < b) continue;
+        var P = pre[sr].pts, k2 = k + 1 === P.length / 2 ? 0 : k + 1, px = P[2 * k], py = P[2 * k + 1], qx = P[2 * k2], qy = P[2 * k2 + 1];
+        if (orient(ax, ay, bx, by, px, py) * orient(ax, ay, bx, by, qx, qy) < 0 && orient(px, py, qx, qy, ax, ay) * orient(px, py, qx, qy, bx, by) < 0) return true;
+      }
+    }
+    return false;
+  }
+  function ringArea(p) { var n = p.length / 2, k, a = 0; for (k = 0; k < n; k++) { var k2 = k + 1 === n ? 0 : k + 1; a += p[2 * k] * p[2 * k2 + 1] - p[2 * k2] * p[2 * k + 1]; } return Math.abs(a) / 2; }
   /* Corners between runs of <= 2 px are stair-steps: cut each by 0.5 along both runs. A 45-degree staircase then lands on one line. */
   function chamfer(c) {
     var n = c.length / 2, out = [], k, lx = NaN, ly = NaN;
@@ -2345,7 +2370,7 @@ function traceCore(job, progress) {
     return cur;
   }
   /* Douglas-Peucker on a closed ring: split at the point farthest from point 0, then recurse on both chains. */
-  function simplify(p, eps) {
+  function simplify(p, eps, ri) {
     var n = p.length / 2, k;
     if (n < 4 || eps <= 0) return p;
     var far = 0, fd = -1;
@@ -2361,7 +2386,7 @@ function traceCore(job, progress) {
         if (len2 === 0) d2 = qx * qx + qy * qy; else { var cr = qx * ey - qy * ex; d2 = cr * cr / len2; }
         if (d2 > md) { md = d2; mi = k; }
       }
-      if (md > e2) { keep[mi] = 1; stack.push(a, mi, mi, b); }
+      if (md > e2 || (mi >= 0 && chordCrosses(ri, a, b, ax, ay, ax + ex, ay + ey))) { keep[mi] = 1; stack.push(a, mi, mi, b); } /* too far, or the shortcut would cross another segment */
     }
     var out = [];
     for (k = 0; k < n; k++) if (keep[k]) out.push(p[2 * k], p[2 * k + 1]);
@@ -2369,7 +2394,7 @@ function traceCore(job, progress) {
   }
   var rings = [], areaSum = 0;
   for (y = 0; y < h; y++) {
-    if ((y & 31) === 0) progress(0.1 + 0.85 * y / h);
+    if ((y & 31) === 0) progress(0.1 + 0.6 * y / h);
     for (x = 0; x < w; x++) {
       if (m[y * w + x] !== 1 || P(x, y - 1) || (used[y * W1 + x] & 1)) continue;
       var vx = x, vy = y, d = 0, corners = [];
@@ -2390,16 +2415,105 @@ function traceCore(job, progress) {
       if (areaPx < job.minArea) continue;
       var pts = chamfer(corners);
       if (job.smooth > 0) pts = smoothRing(pts, job.smooth);
-      pts = simplify(pts, job.epsR);
-      if (pts.length < 6) continue;
-      var f = new Float32Array(pts.length);
-      for (k = 0; k < pts.length; k += 2) { f[k] = Math.round((pts[k] - w / 2) / s * 10) / 10; f[k + 1] = Math.round((pts[k + 1] - h / 2) / s * 10) / 10; }
-      rings.push({ h: hole ? 1 : 0, p: f });
-      areaSum += hole ? -areaPx : areaPx;
+      pre.push({ hole: hole, areaPx: areaPx, pts: new Float32Array(pts) });
     }
+  }
+  /* Phase 2: index every segment of the layer (pass 0 counts per cell, pass 1 fills), then simplify ring by ring. */
+  var nR = pre.length, rings = [], areaSum = 0, r, pass;
+  if (job.epsR > 0 && nR) {
+    var nSeg = 0, id = 0, fillPos;
+    for (r = 0; r < nR; r++) nSeg += pre[r].pts.length / 2;
+    segRing = new Int32Array(nSeg); segIdx = new Int32Array(nSeg);
+    var cs = new Int32Array(gw * gh + 1);
+    for (pass = 0; pass < 2; pass++) {
+      if (pass === 1) {
+        for (i = 0; i < gw * gh; i++) cs[i + 1] += cs[i];
+        cellList = new Int32Array(cs[gw * gh]); fillPos = Int32Array.from(cs);
+      }
+      id = 0;
+      for (r = 0; r < nR; r++) {
+        var P = pre[r].pts, n = P.length / 2, k, k2;
+        for (k = 0; k < n; k++, id++) {
+          k2 = k + 1 === n ? 0 : k + 1;
+          var sx0 = cellOf(Math.min(P[2 * k], P[2 * k2]), gw - 1), sx1 = cellOf(Math.max(P[2 * k], P[2 * k2]), gw - 1);
+          var sy0 = cellOf(Math.min(P[2 * k + 1], P[2 * k2 + 1]), gh - 1), sy1 = cellOf(Math.max(P[2 * k + 1], P[2 * k2 + 1]), gh - 1), qx, qy;
+          if (pass === 0) { segRing[id] = r; segIdx[id] = k; }
+          for (qy = sy0; qy <= sy1; qy++) for (qx = sx0; qx <= sx1; qx++) { if (pass === 0) cs[qy * gw + qx + 1]++; else cellList[fillPos[qy * gw + qx]++] = id; }
+        }
+      }
+    }
+    cellStart = cs;
+  }
+  for (r = 0; r < nR; r++) {
+    if ((r & 63) === 0) progress(0.7 + 0.25 * r / nR);
+    var P0 = pre[r].pts, A0 = ringArea(P0), res = P0, e = job.epsR, tries = 0;
+    if (cellStart) {
+      for (;;) {
+        res = simplify(P0, e, r);
+        if (res.length >= 6 && ringArea(res) >= 0.7 * A0) break; /* a thin line or neck must keep most of its area */
+        if (++tries > 3) { res = P0; break; }
+        e *= 0.5;
+      }
+    }
+    if (res.length < 6) continue;
+    var f = new Float32Array(res.length), t;
+    for (t = 0; t < res.length; t += 2) { f[t] = Math.round((res[t] - w / 2) / s * 10) / 10; f[t + 1] = Math.round((res[t + 1] - h / 2) / s * 10) / 10; }
+    rings.push({ h: pre[r].hole ? 1 : 0, p: f });
+    areaSum += pre[r].hole ? -pre[r].areaPx : pre[r].areaPx;
   }
   progress(1);
   return { rings: rings, area: areaSum / (s * s) };
+}
+
+/* Speck absorption (main thread, before tracing). A connected piece of a layer smaller than the minimum size is handed to the layer it shares
+   the longest border with, so its pixels stay covered instead of becoming holes. A speck touching only uncovered pixels is dropped.
+   Works on private copies of the masks (copy on write): the Colors tab's own masks are never touched. masks[] and cnt[] are updated in place. */
+function absorbSpecks(masks, cnt, w, h, minArea, alive, onTick) {
+  return new Promise(function (resolve) {
+    const n = masks.length, N = w * h;
+    if (minArea <= 0 || n < 2) { resolve(); return; }
+    const owner = new Uint8Array(N), vis = new Uint8Array(N), queue = new Int32Array(N), own = [], nb = new Int32Array(n + 1);
+    let i, p;
+    for (i = 0; i < n; i++) { const m0 = masks[i]; for (p = 0; p < N; p++) if (m0[p]) owner[p] = i + 1; } /* later (smaller) layers win the border lookup */
+    i = 0;
+    function layer() {
+      if (!alive()) return;
+      if (i >= n) { resolve(); return; }
+      onTick(i / n);
+      let m = masks[i];
+      vis.fill(0);
+      for (p = 0; p < N; p++) {
+        if (!m[p] || vis[p]) continue;
+        let head = 0, tail = 0, q, x;
+        queue[tail++] = p; vis[p] = 1;
+        while (head < tail) { /* 4-connected, same as the contour tracer */
+          q = queue[head++]; x = q % w;
+          if (x > 0 && m[q - 1] && !vis[q - 1]) { vis[q - 1] = 1; queue[tail++] = q - 1; }
+          if (x < w - 1 && m[q + 1] && !vis[q + 1]) { vis[q + 1] = 1; queue[tail++] = q + 1; }
+          if (q >= w && m[q - w] && !vis[q - w]) { vis[q - w] = 1; queue[tail++] = q - w; }
+          if (q < N - w && m[q + w] && !vis[q + w]) { vis[q + w] = 1; queue[tail++] = q + w; }
+        }
+        if (tail >= minArea) continue;
+        nb.fill(0);
+        for (let t = 0; t < tail; t++) {
+          q = queue[t]; x = q % w;
+          if (x > 0 && !m[q - 1]) nb[owner[q - 1]]++;
+          if (x < w - 1 && !m[q + 1]) nb[owner[q + 1]]++;
+          if (q >= w && !m[q - w]) nb[owner[q - w]]++;
+          if (q < N - w && !m[q + w]) nb[owner[q + w]]++;
+        }
+        let best = 0, bc = 0;
+        for (let k = 1; k <= n; k++) if (nb[k] > bc) { bc = nb[k]; best = k; }
+        if (!own[i]) { m = masks[i] = m.slice(); own[i] = true; }
+        let dst = null;
+        if (best) { if (!own[best - 1]) { masks[best - 1] = masks[best - 1].slice(); own[best - 1] = true; } dst = masks[best - 1]; cnt[best - 1] += tail; }
+        for (let t = 0; t < tail; t++) { q = queue[t]; m[q] = 0; if (dst) dst[q] = 1; owner[q] = best; }
+        cnt[i] -= tail;
+      }
+      i++; setTimeout(layer, 0);
+    }
+    layer();
+  });
 }
 
 const trace = { layers: [], sig: null, running: false, runId: 0 };
@@ -2503,34 +2617,45 @@ function setTrace(layers, sig) { trace.layers = layers; trace.sig = sig; refresh
 
 function runTrace() {
   if (trace.running || !srcImg) return;
-  const ents = colors.entries.filter(isSampled);
-  if (!ents.length) return;
+  const ents0 = colors.entries.filter(isSampled);
+  if (!ents0.length) return;
   const r = getRaster(), runId = ++trace.runId, sig = traceSig(), prev = { layers: trace.layers, sig: trace.sig };
   const eps = traceEps() * r.s, minArea = lines.minRegion * r.s * r.s;
-  const out = [];
-  let i = 0;
   trace.running = true; refreshTraceUi(); setTraceProgress(0, 'Starting');
   function fail() { if (runId !== trace.runId) return; trace.running = false; refreshTraceUi(); }
-  function next() {
-    if (runId !== trace.runId) return; /* cleared or the project changed while running */
-    if (i >= ents.length) {
-      trace.running = false;
-      out.sort(function (a, b) { return b.area - a.area; }); /* largest at the back, small details on top */
-      pushUndo('Run trace', function () { setTrace(prev.layers, prev.sig); markDirty(); });
-      markDirty(); setTrace(out, sig);
-      return;
+  /* Stacking order: largest layer first (at the back), small details on top. Sizes come from the masks before any speck is moved. */
+  ents0.forEach(function (e) { ensureMask(e, r); });
+  const size0 = ents0.map(function (e) { let c = 0; for (let k = 0; k < e.mask.length; k++) c += e.mask[k]; return c; });
+  const order = ents0.map(function (e, k) { return k; }).sort(function (a, b) { return size0[b] - size0[a] || a - b; });
+  const ents = order.map(function (k) { return ents0[k]; }), wm = order.map(function (k) { return ents0[k].mask; }), cnt = order.map(function (k) { return size0[k]; });
+  setTraceProgress(0, 'Cleaning specks');
+  absorbSpecks(wm, cnt, r.w, r.h, minArea, function () { return runId === trace.runId; }, function (f) { setTraceProgress(f * 0.1, 'Cleaning specks'); }).then(function () {
+    if (runId !== trace.runId) return;
+    /* Trace from the smallest layer to the largest, growing one shared union: each layer's job mask = itself + everything above it. */
+    const acc = new Uint8Array(r.w * r.h), out = [], total = ents.length;
+    let i = total - 1;
+    function next() {
+      if (runId !== trace.runId) return; /* cleared or the project changed while running */
+      if (i < 0) {
+        trace.running = false;
+        out.reverse(); /* back to largest first */
+        pushUndo('Run trace', function () { setTrace(prev.layers, prev.sig); markDirty(); });
+        markDirty(); setTrace(out, sig);
+        return;
+      }
+      const e = ents[i], m = wm[i], step = total - i, label = 'Tracing ' + e.name + ' (' + step + ' of ' + total + ')';
+      if (!cnt[i]) { i--; next(); return; } /* every piece was absorbed by neighbours */
+      for (let k = 0; k < m.length; k++) if (m[k]) acc[k] = 1;
+      setTraceProgress(0.1 + 0.9 * (step - 1) / total, label);
+      const job = { w: r.w, h: r.h, s: r.s, mask: acc, epsR: eps, smooth: lines.smoothing, minArea: minArea, gap: lines.gap };
+      runTraceJob(job, function (f) { if (runId === trace.runId) setTraceProgress(0.1 + 0.9 * (step - 1 + f) / total, label); }).then(function (res) {
+        if (runId !== trace.runId) return;
+        if (res.rings.length) out.push({ id: e.id, name: e.name, color: meanHex(m, r.data), area: res.area, rings: res.rings, path: null });
+        i--; next();
+      }).catch(fail);
     }
-    const e = ents[i], label = 'Tracing ' + e.name + ' (' + (i + 1) + ' of ' + ents.length + ')';
-    ensureMask(e, r);
-    setTraceProgress(i / ents.length, label);
-    const job = { w: r.w, h: r.h, s: r.s, mask: e.mask, epsR: eps, smooth: lines.smoothing, minArea: minArea, gap: lines.gap };
-    runTraceJob(job, function (f) { if (runId === trace.runId) setTraceProgress((i + f) / ents.length, label); }).then(function (res) {
-      if (runId !== trace.runId) return;
-      if (res.rings.length) out.push({ id: e.id, name: e.name, color: meanHex(e.mask, r.data), area: res.area, rings: res.rings, path: null });
-      i++; next();
-    }).catch(fail);
-  }
-  next();
+    next();
+  });
 }
 function clearTrace() {
   const prev = { layers: trace.layers, sig: trace.sig }, wasRunning = trace.running;

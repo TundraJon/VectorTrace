@@ -3,32 +3,7 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Trace quality: stacking + speckle absorption + crossing guard
-**Status:** Not yet authorized. **Target version:** next build after P19.
-
-**Why:** Today each layer is traced alone, so neighbors leave seams (patched by the 1 px Gap fill) and small regions are dropped, leaving holes in coverage. VTracer stacks layers and absorbs speckles instead.
-
-**1. True stacking (`traceCore` / `runTrace`)**
-- Layers go largest area first (already the case). Each layer's trace mask = its own mask ∪ every mask *after* it in the order (smaller layers on top). So lower layers sit under upper ones: no seams, far fewer hole rings.
-- Hole rings stay only for true holes (areas no layer covers).
-- Gap fill: *(Added by Claude. Change before authorizing if wanted.)* kept as a toggle but now a no-op where layers overlap; stays for uncovered gaps only. Default stays on.
-
-**2. Speckle absorption**
-- A region/island below Minimum region size is recolored to the touching layer it shares the longest border with, instead of being dropped. Isolated specks with no neighbor are dropped.
-- Runs before tracing, on the layer masks. *(Added by Claude. Change before authorizing if wanted.)*
-- Minimum region size max stays 500 px (open Needs Decision).
-
-**3. Crossing guard (`traceCore` simplify step)**
-- Before a point is removed (Douglas–Peucker or chamfer), check that the new shortcut segment doesn't cross any other segment of the ring set. If it would, keep the point. Same idea as VTracer's segment index.
-- Fixes thin features (2 px lines, narrow necks) collapsing or self-crossing at low Density. Chamfer stays area-neutral; VTracer's outward-biased corner rule is NOT adopted.
-- Uses a grid index of segments so cost stays near-linear. *(Added by Claude. Change before authorizing if wanted.)*
-- Cost: a few % more points at low density on thin shapes.
-
-**Checks:** 2 px diagonal line at Density 20/Smooth 50 survives (today it vanishes); circle area error unchanged; zero self-crossings on hunter image at 8/16/32 colors. Time on hunter and 4 MP stays within ~20% of today.
-
-**Checks:** twin squares and zones: no seams, exact coverage. Hunter image: layer count, point count, time vs 4B (0.35 s at 8 colors). 4 MP × 32 colors still ~2.3 s. Old saved traces load. Undo/Run/Clear still work. Regression suites (4B, P21, P19) pass.
-
-**Risk:** stacked masks make the lower layers bigger shapes, so exported layer areas change and edits to a top layer expose the one beneath.
+_Empty — nothing here yet._
 
 ## Build Planner
 
@@ -163,10 +138,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ## Build Log
 
-_Entries before #8 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 8. Load panel height
-`index.html`: `.sheet.tall` (44dvh) toggled in `selectTab()` for the Load tab only. Worked? Yes, 0 JS errors; Stage 3 suite 72/72 and P15 suite 59/59 (the Sage 360×640 scroll is gone).
+_Entries before #9 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 9. Stage 4A — Auto Trace: Colors sub-tab
 `index.html`: sub-tab bar; `colors`, `getRaster()`, `floodInto()`, `computeMask()`, `getOverlay()`, `fadeTo()`, focus mode (`enterFocus()`, `exitFocus()`, `sampleTap()`), list/delete/clear, `serializeColors()` / `restoreColors()` in snapshots. Corrections: the canvas frame now stays level on screen while the image rotates or flips (it rotated with the image, so straightening changed nothing); Subtract taps flood at half the tolerance (full tolerance would flood back into the selection); an empty dropped color returns its number. Worked? Yes, 0 JS errors; 93/93 new checks, older suites pass (Stage 3 test expectations updated for the level frame and the Auto Trace tab).
@@ -179,3 +151,6 @@ _Entries before #8 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 12. P19 — Auto Pick colors, Coverage view (Colors sub-tab)
 `index.html`: `pickCenters()` (seeded k-means over a 6-bit histogram of the unclaimed pixels), `ensureAutoMasks()` (nearest-center regions, follow the manual colors), `getCoverage()`, `getCoverageOverlay()`, `updateCoverageReadout()`, `autoPick()`, `isSampled()`, auto entries in `serializeColors()` / `restoreColors()`, trace signature and list rows (Auto tag). Changes from the Queue: k-means reads every remaining pixel through a histogram instead of a 256×256 sample; Auto Pick and Coverage sit on the Show All row as two collapsible panels. Worked? Yes, 0 JS errors; 48/48 new checks; hunter 16/32 colors in about 0.1 s, 100% covered; 4 MP × 32 colors picks in 0.5 s.
+
+### 13. Trace quality: stacking, speckle absorption, crossing guard
+`index.html`: `runTrace()` (largest-first order, each job mask = itself + all smaller layers above), `absorbSpecks()` (specks under Minimum region size go to the neighbour with the longest border, on private mask copies), `traceCore()` two phases with a grid segment index, `chordCrosses()`, and a retry with a finer tolerance when a ring would lose over 30% of its area. Layer `area` is now the stacked area. Worked? Yes, 0 JS errors; 15/15 new checks.
