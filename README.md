@@ -3,6 +3,24 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### P15 — Flip image H / V, Load tab (Not yet authorized; build first, then 4A)
+
+Target version: v0.3b *(Added by Claude: stage label, the app has no version string yet)*. Source: PROPOSALS.md P15, user request.
+
+**Behavior** *(my pick; change before authorizing if wanted)*
+- [ ] Flip H mirrors the image left/right **as you see it on screen**, Flip V top/bottom, whatever the current rotation. Because a screen mirror also reverses the tilt, each press toggles that axis' flip flag and negates the rotation (quarter turns `q → (4 − q) mod 4`, fine angle `f → −f`; fine slider and number follow)
+- [ ] State: `flip { x, y }` next to `rot`; applied in the render matrix, `screenToImage` and `imageToScreen` (flip first, then rotate); the canvas frame is symmetric about the center, so it is unaffected
+- [ ] One undo step per press (restores flags, quarter turns and fine angle); marks the session dirty
+- [ ] New image resets flips to off; double-tap reset view keeps them (pan and zoom only)
+- [ ] Saved in each snapshot as `flipX`, `flipY` (schema stays 1; older snapshots without them load as off); restored on resume
+- [ ] Stage 4A's sampling raster must apply the flips (noted in its spec)
+
+**Layout** *(Added by Claude)*
+- [ ] New icons `i-flip-h`, `i-flip-v`; Flip buttons are icon-only 40px (44px hit zones) with aria-labels "Flip horizontally" / "Flip vertically"
+- [ ] Load Image moves up into the panel's title row (right-aligned); Rotate 90° and the two Flip buttons share the next row. Keeps the panel from growing much; if it still scrolls at 360×640 the check fails and I report it
+
+**Not included:** flipping individual shapes (Stage 5, Sec 8); any change to Rotate 90° or the fine slider.
+
 ### Stage 4A — Auto Trace: Colors sub-tab (Not yet authorized)
 
 Target version: v0.4a *(Added by Claude: the app has no version string yet; this is the stage label)*. Source: Sec 7A, Sec 3, Sec 5 (colors saved with the project).
@@ -16,7 +34,7 @@ Target version: v0.4a *(Added by Claude: the app has no version string yet; this
 - [ ] Auto Trace tab gets a Colors / Lines / Trace sub-tab bar, instant switching (Sec 7). Lines and Trace show placeholder text until 4B
 
 **Sampling raster** *(Added by Claude)*
-- [ ] Per option A: an offscreen raster of the frame, rebuilt when the image, rotation or canvas size changes; capped at 4 MP (scaled down above that; taps and output stay in frame units)
+- [ ] Per option A: an offscreen raster of the frame (rotation and flips applied), rebuilt when the image, rotation, flips or canvas size changes; capped at 4 MP (scaled down above that; taps and output stay in frame units)
 - [ ] Taps are stored in frame coordinates, so a changed raster re-runs the same taps on whatever is there now
 
 **Flood fill and region**
