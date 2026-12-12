@@ -30,16 +30,16 @@ App to Trace images to Vectors
 **Risk:** whole-image matching picks up stray specks of the same color (fur, noise); Minimum region size on the Lines tab filters them at trace time. New colors behave differently from 4A's flood fill by default.
 
 ### P19 — Auto Pick colors (Colors sub-tab) — Not yet authorized
-**Target version:** next build after P21 (no app version number yet). **Depends on P21** (whole-image matching and the shared match code). Raises the color limit from 32 to 64.
+**Target version:** next build after P21 (no app version number yet). **Depends on P21** (whole-image matching and the shared match code).  The color limit stays at 32.
 
 **What you get** *(Added by Claude. Change before authorizing if wanted.)*
-- **Auto Pick** button beside Add New Color and Clear All. It opens a small panel in the list slide: **Number of colors** slider + number (2–64, default 8), **Pick**, **Cancel**.
+- **Auto Pick** button beside Add New Color and Clear All. It opens a small panel in the list slide: **Number of colors** slider + number (2–32, default 16), **Pick**, **Cancel**.
 - You pick the important colors by hand first. Auto Pick then covers **only the pixels your manual colors have not claimed** ("remaining"). After it runs, every opaque pixel in the frame belongs to a manual color or to exactly one auto color. Nothing is left over and the auto colors never overlap each other. Pixels outside the image (transparent) are not counted.
 - Auto colors are named Color N like the rest and show a small **Auto** tag. They are nearest-color regions: no tolerance slider, no taps, not focusable. You can delete one (its pixels go to the nearest remaining auto color, so coverage stays complete) or Clear All.
 - Auto regions follow your manual colors: change or delete a manual color later and the auto regions rebalance on their own, so coverage stays complete.
 - Pressing Auto Pick again **replaces** the current auto colors (one auto group at a time). One undo step for a pick.
 - If nothing is left over, it says "Everything is already selected." and does nothing.
-- If the number asked for is more than the room left (64 total), it is capped to the room left.
+- If the number asked for is more than the room left (32 total), it is capped to the room left.
 
 **See what is selected** *(your request)*
 - **Show Unselected** checkbox next to Show All. It paints a yellow diagonal hatch over every pixel no color has claimed. With auto colors in place the hatch disappears (everything is claimed).
@@ -52,11 +52,6 @@ App to Trace images to Vectors
 4. An auto entry's region = remaining pixels whose nearest center in the group is its own, computed over the **full raster** (not the sample). It is cached by raster, manual-color versions and the group's centers.
 5. Sorted largest region first. The group (centers + id) is saved in snapshots like any entry; old snapshots load unchanged.
 
-**Memory (needed for 64 colors)**
-- `MAX_COLORS` becomes 64 (list, snapshot restore, trace layers).
-- A 4 MP mask is 4 MB, so 64 kept masks would be 256 MB. Entries stop keeping masks forever: only the active entry and the last 8 used are cached. Overlay, coverage and Run Trace compute each mask, use it, and drop it.
-- Run Trace already goes one layer at a time, so it only needs to release each mask after use.
-
 **Not included:** it never runs Run Trace for you; editing an auto color's region by hand; renaming (Stage 5). Note: Minimum region size (Lines tab) drops tiny islands at trace time, which can leave a few pixels uncovered in the trace. Set it to 0 for full coverage.
 
 **Checks I will run**
@@ -65,11 +60,11 @@ App to Trace images to Vectors
 - Delete an auto color: its pixels go to its neighbors, coverage still 100%. Delete a manual color: auto regions grow into its pixels.
 - Auto Pick again replaces the group; one undo step; Cancel changes nothing; "Everything is already selected" path.
 - Asking for more colors than exist gives fewer entries, no empties; same image twice gives identical results.
-- 64 colors on the hunter image: 64 entries, 100% coverage, pick under 1 s, Run Trace with 64 layers works, JS heap stays under about 200 MB.
-- 4 MP frame, 64 auto colors: no out-of-memory, overlay and readout update within about 1 s.
+- 16 and 32 colors on the hunter image: that many entries, 100% coverage, pick under 1 s, Run Trace with 32 layers works.
+- 4 MP frame, 32 auto colors: overlay and readout update within about 1 s, no out-of-memory.
 - Persistence (save, resume), corrupt data sanitized, Rotate 90 / flip, 0 JS errors, 390×844 and 360×640 layouts.
 
-**Risk:** reworking mask storage touches the 4A overlay, tolerance slider and trace code. Soft gradients (the hunter's sky) split into several bands; fewer colors there. Auto entries have no tolerance, so they cannot be fine-tuned in this version.
+**Risk:** the coverage readout and Show Unselected loop over every color's mask, which is slowest at 4 MP with 32 colors (checked above). Soft gradients (the hunter's sky) split into several bands; fewer colors there. Auto entries have no tolerance, so they cannot be fine-tuned in this version.
 
 ## Build Planner
 
