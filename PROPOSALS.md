@@ -94,6 +94,11 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 
 ---
 
+### P22. Move the canvas frame over the image
+- Proposed in: canvas-size question after the trace-quality build. Today the frame is always centered on the image center, so a smaller canvas size can only crop around the middle. Add a Frame drag mode (or X/Y offset fields) so the frame can sit over any part of the image.
+
+---
+
 ## Done
 
 ### D3. Flip image H / V (was P15)
