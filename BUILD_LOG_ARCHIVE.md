@@ -97,3 +97,6 @@ Older Build Log entries, moved out of README.md to keep it short. Append-only; s
 
 ### 10. Stage 4B — Auto Trace: Lines + Trace sub-tabs
 `index.html`: `traceCore()` (edge tracing, staircase removal, smoothing, simplify; also runs in a Web Worker via Blob URL, main-thread fallback), `runTrace()`, `clearTrace()`, `drawTrace()`, `traceSig()` ("Out of date"), `lines` settings, `serializeTrace()` / `restoreTrace()` in snapshots, `.sheet.xtall` (54dvh) for Lines. Worked? Yes, 0 JS errors; 52/52 new checks; hunter image 6 layers in 0.35 s, 4 MP × 32 colors in 2.3 s. Notes: density curve is squared (4 px to 0.25 px), Minimum region max 500; old 4A/Stage 3 placeholder-text checks are stale by design.
+
+### 11. P21 — Whole-image color matching
+`index.html`: `makeMatcher()` (shared similarity test), `wholeInto()`, `entry.scope` (`'whole'` default for new colors, saved in snapshots, in the trace signature), "Match" row in the focus panel, `.sheet.focusing` limit 42dvh. Colors saved before this build restore as Connected. Worked? Yes, 0 JS errors; 24/24 new checks.

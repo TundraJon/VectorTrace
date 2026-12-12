@@ -4,21 +4,8 @@ App to Trace images to Vectors
 ## Build Queue
 
 ### Stage 5 — Fine Edit core (split into three builds, like 4A/4B)
-**Status:** Not yet authorized. Each part is authorized on its own. Order: 5A, 5B, 5C. **Target version:** 5A next, then 5B, 5C.
+**Status:** 5A is built (Build Log #16). 5B and 5C are not yet authorized, each on its own. **Target version:** 5B next, then 5C.
 **Why split:** the full list in Sec 8 is bigger than any build so far. Splitting keeps each one testable and keeps a working app between builds.
-
-#### 5A. Parts, Fine Edit view, selection, Layers panel
-- **Parts model.** `parts[]` is the source for Fine Edit and later Output. A part: `id`, `name`, `group` (color entry id or `'manual'`), `type` (`'traced'` now; drawn types in Stage 6), `rings` (same format as trace layers: points in frame units, hole flag), `fill {on, color}`, `stroke {on, color, width}`, `opacity` 0-100, `visible`, `locked`. Array order = draw order (first = back).
-- **From the trace.** One part per trace layer, named after its color entry, so a part keeps its holes (even-odd). A trace run creates or replaces the traced parts; "Manual" parts are never touched. If a traced part was edited since the last run, a confirm modal appears before it is replaced. *(Added by Claude. Change before authorizing if wanted.)*
-- **Traced part defaults:** fill ON in the layer's color, stroke OFF, opacity 100. Drawn shapes (Stage 6) use the Settings defaults (stroke black, ON). *(Added by Claude. Change before authorizing if wanted.)*
-- **Fine Edit tab** draws the parts (fill, stroke, opacity) over the image. The Trace sub-tab keeps showing the raw trace result as it does today. *(Added by Claude. Change before authorizing if wanted.)*
-- **Permanent tool strip**, side from Settings (already built): Select, Point Edit (switches on in 5C), Layers toggle, Eyedropper (works in 5B), Settings. Drawing tools are added in Stage 6, not shown now. 44 px zones, flips with the Settings choice.
-- **Select tool:** tap a shape to select it (hit test = inside a filled shape or within 14 px of its edge, topmost wins; locked and hidden parts are skipped). Selected shape gets a highlight outline. Tap empty space to deselect. A lower layer hidden under a smaller one is chosen from the Layers panel.
-- **Layers panel:** slides in from the left, tap canvas to dismiss. Groups named after the Tab 2 color entries, "Manual" appears with the first drawn shape; triangle expand/collapse. Part row: drag handle, visibility, lock, fill swatch, stroke swatch, name, type icon. Two-way selection (tap row = highlight on canvas; tap shape = row scrolls into view). Drag to reorder within and across groups; list order = draw order. Long press: rename, duplicate, delete.
-- **Stats strip** now shows the real layer count and, once a part is selected, `[selected/total pts]`.
-- **Save/undo:** `parts` saved in snapshots (older ones load with none; traced parts rebuild from a saved trace on first open of Fine Edit). Every change is one undo step.
-- **Checks:** parts match the trace layers (rings, holes, order); rerun replaces traced parts only and the edited-part confirm shows; tap selection picks the topmost, skips locked/hidden, 14 px tolerance on a thin line; panel slide/dismiss; two-way selection; reorder within and across groups changes canvas order; long-press actions; hide/lock work; tool strip flips with Settings; save/resume; undo; 4 MP trace (about 240k points) still pans smoothly and taps respond in under 100 ms; 360x640 and 390x844 layouts fit; 0 JS errors.
-- **Risk:** parts become a second copy of the trace data, so memory use roughly doubles for big traces and the two must not drift.
 
 #### 5B. Appearance, palette, transform, part actions
 - **Fill and stroke** per part: independent swatches with on/off toggles, match-stroke-to-fill checkbox. Fill OFF + Stroke OFF is blocked with a warning (the toggle that would cause it is refused).
@@ -113,12 +100,12 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Traced parts available in Fine Edit with no Accept step; Output reachable directly (stored in the project; Fine Edit and Output read it in Stages 5 and 7)
 
 ### Stage 5 — Fine Edit Core
-- [ ] Permanent side tool strip, flippable left/right (Sec 8)
+- [x] Permanent side tool strip, flippable left/right (Sec 8)
 - [ ] Floating context bar, slides up on selection (Sec 8)
-- [ ] Layers panel: slides from left, tap canvas to dismiss, two-way selection, drag-to-reorder within and across groups (Sec 8)
-- [ ] Layer groups named from Tab 2 colors; "Manual" group for drawn shapes; expand/collapse (Sec 8)
-- [ ] Part row: drag handle, visibility, lock, fill swatch, stroke swatch, name, type icon (Sec 8)
-- [ ] Long-press quick actions: rename, duplicate, delete (Sec 8)
+- [x] Layers panel: slides from left, tap canvas to dismiss, two-way selection, drag-to-reorder within and across groups (Sec 8)
+- [x] Layer groups named from Tab 2 colors; "Manual" group for drawn shapes; expand/collapse (Sec 8)
+- [x] Part row: drag handle, visibility, lock, fill swatch, stroke swatch, name, type icon (Sec 8)
+- [x] Long-press quick actions: rename, duplicate, delete (Sec 8)
 - [ ] Fill and stroke: independent swatches with toggles, match-stroke-to-fill, defaults, Fill OFF + Stroke OFF warning (Sec 8)
 - [ ] Color palette: Tab 2 colors on top, HSL picker, eyedropper, recently used, persists in project (Sec 8)
 - [ ] Context bar, shape selected: appearance, transform (flip H/V, scale % plus pinch), actions (name, duplicate, simplify, move to group, delete) (Sec 8)
@@ -163,16 +150,13 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [ ] Sec 12 shows the resume screen only on app open; nothing says how to get back to it or start a second project mid-session. Stage 2 Queue does not add a way
 - [x] Sec 5 says "rolling 10 slots" without saying per what. Resolved by user: 10 rolling slots per project; resume screen is one card per project, tap opens its snapshot list, no project cap
 - [x] Sec 13 leaves defaults open for canvas background, symmetry mode and stroke-width range, and says app theme default is "TBD when visual design is defined"; Queue 1B proposes values. Resolved: built in 1B with the proposed values (user authorized the build)
-- [ ] Stats strip still reads `[0 layers]` and `[-/0 pts]` after a trace (it counts Fine Edit layers, which arrive in Stage 5). Should the strip show the trace's layers and points sooner?
+- [x] Stats strip now counts Fine Edit parts and their points (Stage 5A). It still shows `[0 layers]` before the first trace, and the Auto Trace tab never shows the trace's own counts.
 - [ ] Minimum region size tops out at 500 px (my 4B choice). On a large canvas that is a small area; raise the limit or scale it with the canvas?
 - [ ] The 4B trace shows only on the Trace sub-tab. A way to see the image with and without the layers is in no spec line (see P16 in PROPOSALS).
 
 ## Build Log
 
-_Entries before #11 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 11. P21 — Whole-image color matching
-`index.html`: `makeMatcher()` (shared similarity test), `wholeInto()`, `entry.scope` (`'whole'` default for new colors, saved in snapshots, in the trace signature), "Match" row in the focus panel, `.sheet.focusing` limit 42dvh. Colors saved before this build restore as Connected. Worked? Yes, 0 JS errors; 24/24 new checks.
+_Entries before #12 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 12. P19 — Auto Pick colors, Coverage view (Colors sub-tab)
 `index.html`: `pickCenters()` (seeded k-means over a 6-bit histogram of the unclaimed pixels), `ensureAutoMasks()` (nearest-center regions, follow the manual colors), `getCoverage()`, `getCoverageOverlay()`, `updateCoverageReadout()`, `autoPick()`, `isSampled()`, auto entries in `serializeColors()` / `restoreColors()`, trace signature and list rows (Auto tag). Changes from the Queue: k-means reads every remaining pixel through a histogram instead of a 256×256 sample; Auto Pick and Coverage sit on the Show All row as two collapsible panels. Worked? Yes, 0 JS errors; 48/48 new checks; hunter 16/32 colors in about 0.1 s, 100% covered; 4 MP × 32 colors picks in 0.5 s.
@@ -185,3 +169,6 @@ _Entries before #11 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 15. P22 — Slide the image under the canvas frame (Load tab)
 `index.html`: `imgOff` (image center vs frame center, level frame px), `clampImgOff()`, `screenToImage()` / `imageToScreen()` / `render()` / `getRaster()` use it, Load-tab one-finger drag in `onTouchMove()` / `onTouchEnd()` (one undo step per drag), "Center image" button and hint, Match Image resets it, `imgOffX/imgOffY` in snapshots (older ones load centered), added to `traceSig()` only when non-zero. `.sheet.tall` 44dvh to 50dvh for the extra row. Worked? Yes, 0 JS errors; 25/25 new checks; P15, 1B, 2, 4B, P19, P21 pass. Two Stage 3 and 1A checks that expected a Load-tab drag to pan now fail by design.
+
+### 16. Stage 5A — Fine Edit: parts, selection, tool strip, Layers panel
+`index.html`: `model` (groups back-to-front, parts share ring arrays with the trace), `rebuildParts()` / `restoreParts()` / `serializeParts()`, `modelEdit()` (one undo step per change), `drawParts()`, `partAt()` / `fineTap()` (14 px tolerance, frontmost, skips hidden and locked), tool strip (side from Settings), Layers panel (groups, reorder by handle within and across groups, hide, lock, long-press Rename / Duplicate / Delete), confirm before a trace run or Clear Trace replaces edited parts, stats strip counts. Changes from the Queue: the panel hides the background-cycle button while open (they overlapped at 360 px). Worked? Yes, 0 JS errors; 45/45 new checks; 4B, P19, P21, P22, P15, 1B, 2 pass. Hit tests stay under 15 ms on 205k points. The Stage 3, 1A and 4A checks that expect a Load-tab drag to pan or placeholder text still fail by design.

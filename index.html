@@ -134,6 +134,46 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
   max-height:40%;max-height:40dvh;overflow:auto;padding:var(--vt-space-4);
   background:var(--vt-surface);border:1px solid var(--vt-border);border-radius:calc(var(--vt-radius) + 4px)}
 .sheet.tall{max-height:50%;max-height:50dvh}
+/* Fine Edit (5A): permanent tool strip and the Layers panel. --vt-topbars-h / --vt-sheet-h are set by measureWorkspace(). */
+.toolstrip{position:fixed;z-index:6;display:none;flex-direction:column;gap:var(--vt-space-2);top:calc(var(--vt-topbars-h,108px) + var(--vt-space-3))}
+.toolstrip.show{display:flex}
+.toolstrip.left{left:var(--vt-space-3)}
+.toolstrip.right{right:var(--vt-space-3);top:calc(var(--vt-topbars-h,108px) + var(--vt-space-3) + 52px)} /* clears the background-cycle button */
+.toolstrip .btn[aria-pressed="true"]{background:var(--vt-accent);border-color:var(--vt-accent);color:var(--vt-accent-text)}
+.toolstrip .btn:disabled{opacity:.4;cursor:default}
+.lpanel{position:fixed;z-index:7;left:var(--vt-space-3);top:calc(var(--vt-topbars-h,108px) + var(--vt-space-3));width:min(330px,calc(100% - 2 * var(--vt-space-3)));
+  max-height:calc(100dvh - var(--vt-topbars-h,108px) - var(--vt-sheet-h,120px) - 2 * var(--vt-space-3));display:flex;flex-direction:column;
+  background:var(--vt-surface);border:1px solid var(--vt-border);border-radius:calc(var(--vt-radius) + 4px);
+  transform:translateX(calc(-100% - 16px));visibility:hidden;transition:transform .22s ease,visibility 0s linear .22s}
+.lpanel.open{transform:none;visibility:visible;transition:transform .22s ease,visibility 0s}
+.lp-open .bgcycle{visibility:hidden} /* the panel's top-right corner is where the background-cycle button sits */
+.lp-top{display:flex;align-items:center;justify-content:space-between;padding:var(--vt-space-1) var(--vt-space-1) 0 var(--vt-space-4)}
+.lp-top h3{margin:0;font:600 15px var(--vt-font-ui)}
+.lp-list{overflow-y:auto;padding:var(--vt-space-1) var(--vt-space-2) var(--vt-space-2);overscroll-behavior:contain}
+.lp-empty{padding:var(--vt-space-3) var(--vt-space-2)}
+.lp-gh{display:flex;align-items:center;gap:var(--vt-space-1);width:100%;min-height:36px;padding:0 var(--vt-space-2);border:0;background:transparent;color:var(--vt-ink);font:600 13px var(--vt-font-ui);text-align:left;cursor:pointer}
+.lp-gh .icon{width:16px;height:16px;transition:transform .15s ease}
+.lp-gh[aria-expanded="true"] .icon{transform:rotate(90deg)}
+.lp-gh .cnt{margin-left:auto;font:400 11px var(--vt-font-mono);color:var(--vt-ink-muted)}
+.lp-row{display:flex;align-items:center;gap:var(--vt-space-1);min-height:44px;padding:0 var(--vt-space-1);border:1px solid transparent;border-radius:var(--vt-radius);touch-action:pan-y;user-select:none;-webkit-user-select:none}
+.lp-row.sel{background:var(--vt-surface-alt);border-color:var(--vt-accent)}
+.lp-row.hidden-part .lp-name{opacity:.45}
+.lp-handle{flex:none;width:32px;height:40px;display:flex;align-items:center;justify-content:center;color:var(--vt-ink-muted);touch-action:none;cursor:grab}
+.lp-handle .icon,.lp-row .lp-t .icon{width:18px;height:18px}
+.lp-b{flex:none;width:40px;height:40px;padding:0;border:0;background:transparent;color:var(--vt-ink);display:flex;align-items:center;justify-content:center;cursor:pointer}
+.lp-b .icon{width:20px;height:20px}
+.lp-sw{flex:none;display:flex;gap:3px}
+.lp-sw i{display:block;width:14px;height:22px;border:1px solid var(--vt-border);border-radius:3px}
+.lp-sw i.off{background:repeating-linear-gradient(135deg,transparent 0 3px,var(--vt-border) 3px 5px)!important}
+.lp-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:13px var(--vt-font-ui);padding:0 var(--vt-space-1);height:40px;display:flex;align-items:center;cursor:pointer}
+.lp-t{flex:none;color:var(--vt-ink-muted);display:flex;align-items:center;padding-right:var(--vt-space-1)}
+.lp-row.drop-above{box-shadow:0 -3px 0 0 var(--vt-accent)}
+.lp-row.drop-below{box-shadow:0 3px 0 0 var(--vt-accent)}
+.lp-gh.drop-in{background:var(--vt-surface-alt);box-shadow:inset 0 0 0 2px var(--vt-accent)}
+.lp-row.dragging{opacity:.5}
+.qmenu{position:fixed;z-index:9;display:flex;flex-direction:column;gap:var(--vt-space-1);padding:var(--vt-space-2);background:var(--vt-surface);border:1px solid var(--vt-border);border-radius:calc(var(--vt-radius) + 2px);box-shadow:0 6px 18px rgba(0,0,0,.25)}
+.qmenu[hidden]{display:none}
+.qmenu .btn{justify-content:flex-start;min-width:140px}
 .sheet.xtall{max-height:54%;max-height:54dvh} /* Lines sub-tab: three slider pairs + toggle need ~332px at 360x640 */ /* Load tab only: its controls need ~268px at 360x640, 40dvh is 256 */
 .sheet h3{margin:0 0 var(--vt-space-2);font:600 15px var(--vt-font-ui)}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:var(--vt-space-3);margin:0 0 var(--vt-space-2)}
@@ -326,6 +366,17 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
   <symbol id="i-trace" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
   <symbol id="i-edit" viewBox="0 0 24 24"><path d="M4 20l1-5L16 4l4 4L9 19z"/><path d="M14 6l4 4"/></symbol>
   <symbol id="i-output" viewBox="0 0 24 24"><path d="M4 16v4h16v-4M12 4v12M7 11l5 5 5-5"/></symbol>
+  <symbol id="i-select" viewBox="0 0 24 24"><path d="M6 3l13 8-6 2-3 6z"/></symbol>
+  <symbol id="i-node" viewBox="0 0 24 24"><path d="M12 6l7 12H5z"/><circle cx="12" cy="5" r="2"/><circle cx="5" cy="19" r="2"/><circle cx="19" cy="19" r="2"/></symbol>
+  <symbol id="i-layers" viewBox="0 0 24 24"><path d="M12 3l9 5-9 5-9-5z"/><path d="M3 13l9 5 9-5"/></symbol>
+  <symbol id="i-dropper" viewBox="0 0 24 24"><path d="M14 4l6 6-3 3-6-6z"/><path d="M11 8l-7 7v5h5l7-7"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-eye-off" viewBox="0 0 24 24"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"/><path d="M4 20L20 4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7-2"/></symbol>
+  <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
+  <symbol id="i-tri" viewBox="0 0 24 24"><path d="M9 6l7 6-7 6z"/></symbol>
+  <symbol id="i-shape" viewBox="0 0 24 24"><path d="M4 18l4-12 6 4 6-2-3 10z"/></symbol>
 </svg>
 
 <!-- Persistent viewport: the image lives here on every tab -->
@@ -355,6 +406,23 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
   </section>
   <button class="btn btn-icon hit bgcycle" id="btn-bgcycle" aria-label="Cycle canvas background"><span class="bgsw" id="bgcycle-sw"></span></button>
 </header>
+
+<nav class="toolstrip right" id="toolstrip" aria-label="Fine Edit tools">
+  <button class="btn btn-icon hit" id="tool-select" aria-label="Select" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-select"/></svg></button>
+  <button class="btn btn-icon hit" id="tool-point" aria-label="Point Edit (coming in 5C)" aria-pressed="false" disabled><svg class="icon" aria-hidden="true"><use href="#i-node"/></svg></button>
+  <button class="btn btn-icon hit" id="tool-layers" aria-label="Layers" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></button>
+  <button class="btn btn-icon hit" id="tool-eyedrop" aria-label="Eyedropper (coming in 5B)" aria-pressed="false" disabled><svg class="icon" aria-hidden="true"><use href="#i-dropper"/></svg></button>
+  <button class="btn btn-icon hit" id="tool-settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
+</nav>
+<aside class="lpanel" id="lpanel" aria-label="Layers" inert>
+  <div class="lp-top"><h3>Layers</h3><button class="btn btn-icon btn-ghost hit" id="btn-lp-close" aria-label="Close layers"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
+  <div class="lp-list" id="lp-list"></div>
+</aside>
+<div class="qmenu" id="qmenu" hidden>
+  <button class="btn hit" data-a="rename">Rename</button>
+  <button class="btn hit" data-a="duplicate">Duplicate</button>
+  <button class="btn hit" data-a="delete">Delete</button>
+</div>
 
 <section class="sheet" id="sheet" aria-live="polite">
   <div class="sheet-head">
@@ -639,6 +707,8 @@ function measureWorkspace() {
   workspace.h = Math.max(1, h - top - bottom);
   workspace.cx = Math.floor(w / 2);
   workspace.cy = Math.floor(top + workspace.h / 2);
+  root.style.setProperty('--vt-topbars-h', Math.round(top) + 'px'); /* Fine Edit tool strip and Layers panel position themselves from these */
+  root.style.setProperty('--vt-sheet-h', Math.round(bottom) + 'px');
 }
 
 function resizeCanvas() {
@@ -705,6 +775,7 @@ function render() {
     }
   }
   if (currentTab === 1 && subTab === 2 && trace.layers.length) drawTrace();
+  if (currentTab === 2) drawParts();
   if (!frameColor) frameColor = getComputedStyle(root).getPropertyValue('--vt-canvas-path-stroke').trim() || '#0055D4';
   ctx.strokeStyle = frameColor;
   ctx.lineWidth = 2 / view.scale;
@@ -820,6 +891,7 @@ function onTouchEnd(e) {
       fitView();
     } else {
       lastTapTime = now; lastTapX = t.clientX; lastTapY = t.clientY;
+      if (currentTab === 2) fineTap(t.clientX, t.clientY); /* 5A: a tap selects a shape (a second quick tap still resets the view) */
     }
   }
 }
@@ -854,6 +926,9 @@ function selectTab(i) {
   document.getElementById('output-controls').hidden = i !== 3;
   document.getElementById('trace-controls').hidden = i !== 1;
   currentTab = i;
+  toolstrip.classList.toggle('show', i === 2);
+  if (i !== 2) { setLayersPanel(false); hideQmenu(); }
+  else updateFineText();
   refreshTraceUi();
   updateCoverageReadout();
   sheet.classList.toggle('focusing', i === 1 && colors.focus);
@@ -1168,6 +1243,7 @@ function setSetting(key, value) {
   settings[key] = value;
   saveSettings();
   if (key === 'autoSaveOn' || key === 'autoSaveMinutes') restartAutoSave(); /* Stage 2 */
+  if (key === 'toolStripSide') applyToolSide(); /* Stage 5A */
 }
 
 /* =====================================================================================
@@ -1431,6 +1507,7 @@ function beginProject(file) {
   sizeStart = null;
   resetColors();
   resetTrace();
+  resetParts();
   clearUndo();
 }
 
@@ -1479,7 +1556,7 @@ function doSave(kind) {
   if (!srcImg || !session.imageBlob) return Promise.reject(new Error('nothing to save'));
   const wasStored = session.stored;
   const snap = { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
-    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap }, trace: serializeTrace(), schema: 1 };
+    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap }, trace: serializeTrace(), parts: serializeParts(), schema: 1 };
   session.dirty = false; /* anything changing from here on counts for the next save */
   return openDb().then(function (db) {
     return new Promise(function (resolve, reject) {
@@ -1703,6 +1780,7 @@ function resumeSnapshot(en, sn) {
     centerBtn.disabled = false;
     restoreColors(sn.colors);
     restoreTrace(sn.lines, sn.trace);
+    restoreParts(sn.parts); /* snapshots saved before Stage 5A have none: parts rebuild from the saved trace */
     syncSizeInputs();
     updateStats();
     matchBtn.disabled = false;
@@ -2681,9 +2759,15 @@ function refreshTraceUi() {
   else if (!trace.layers.length) st.textContent = sampled ? 'No trace yet. Tap Run Trace.' : 'Pick colors on the Colors tab first.';
   else st.textContent = trace.layers.length + ' layers, ' + tracePoints().toLocaleString() + ' points. ' + (trace.sig === traceSig() ? 'Up to date.' : 'Out of date: run again.');
 }
-function setTrace(layers, sig) { trace.layers = layers; trace.sig = sig; refreshTraceUi(); render(); }
+function setTrace(layers, sig, keepParts) { trace.layers = layers; trace.sig = sig; if (!keepParts) rebuildParts(); refreshTraceUi(); render(); }
 
+/* Stage 5A: a new run replaces the traced parts, so edits made in Fine Edit need a yes first. Manual parts are never touched. */
 function runTrace() {
+  if (trace.running || !srcImg) return;
+  if (partsHaveEdits()) { showConfirmModal('Replace your Fine Edit changes with the new trace?', 'Replace', doRunTrace); return; }
+  doRunTrace();
+}
+function doRunTrace() {
   if (trace.running || !srcImg) return;
   const ents0 = colors.entries.filter(isSampled);
   if (!ents0.length) return;
@@ -2707,7 +2791,8 @@ function runTrace() {
       if (i < 0) {
         trace.running = false;
         out.reverse(); /* back to largest first */
-        pushUndo('Run trace', function () { setTrace(prev.layers, prev.sig); markDirty(); });
+        const ps = snapModel();
+        pushUndo('Run trace', function () { setTrace(prev.layers, prev.sig, true); restoreModel(ps); markDirty(); });
         markDirty(); setTrace(out, sig);
         return;
       }
@@ -2726,10 +2811,15 @@ function runTrace() {
   });
 }
 function clearTrace() {
+  if (partsHaveEdits() && trace.layers.length) { showConfirmModal('Clear the trace and its Fine Edit parts?', 'Clear', doClearTrace); return; }
+  doClearTrace();
+}
+function doClearTrace() {
   const prev = { layers: trace.layers, sig: trace.sig }, wasRunning = trace.running;
   if (!prev.layers.length && !wasRunning) return;
   trace.runId++; trace.running = false;
-  if (prev.layers.length) pushUndo('Clear trace', function () { setTrace(prev.layers, prev.sig); markDirty(); });
+  const ps = snapModel();
+  if (prev.layers.length) pushUndo('Clear trace', function () { setTrace(prev.layers, prev.sig, true); restoreModel(ps); markDirty(); });
   markDirty(); setTrace([], null);
 }
 runTraceBtn.addEventListener('click', runTrace);
@@ -2793,10 +2883,339 @@ function restoreTrace(ln, tr) {
 function resetTrace() { restoreTrace(null, null); }
 
 /* =====================================================================================
+   Fine Edit core (Stage 5A, Sec 8): parts model, drawing, tap selection, tool strip, Layers panel.
+   model.groups is back-to-front: groups in order, parts in order inside each group, so the flattened list is the draw order.
+   The Layers panel shows it reversed (top row = front). A traced part shares its ring arrays with the trace layer (rings are never mutated,
+   an edit replaces them), so parts do not double the memory of a big trace.
+   ===================================================================================== */
+const model = { groups: [], sel: null, dirty: false, panelOpen: false, seq: 0 };
+const toolstrip = document.getElementById('toolstrip'), lpanel = document.getElementById('lpanel'), lpList = document.getElementById('lp-list'), qmenu = document.getElementById('qmenu');
+const MAX_PARTS_PER_GROUP = 500;
+
+function newPartId() { return 'p' + (++model.seq).toString(36) + Math.random().toString(36).slice(2, 6); }
+function mkPart(name, rings, color, src) {
+  return { id: newPartId(), name: name, type: 'traced', rings: rings, fill: { on: true, color: color }, stroke: { on: false, color: '#000000', width: 2 }, opacity: 100, visible: true, locked: false, path: null, box: null, pts: 0, src: src || null };
+}
+function partPath(p) {
+  if (p.path) return p.path;
+  if (p.src && p.src.path) { p.path = p.src.path; return p.path; } /* drawTrace() already built the same path for this layer */
+  const path = new Path2D();
+  p.rings.forEach(function (r) {
+    const q = r.p;
+    path.moveTo(q[0], q[1]);
+    for (let i = 2; i < q.length; i += 2) path.lineTo(q[i], q[i + 1]);
+    path.closePath();
+  });
+  p.path = path;
+  if (p.src) p.src.path = path;
+  return path;
+}
+function partBox(p) {
+  if (p.box) return p.box;
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  p.rings.forEach(function (r) { const q = r.p; for (let i = 0; i < q.length; i += 2) { if (q[i] < x0) x0 = q[i]; if (q[i] > x1) x1 = q[i]; if (q[i + 1] < y0) y0 = q[i + 1]; if (q[i + 1] > y1) y1 = q[i + 1]; } });
+  p.box = [x0, y0, x1, y1];
+  return p.box;
+}
+function partPoints(p) {
+  if (!p.pts) p.pts = p.rings.reduce(function (a, r) { return a + r.p.length / 2; }, 0);
+  return p.pts;
+}
+function findPart(id) {
+  for (let gi = 0; gi < model.groups.length; gi++) { const g = model.groups[gi]; for (let pi = 0; pi < g.parts.length; pi++) if (g.parts[pi].id === id) return { g: g, gi: gi, p: g.parts[pi], pi: pi }; }
+  return null;
+}
+function selPart() { const f = model.sel && findPart(model.sel); return f ? f.p : null; }
+function groupName(g) { const e = colors.entries.filter(function (c) { return c.id === g.id; })[0]; return e ? e.name : g.name; } /* follows a color rename */
+
+/* One part per trace layer (holes stay as even-odd rings), one group per color entry. Manual groups (Stage 6) are kept and sit in front. */
+function rebuildParts() {
+  const manual = model.groups.filter(function (g) { return g.id === 'manual'; });
+  model.groups = trace.layers.map(function (l) { return { id: l.id || newPartId(), name: l.name, collapsed: false, parts: [mkPart(l.name, l.rings, l.color, l)] }; }).concat(manual);
+  model.sel = null; model.dirty = false;
+  afterModel();
+}
+function resetParts() { model.groups = []; model.sel = null; model.dirty = false; setLayersPanel(false); afterModel(); }
+function partsHaveEdits() { return model.dirty && model.groups.some(function (g) { return g.id !== 'manual'; }); }
+
+/* Undo: a structural copy (rings are shared, they never change in 5A). */
+function snapModel() {
+  return { dirty: model.dirty, sel: model.sel, groups: model.groups.map(function (g) { return { id: g.id, name: g.name, collapsed: g.collapsed, parts: g.parts.map(function (p) { return Object.assign({}, p, { fill: Object.assign({}, p.fill), stroke: Object.assign({}, p.stroke) }); }) }; }) };
+}
+function restoreModel(s) {
+  model.groups = s.groups.map(function (g) { return { id: g.id, name: g.name, collapsed: g.collapsed, parts: g.parts.map(function (p) { return Object.assign({}, p, { fill: Object.assign({}, p.fill), stroke: Object.assign({}, p.stroke) }); }) }; });
+  model.dirty = s.dirty;
+  model.sel = findPart(s.sel) ? s.sel : null;
+  markDirty(); afterModel();
+}
+/* Every Fine Edit change goes through here: one undo step, marks the parts as edited, refreshes everything that shows them. */
+function modelEdit(label, fn) {
+  const before = snapModel();
+  fn();
+  model.dirty = true;
+  pushUndo(label, function () { restoreModel(before); });
+  markDirty(); afterModel();
+}
+function dropEmptyGroups() { model.groups = model.groups.filter(function (g) { return g.parts.length; }); }
+
+function afterModel() {
+  let total = 0, count = 0;
+  model.groups.forEach(function (g) { g.parts.forEach(function (p) { total += partPoints(p); count++; }); });
+  const sp = selPart();
+  appState.layers = count; appState.ptsTotal = total; appState.ptsSelected = sp ? partPoints(sp) : null;
+  updateStats(); updateFineText(); renderLayers(); render();
+}
+function updateFineText() {
+  if (currentTab !== 2) return;
+  const st = document.getElementById('sheet-text'), sp = selPart();
+  st.textContent = !model.groups.length ? 'No parts yet. Run a trace on the Auto Trace tab.'
+    : sp ? 'Selected: ' + sp.name + ' (' + partPoints(sp).toLocaleString() + ' pts). Tap outside the shapes to deselect.' : 'Tap a shape to select it, or open Layers.';
+  st.hidden = false;
+}
+function setSel(id) { model.sel = id; afterModel(); const row = lpList.querySelector('.lp-row.sel'); if (row && model.panelOpen) row.scrollIntoView({ block: 'nearest' }); }
+
+/* ---------- Drawing ---------- */
+function drawParts() {
+  model.groups.forEach(function (g) {
+    g.parts.forEach(function (p) {
+      if (!p.visible) return;
+      const path = partPath(p);
+      ctx.globalAlpha = p.opacity / 100;
+      if (p.fill.on) { ctx.fillStyle = p.fill.color; ctx.fill(path, 'evenodd'); }
+      if (p.stroke.on) { ctx.strokeStyle = p.stroke.color; ctx.lineWidth = p.stroke.width; ctx.lineJoin = 'round'; ctx.stroke(path); }
+    });
+  });
+  ctx.globalAlpha = 1;
+  const sp = selPart();
+  if (sp && sp.visible) {
+    if (!frameColor) frameColor = getComputedStyle(root).getPropertyValue('--vt-canvas-path-stroke').trim() || '#0055D4';
+    ctx.strokeStyle = frameColor; ctx.lineWidth = 3 / view.scale; ctx.lineJoin = 'round';
+    ctx.stroke(partPath(sp));
+  }
+}
+
+/* ---------- Tap selection: frontmost visible, unlocked part whose fill holds the tap, or whose edge is within TAP_TOLERANCE_PX ---------- */
+function partAt(sx, sy) {
+  const dpr = canvasEl.width / canvasEl.clientWidth, k = dpr * view.scale, fx = (sx - view.tx) / view.scale, fy = (sy - view.ty) / view.scale, tol = TAP_TOLERANCE_PX / view.scale;
+  ctx.setTransform(k, 0, 0, k, view.tx * dpr, view.ty * dpr);
+  ctx.lineWidth = tol * 2; ctx.lineJoin = 'round';
+  let hit = null;
+  for (let gi = model.groups.length - 1; gi >= 0 && !hit; gi--) {
+    const parts = model.groups[gi].parts;
+    for (let pi = parts.length - 1; pi >= 0; pi--) {
+      const p = parts[pi];
+      if (!p.visible || p.locked) continue;
+      const b = partBox(p);
+      if (fx < b[0] - tol || fx > b[2] + tol || fy < b[1] - tol || fy > b[3] + tol) continue;
+      const path = partPath(p);
+      if ((p.fill.on && ctx.isPointInPath(path, sx * dpr, sy * dpr, 'evenodd')) || ctx.isPointInStroke(path, sx * dpr, sy * dpr)) { hit = p; break; }
+    }
+  }
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  return hit;
+}
+function fineTap(sx, sy) {
+  hideQmenu();
+  if (model.panelOpen) { setLayersPanel(false); return; } /* tap canvas dismisses the Layers panel */
+  const p = partAt(sx, sy);
+  setSel(p ? p.id : null);
+}
+
+/* ---------- Tool strip ---------- */
+function applyToolSide() {
+  const side = settings && settings.toolStripSide === 'left' ? 'left' : 'right';
+  toolstrip.classList.toggle('left', side === 'left'); toolstrip.classList.toggle('right', side === 'right');
+  lpanel.style.left = side === 'left' ? 'calc(var(--vt-space-3) * 2 + 44px)' : ''; /* beside the strip when it is on the left */
+  lpanel.style.width = side === 'left' ? 'min(330px, calc(100% - 3 * var(--vt-space-3) - 44px))' : '';
+}
+function setLayersPanel(open) {
+  model.panelOpen = open;
+  lpanel.classList.toggle('open', open);
+  lpanel.inert = !open;
+  document.body.classList.toggle('lp-open', open);
+  document.getElementById('tool-layers').setAttribute('aria-pressed', open ? 'true' : 'false');
+  if (open) { renderLayers(); const row = lpList.querySelector('.lp-row.sel'); if (row) row.scrollIntoView({ block: 'nearest' }); }
+}
+document.getElementById('tool-layers').addEventListener('click', function () { hideQmenu(); setLayersPanel(!model.panelOpen); });
+document.getElementById('btn-lp-close').addEventListener('click', function () { setLayersPanel(false); });
+document.getElementById('tool-settings').addEventListener('click', function () { settingsBtn.click(); });
+
+/* ---------- Layers panel ---------- */
+function svgIcon(id) { return '<svg class="icon" aria-hidden="true"><use href="#' + id + '"/></svg>'; }
+function renderLayers() {
+  if (!model.panelOpen) return; /* built when it opens */
+  lpList.textContent = '';
+  if (!model.groups.length) { const d = document.createElement('div'); d.className = 'sub lp-empty'; d.textContent = 'No parts yet. Run a trace on the Auto Trace tab.'; lpList.appendChild(d); return; }
+  for (let gi = model.groups.length - 1; gi >= 0; gi--) {
+    const g = model.groups[gi], h = document.createElement('button');
+    h.type = 'button'; h.className = 'lp-gh'; h.dataset.g = g.id; h.setAttribute('aria-expanded', g.collapsed ? 'false' : 'true');
+    h.innerHTML = svgIcon('i-tri');
+    const nm = document.createElement('span'); nm.textContent = groupName(g); h.appendChild(nm);
+    const c = document.createElement('span'); c.className = 'cnt'; c.textContent = String(g.parts.length); h.appendChild(c);
+    lpList.appendChild(h);
+    if (g.collapsed) continue;
+    for (let pi = g.parts.length - 1; pi >= 0; pi--) lpList.appendChild(partRow(g.parts[pi]));
+  }
+}
+function partRow(p) {
+  const r = document.createElement('div');
+  r.className = 'lp-row' + (p.id === model.sel ? ' sel' : '') + (p.visible ? '' : ' hidden-part'); r.dataset.id = p.id;
+  r.innerHTML = '<span class="lp-handle" aria-label="Drag to reorder">' + svgIcon('i-grip') + '</span>' +
+    '<button type="button" class="lp-b lp-eye" aria-label="' + (p.visible ? 'Hide' : 'Show') + '" aria-pressed="' + (p.visible ? 'true' : 'false') + '">' + svgIcon(p.visible ? 'i-eye' : 'i-eye-off') + '</button>' +
+    '<button type="button" class="lp-b lp-lock" aria-label="' + (p.locked ? 'Unlock' : 'Lock') + '" aria-pressed="' + (p.locked ? 'true' : 'false') + '">' + svgIcon(p.locked ? 'i-lock' : 'i-unlock') + '</button>' +
+    '<span class="lp-sw" aria-hidden="true"><i class="' + (p.fill.on ? '' : 'off') + '" style="background:' + p.fill.color + '"></i><i class="' + (p.stroke.on ? '' : 'off') + '" style="background:' + p.stroke.color + '"></i></span>' +
+    '<span class="lp-name"></span><span class="lp-t" aria-hidden="true">' + svgIcon('i-shape') + '</span>';
+  r.querySelector('.lp-name').textContent = p.name;
+  return r;
+}
+lpList.addEventListener('click', function (e) {
+  if (suppressClick) { suppressClick = false; return; }
+  const gh = e.target.closest('.lp-gh'), row = e.target.closest('.lp-row');
+  if (gh) { const g = model.groups.filter(function (x) { return x.id === gh.dataset.g; })[0]; if (g) { g.collapsed = !g.collapsed; renderLayers(); } return; }
+  if (!row) return;
+  const id = row.dataset.id, f = findPart(id);
+  if (!f) return;
+  if (e.target.closest('.lp-eye')) modelEdit(f.p.visible ? 'Hide part' : 'Show part', function () { f.p.visible = !f.p.visible; if (!f.p.visible && model.sel === id) model.sel = null; });
+  else if (e.target.closest('.lp-lock')) modelEdit(f.p.locked ? 'Unlock part' : 'Lock part', function () { f.p.locked = !f.p.locked; });
+  else if (!e.target.closest('.lp-handle')) setSel(id);
+});
+
+/* Drag to reorder (handle) and long press (rest of the row): pointer events, one gesture at a time. */
+let suppressClick = false, lpDrag = null, lpPress = null;
+function clearDropMarks() { lpList.querySelectorAll('.drop-above,.drop-below,.drop-in,.dragging').forEach(function (n) { n.classList.remove('drop-above', 'drop-below', 'drop-in', 'dragging'); }); }
+function dropTarget(x, y) {
+  const el = document.elementFromPoint(x, y);
+  if (!el || !lpList.contains(el)) return null;
+  const row = el.closest('.lp-row'), gh = el.closest('.lp-gh');
+  if (row) { const b = row.getBoundingClientRect(); return { row: row, above: y < b.top + b.height / 2 }; }
+  if (gh) return { gh: gh };
+  return null;
+}
+lpList.addEventListener('pointerdown', function (e) {
+  hideQmenu();
+  const row = e.target.closest('.lp-row');
+  if (!row) return;
+  if (e.target.closest('.lp-handle')) {
+    lpDrag = { id: row.dataset.id, y0: e.clientY, active: false };
+    try { e.target.closest('.lp-handle').setPointerCapture(e.pointerId); } catch (err) { /* capture is optional */ }
+    e.preventDefault();
+    return;
+  }
+  if (e.target.closest('button')) return;
+  lpPress = { id: row.dataset.id, x: e.clientX, y: e.clientY, timer: setTimeout(function () { const id = lpPress && lpPress.id; const px = lpPress && lpPress.x, py = lpPress && lpPress.y; lpPress = null; suppressClick = true; if (id) showQmenu(id, px, py); }, 500) };
+});
+lpList.addEventListener('pointermove', function (e) {
+  if (lpPress && Math.hypot(e.clientX - lpPress.x, e.clientY - lpPress.y) > 8) { clearTimeout(lpPress.timer); lpPress = null; }
+  if (!lpDrag) return;
+  if (!lpDrag.active && Math.abs(e.clientY - lpDrag.y0) > 6) { lpDrag.active = true; const r = lpList.querySelector('.lp-row[data-id="' + lpDrag.id + '"]'); if (r) r.classList.add('dragging'); }
+  if (!lpDrag.active) return;
+  clearDropMarks();
+  const r0 = lpList.querySelector('.lp-row[data-id="' + lpDrag.id + '"]'); if (r0) r0.classList.add('dragging');
+  const t = dropTarget(e.clientX, e.clientY);
+  if (t && t.row && t.row.dataset.id !== lpDrag.id) t.row.classList.add(t.above ? 'drop-above' : 'drop-below');
+  else if (t && t.gh) t.gh.classList.add('drop-in');
+  const lb = lpList.getBoundingClientRect(); /* auto-scroll near the edges */
+  if (e.clientY < lb.top + 24) lpList.scrollTop -= 8; else if (e.clientY > lb.bottom - 24) lpList.scrollTop += 8;
+});
+function endPress() { if (lpPress) { clearTimeout(lpPress.timer); lpPress = null; } }
+lpList.addEventListener('pointercancel', function () { endPress(); lpDrag = null; clearDropMarks(); });
+lpList.addEventListener('pointerup', function (e) {
+  endPress();
+  if (!lpDrag) return;
+  const d = lpDrag; lpDrag = null;
+  const t = d.active ? dropTarget(e.clientX, e.clientY) : null;
+  clearDropMarks();
+  if (d.active) suppressClick = true;
+  if (!t) return;
+  if (t.row && t.row.dataset.id !== d.id) movePart(d.id, t.row.dataset.id, t.above);
+  else if (t.gh) movePartToGroup(d.id, t.gh.dataset.g);
+});
+/* List top = front, so "above" a row means after it in the back-to-front array. */
+function movePart(id, targetId, above) {
+  modelEdit('Reorder part', function () {
+    const src = findPart(id); src.g.parts.splice(src.pi, 1);
+    const t = findPart(targetId);
+    t.g.parts.splice(t.pi + (above ? 1 : 0), 0, src.p);
+    dropEmptyGroups();
+  });
+}
+function movePartToGroup(id, gid) {
+  const g = model.groups.filter(function (x) { return x.id === gid; })[0], src = findPart(id);
+  if (!g || !src || (src.g === g && src.pi === g.parts.length - 1)) return;
+  modelEdit('Move part to group', function () { src.g.parts.splice(src.pi, 1); g.parts.push(src.p); dropEmptyGroups(); });
+}
+
+/* Quick actions (long press): rename, duplicate, delete. */
+let qmId = null;
+function showQmenu(id, x, y) {
+  qmId = id; qmenu.hidden = false;
+  const w = qmenu.offsetWidth, h = qmenu.offsetHeight;
+  qmenu.style.left = Math.max(8, Math.min(innerWidth - w - 8, x - w / 2)) + 'px';
+  qmenu.style.top = Math.max(8, Math.min(innerHeight - h - 8, y - h - 8)) + 'px';
+}
+function hideQmenu() { qmenu.hidden = true; qmId = null; }
+document.addEventListener('pointerdown', function (e) { if (!qmenu.hidden && !qmenu.contains(e.target)) hideQmenu(); }, true);
+qmenu.addEventListener('click', function (e) {
+  const b = e.target.closest('button'), id = qmId;
+  if (!b || !id) return;
+  hideQmenu();
+  const f = findPart(id);
+  if (!f) return;
+  if (b.dataset.a === 'rename') showNameModal('Rename part', f.p.name, function (v) { const nm = v.slice(0, 60); if (!nm || nm === f.p.name) return; modelEdit('Rename part', function () { findPart(id).p.name = nm; }); });
+  else if (b.dataset.a === 'duplicate') modelEdit('Duplicate part', function () {
+    const s = findPart(id), c = mkPart(s.p.name + ' copy', s.p.rings, s.p.fill.color, null);
+    c.fill = Object.assign({}, s.p.fill); c.stroke = Object.assign({}, s.p.stroke); c.opacity = s.p.opacity; c.visible = s.p.visible; c.locked = s.p.locked; c.path = s.p.path; c.box = s.p.box; c.pts = s.p.pts;
+    s.g.parts.splice(s.pi + 1, 0, c); model.sel = c.id;
+  });
+  else if (b.dataset.a === 'delete') modelEdit('Delete part', function () { const s = findPart(id); s.g.parts.splice(s.pi, 1); if (model.sel === id) model.sel = null; dropEmptyGroups(); });
+});
+
+/* ---------- Saved with the project (snapshot.parts) ---------- */
+function serializeParts() {
+  return { dirty: model.dirty, groups: model.groups.map(function (g) { return { id: g.id, name: g.name, collapsed: g.collapsed, parts: g.parts.map(function (p) { return { id: p.id, name: p.name, type: p.type, fill: p.fill, stroke: p.stroke, opacity: p.opacity, visible: p.visible, locked: p.locked, rings: p.rings.map(function (r) { return { h: r.h, p: r.p }; }) }; }) }; }) };
+}
+function hexOr(v, d) { return (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) ? v.toLowerCase() : d; }
+function restoreParts(o) {
+  model.groups = []; model.sel = null; model.dirty = false;
+  if (o && Array.isArray(o.groups)) {
+    let total = 0;
+    o.groups.slice(0, 100).forEach(function (g) {
+      if (!g || !Array.isArray(g.parts)) return;
+      const parts = [];
+      g.parts.slice(0, MAX_PARTS_PER_GROUP).forEach(function (sp) {
+        if (!sp || !Array.isArray(sp.rings)) return;
+        const rings = [];
+        sp.rings.slice(0, 20000).forEach(function (r) {
+          if (!r || !r.p || !(r.p.length >= 6) || r.p.length % 2 || total + r.p.length / 2 > MAX_TRACE_POINTS) return;
+          const f = new Float32Array(r.p);
+          for (let i = 0; i < f.length; i++) if (!isFinite(f[i])) return;
+          total += f.length / 2;
+          rings.push({ h: r.h ? 1 : 0, p: f });
+        });
+        if (!rings.length) return;
+        const p = mkPart(typeof sp.name === 'string' && sp.name.trim() ? sp.name.slice(0, 60) : 'Part', rings, hexOr(sp.fill && sp.fill.color, '#808080'), null);
+        if (typeof sp.id === 'string' && sp.id.length < 40) p.id = sp.id;
+        p.fill.on = !(sp.fill && sp.fill.on === false);
+        p.stroke.on = !!(sp.stroke && sp.stroke.on === true);
+        p.stroke.color = hexOr(sp.stroke && sp.stroke.color, '#000000');
+        p.stroke.width = clampInt(sp.stroke && sp.stroke.width, 1, 100, 2);
+        p.opacity = clampInt(sp.opacity, 0, 100, 100);
+        p.visible = sp.visible !== false; p.locked = sp.locked === true;
+        parts.push(p);
+      });
+      if (parts.length) model.groups.push({ id: typeof g.id === 'string' && g.id.length < 40 && g.id ? g.id : newPartId(), name: typeof g.name === 'string' && g.name ? g.name.slice(0, 60) : 'Group', collapsed: g.collapsed === true, parts: parts });
+    });
+    model.dirty = o.dirty === true;
+    afterModel();
+  } else rebuildParts();
+}
+
+/* =====================================================================================
    Init
    ===================================================================================== */
 settings = loadSettings();
 applyUrlOverride();
+applyToolSide();
 root.setAttribute('data-theme', settings.theme);
 root.setAttribute('data-mode', settings.mode);
 updateStats();
