@@ -30,31 +30,46 @@ App to Trace images to Vectors
 **Risk:** whole-image matching picks up stray specks of the same color (fur, noise); Minimum region size on the Lines tab filters them at trace time. New colors behave differently from 4A's flood fill by default.
 
 ### P19 — Auto Pick colors (Colors sub-tab) — Not yet authorized
-**Target version:** next build after 4B (no app version number yet). **Depends on P21 (whole-image matching):** auto-picked colors must match everywhere, not by flood fill. Queue P21 first, or build both together.
+**Target version:** next build after P21 (no app version number yet). **Depends on P21** (whole-image matching and the shared match code). Raises the color limit from 32 to 64.
 
 **What you get** *(Added by Claude. Change before authorizing if wanted.)*
-- Colors sub-tab: an **Auto Pick** button beside Add New Color and Clear All. It opens a small panel in the list slide: **Number of colors** slider + number (2–32, default 8), **Pick** and **Cancel**.
-- Pick fills the list with that many entries, named Color N like any other. Each is a normal entry (rename later, tweak tolerance, delete, Subtract taps). Existing entries stay; the new ones are added after them, up to the 32 max (the number is capped by the room left).
-- One undo step for the whole pick. The picked colors show with their own hues on Show All.
+- **Auto Pick** button beside Add New Color and Clear All. It opens a small panel in the list slide: **Number of colors** slider + number (2–64, default 8), **Pick**, **Cancel**.
+- You pick the important colors by hand first. Auto Pick then covers **only the pixels your manual colors have not claimed** ("remaining"). After it runs, every opaque pixel in the frame belongs to a manual color or to exactly one auto color. Nothing is left over and the auto colors never overlap each other. Pixels outside the image (transparent) are not counted.
+- Auto colors are named Color N like the rest and show a small **Auto** tag. They are nearest-color regions: no tolerance slider, no taps, not focusable. You can delete one (its pixels go to the nearest remaining auto color, so coverage stays complete) or Clear All.
+- Auto regions follow your manual colors: change or delete a manual color later and the auto regions rebalance on their own, so coverage stays complete.
+- Pressing Auto Pick again **replaces** the current auto colors (one auto group at a time). One undo step for a pick.
+- If nothing is left over, it says "Everything is already selected." and does nothing.
+- If the number asked for is more than the room left (64 total), it is capped to the room left.
+
+**See what is selected** *(your request)*
+- **Show Unselected** checkbox next to Show All. It paints a yellow diagonal hatch over every pixel no color has claimed. With auto colors in place the hatch disappears (everything is claimed).
+- A readout above the list: "Selected: 92.4% of the image" (manual + auto, opaque pixels only). Shown whenever there is at least one color.
 
 **How it picks**
-1. Sample the canvas frame raster, shrunk to at most 256×256 px, skipping transparent pixels.
-2. K-means (k-means++ start, fixed seed so the same image gives the same result, 10 rounds) on RGB with the same redmean distance the tolerance uses. Runs on the main thread (about 65k pixels, well under 100 ms).
-3. Each cluster becomes one entry: base swatch = the real pixel nearest the cluster center; one Add tap placed on that pixel (frame units, so it saves and restores like any tap); scope = whole image (P21).
-4. Tolerance per entry = the radius that holds about 90% of its cluster, converted to the 0–100 scale, clamped to 5–60. Entries are sorted largest cluster first.
-5. Clusters under 0.1% of the pixels are skipped, so asking for 12 colors on a 5-color image gives about 5.
+1. Remaining pixels = opaque frame pixels not matched by any manual color's region.
+2. Sample the remaining pixels from the frame raster, shrunk to at most 256×256, then k-means (k-means++ start, fixed seed so the same image gives the same result, 10 rounds) in RGB with the same redmean distance the tolerance uses. Main thread, well under 100 ms.
+3. Each cluster center becomes one auto entry: `scope: 'nearest'`, the center color (also its swatch), and a shared group id. Clusters under 0.1% of the remaining pixels are skipped, so asking for 12 colors on a 5-color image gives about 5.
+4. An auto entry's region = remaining pixels whose nearest center in the group is its own, computed over the **full raster** (not the sample). It is cached by raster, manual-color versions and the group's centers.
+5. Sorted largest region first. The group (centers + id) is saved in snapshots like any entry; old snapshots load unchanged.
 
-**Not included:** it never runs Run Trace for you; it does not merge with or edit existing entries.
+**Memory (needed for 64 colors)**
+- `MAX_COLORS` becomes 64 (list, snapshot restore, trace layers).
+- A 4 MP mask is 4 MB, so 64 kept masks would be 256 MB. Entries stop keeping masks forever: only the active entry and the last 8 used are cached. Overlay, coverage and Run Trace compute each mask, use it, and drop it.
+- Run Trace already goes one layer at a time, so it only needs to release each mask after use.
+
+**Not included:** it never runs Run Trace for you; editing an auto color's region by hand; renaming (Stage 5). Note: Minimum region size (Lines tab) drops tiny islands at trace time, which can leave a few pixels uncovered in the trace. Set it to 0 for full coverage.
 
 **Checks I will run**
-- Zones image (red, blue, patch, green): Auto Pick 4 gives 4 entries whose bases are those four colors and whose masks cover about 100% of the frame with no overlap.
-- Asking for more colors than the image has returns fewer entries, no empties.
-- Same image twice gives identical entries (fixed seed).
-- 32-cap respected with existing entries; one undo removes them all; Cancel changes nothing.
-- Hunter image, 8 colors: runs in under 1 s, entries sensible (sky, snow, shadow, coat, outline...), Run Trace works on them.
-- Persistence (save, resume), Rotate 90 / flip, 0 JS errors, 390×844 and 360×640 layouts.
+- Zones image, red picked by hand, Auto Pick 3: auto colors cover exactly the remaining pixels, no overlap between them, and manual + auto = every opaque pixel (exact pixel counts). Selected readout reads 100%.
+- Show Unselected: hatch pixels sit exactly on unclaimed pixels; with auto colors in place there are none.
+- Delete an auto color: its pixels go to its neighbors, coverage still 100%. Delete a manual color: auto regions grow into its pixels.
+- Auto Pick again replaces the group; one undo step; Cancel changes nothing; "Everything is already selected" path.
+- Asking for more colors than exist gives fewer entries, no empties; same image twice gives identical results.
+- 64 colors on the hunter image: 64 entries, 100% coverage, pick under 1 s, Run Trace with 64 layers works, JS heap stays under about 200 MB.
+- 4 MP frame, 64 auto colors: no out-of-memory, overlay and readout update within about 1 s.
+- Persistence (save, resume), corrupt data sanitized, Rotate 90 / flip, 0 JS errors, 390×844 and 360×640 layouts.
 
-**Risk:** k-means on soft gradients (the hunter's sky) splits one sky into several bands; that is expected, and the trace layers will stack cleanly, but you may want fewer colors there.
+**Risk:** reworking mask storage touches the 4A overlay, tolerance slider and trace code. Soft gradients (the hunter's sky) split into several bands; fewer colors there. Auto entries have no tolerance, so they cannot be fine-tuned in this version.
 
 ## Build Planner
 
