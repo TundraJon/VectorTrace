@@ -147,6 +147,37 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 .size-field .num{width:76px}
 .size-x{color:var(--vt-ink-muted)}
 
+/* ---------- Output tab: manual save (Stage 2) ---------- */
+.output-controls{display:flex;flex-direction:column;gap:var(--vt-space-2);margin-top:var(--vt-space-3)}
+.output-controls[hidden]{display:none}
+.save-status{min-height:1.4em}
+.save-status.err{color:#C0392B}
+
+/* ---------- Loading screen and landing page (Stage 2). Both fade (Sec 3); the modal (z 50) sits above them. ---------- */
+.splash{position:fixed;inset:0;z-index:40;display:flex;align-items:center;justify-content:center;background:var(--vt-surface);
+  opacity:1;transition:opacity .25s ease}
+.splash.gone,.landing.gone{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s linear .25s}
+.wordmark{font:600 30px var(--vt-font-ui);letter-spacing:.02em;color:var(--vt-ink)}
+.landing{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);
+  background:var(--vt-surface);color:var(--vt-ink);opacity:1;transition:opacity .25s ease}
+.landing-head{display:flex;align-items:center;gap:var(--vt-space-3);min-height:56px;padding:var(--vt-space-2) var(--vt-space-4);border-bottom:1px solid var(--vt-border)}
+.landing-head h2{margin:0;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 18px var(--vt-font-ui)}
+.landing-scroll{flex:1;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:var(--vt-space-3);padding:var(--vt-space-4)}
+.landing-foot{padding:var(--vt-space-4) var(--vt-space-4) calc(var(--vt-space-4) + env(safe-area-inset-bottom));border-top:1px solid var(--vt-border)}
+.landing-foot .btn{width:100%}
+.landing-foot[hidden],.landing-head .btn[hidden]{display:none}
+.landing-empty{margin:auto;text-align:center}
+.landing-note{color:#C0392B;font-size:12px}
+.pcard{display:flex;align-items:center;gap:var(--vt-space-3);padding:var(--vt-space-3);border:1px solid var(--vt-border);
+  border-radius:calc(var(--vt-radius) + 2px);background:var(--vt-surface-alt);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.pcard:focus-visible{outline:2px solid var(--vt-accent);outline-offset:2px}
+.pthumb{width:120px;height:80px;flex:none;object-fit:cover;border-radius:var(--vt-radius);border:1px solid var(--vt-border);background:#808080}
+.pinfo{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;gap:var(--vt-space-1)}
+.pname{max-width:100%;justify-content:flex-start;padding:0 var(--vt-space-2);margin-left:calc(var(--vt-space-2) * -1)}
+.pname span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.pdel{flex:none}
+.tag{font:11px var(--vt-font-mono);color:var(--vt-ink-muted)}
+
 /* ---------- Slider + number pair (mandatory on every slider, Sec 4) ---------- */
 .pair{display:flex;align-items:center;gap:var(--vt-space-3)}
 .pair .num,.size-field .num{width:76px;height:var(--vt-touch-target);padding:0 var(--vt-space-3);text-align:right;
@@ -224,6 +255,7 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
   <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></symbol>
   <symbol id="i-close" viewBox="0 0 24 24"><path d="M5 5l14 14M19 5L5 19"/></symbol>
   <symbol id="i-rotate" viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.6-5.9M20 4v5h-5"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></symbol>
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6 7l1 13h10l1-13M10 11v6M14 11v6"/></symbol>
   <symbol id="i-load" viewBox="0 0 24 24"><path d="M4 16v4h16v-4M12 4v12M7 9l5-5 5 5"/></symbol>
   <symbol id="i-trace" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></symbol>
@@ -276,7 +308,21 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
       <button class="btn hit" id="btn-match-image" disabled>Match Image</button>
     </div>
   </div>
+  <div class="output-controls" id="output-controls" hidden>
+    <button class="btn btn-primary hit" id="btn-save-now" disabled>Save now</button>
+    <div class="sub save-status" id="save-status" role="status"></div>
+  </div>
 </section>
+
+<section class="landing" id="landing" aria-label="Projects">
+  <div class="landing-head">
+    <button class="btn btn-icon btn-ghost hit" id="landing-back" aria-label="Back to projects" hidden><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
+    <h2 id="landing-title">VectorTrace</h2>
+  </div>
+  <div class="landing-scroll" id="landing-scroll"></div>
+  <div class="landing-foot" id="landing-foot"><button class="btn btn-primary hit" id="btn-start-new">Start New Project</button></div>
+</section>
+<div class="splash" id="splash" role="status" aria-label="Loading"><div class="wordmark">VectorTrace</div></div>
 
 <input type="file" id="file-input" accept="image/*" hidden>
 
@@ -385,8 +431,11 @@ function applyRotation() {
 
 /* Quarter-turn clockwise (the Load tab's Rotate 90 button). */
 function rotateClockwise() {
+  const prev = rot.quarters;
   rot.quarters = (rot.quarters + 1) % 4;
   applyRotation();
+  markDirty();
+  pushUndo('Rotate 90°', function () { rot.quarters = prev; applyRotation(); markDirty(); render(); });
   render();
 }
 
@@ -484,8 +533,10 @@ fileInput.addEventListener('change', function (e) {
     const im = new Image();
     im.onload = function () {
       srcImg = im;
+      beginProject(file); /* a new image is a new project; the old one stays as saved */
       resetRotation();
       matchBtn.disabled = false;
+      saveBtn.disabled = false;
       fitView();
     };
     im.src = evt.target.result;
@@ -582,6 +633,7 @@ function selectTab(i) {
   st.textContent = TABS[i].text;
   st.hidden = !TABS[i].text;
   document.getElementById('load-controls').hidden = i !== 0;
+  document.getElementById('output-controls').hidden = i !== 3;
   measureWorkspace(); /* the panel's height differs per tab, which moves the workspace center */
 }
 tabButtons.forEach(function (b, i) { b.addEventListener('click', function () { selectTab(i); }); });
@@ -598,12 +650,24 @@ const matchBtn = document.getElementById('btn-match-image');
 
 document.getElementById('btn-rotate90').addEventListener('click', rotateClockwise);
 
+/* One undo step per drag or typed commit, not per slider tick: remember the value at the first tick, push on 'change'
+   (slider release / number commit), which bubbles up to the host after the pair's own handlers have run. */
+let fineStart = null, sizeStart = null;
 loadUi.fine = createSliderPair({ label: 'Fine rotation (°)', min: -45, max: 45, step: 0.1, value: 0, onChange: function (v) {
+  if (fineStart === null) fineStart = rot.fine;
   rot.fine = v;
   applyRotation();
+  markDirty();
   render();
 } });
 document.getElementById('fine-rot-host').appendChild(loadUi.fine.el);
+document.getElementById('fine-rot-host').addEventListener('change', function () {
+  if (fineStart !== null && fineStart !== rot.fine) {
+    const prev = fineStart;
+    pushUndo('Fine rotation', function () { rot.fine = prev; applyRotation(); loadUi.fine.set(prev); markDirty(); render(); });
+  }
+  fineStart = null;
+});
 
 /* Whole pixels only, kept inside CANVAS_MIN..CANVAS_MAX. */
 function clampSize(v, fallback) {
@@ -613,8 +677,13 @@ function clampSize(v, fallback) {
 function setCanvasSize(w, h) {
   appState.canvasW = w;
   appState.canvasH = h;
+  markDirty();
   updateStats();
   render();
+}
+function pushSizeUndo(before) {
+  if (before.w === appState.canvasW && before.h === appState.canvasH) return;
+  pushUndo('Canvas size', function () { setCanvasSize(before.w, before.h); syncSizeInputs(); });
 }
 function syncSizeInputs() {
   canvasWEl.value = appState.canvasW;
@@ -627,19 +696,25 @@ function syncSizeInputs() {
   el.addEventListener('input', function () {
     const v = parseFloat(el.value);
     if (isNaN(v) || v < CANVAS_MIN || v > CANVAS_MAX) return;
+    if (!sizeStart) sizeStart = { w: appState.canvasW, h: appState.canvasH };
     setCanvasSize(key === 'canvasW' ? Math.round(v) : appState.canvasW, key === 'canvasH' ? Math.round(v) : appState.canvasH);
   });
   el.addEventListener('change', function () {
+    const before = sizeStart || { w: appState.canvasW, h: appState.canvasH };
+    sizeStart = null;
     const v = clampSize(parseFloat(el.value), appState[key]);
     setCanvasSize(key === 'canvasW' ? v : appState.canvasW, key === 'canvasH' ? v : appState.canvasH);
     syncSizeInputs();
+    pushSizeUndo(before);
   });
 });
 /* Match Image: the image's natural size (not its rotated footprint). Inputs stay editable afterwards. */
 matchBtn.addEventListener('click', function () {
   if (!srcImg) return;
+  const before = { w: appState.canvasW, h: appState.canvasH };
   setCanvasSize(clampSize(srcImg.naturalWidth, appState.canvasW), clampSize(srcImg.naturalHeight, appState.canvasH));
   syncSizeInputs();
+  pushSizeUndo(before);
 });
 syncSizeInputs();
 
@@ -729,11 +804,24 @@ function showNameModal(title, defaultVal, callback, multiline) {
   modalCallback = callback;
   modalMultiline = !!multiline;
   document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-ok').textContent = 'OK';
   modalInput.hidden = modalMultiline;
   modalText.hidden = !modalMultiline;
   modalField().value = defaultVal || '';
   modalEl.classList.add('open');
   setTimeout(function () { modalField().focus(); }, 100);
+}
+
+/* Yes/no confirmation on the same modal: no text field, custom OK label (used for destructive actions). */
+function showConfirmModal(title, okLabel, callback) {
+  modalCallback = callback;
+  modalMultiline = false;
+  document.getElementById('modal-title').textContent = title;
+  document.getElementById('modal-ok').textContent = okLabel;
+  modalInput.hidden = true;
+  modalText.hidden = true;
+  modalEl.classList.add('open');
+  setTimeout(function () { document.getElementById('modal-ok').focus(); }, 100);
 }
 
 function confirmModal() {
@@ -840,7 +928,11 @@ function loadSettings() {
 function saveSettings() {
   try { localStorage.setItem(SETTINGS_KEY, JSON.stringify(settings)); } catch (e) { /* non-fatal: settings just won't persist */ }
 }
-function setSetting(key, value) { settings[key] = value; saveSettings(); }
+function setSetting(key, value) {
+  settings[key] = value;
+  saveSettings();
+  if (key === 'autoSaveOn' || key === 'autoSaveMinutes') restartAutoSave(); /* Stage 2 */
+}
 
 /* =====================================================================================
    Reusable settings controls (each returns { el, get, set } so the panel and later screens share them)
@@ -1058,6 +1150,342 @@ function buildSettings() {
 document.getElementById('btn-bgcycle').addEventListener('click', cycleBackground);
 
 /* =====================================================================================
+   Undo stack (Sec 8): 20 levels, oldest dropped, cleared on every session load. Engine only for now; the Load tab actions
+   push onto it and later stages bring the Undo button. Undo functions restore state directly and never push again.
+   ===================================================================================== */
+const UNDO_LIMIT = 20;
+const undoStack = [];
+function pushUndo(label, undoFn) {
+  undoStack.push({ label: label, undo: undoFn });
+  if (undoStack.length > UNDO_LIMIT) undoStack.shift();
+}
+function undo() {
+  const e = undoStack.pop();
+  if (!e) return false;
+  e.undo();
+  return true;
+}
+function clearUndo() { undoStack.length = 0; }
+
+/* =====================================================================================
+   Projects and snapshots (Sec 5). IndexedDB because a photo is too big for localStorage's ~5 MB.
+   projects: one record per project, holding the original image file once.
+   snaps: up to SNAP_LIMIT rolling snapshots per project (auto and manual share them), oldest dropped first.
+   ===================================================================================== */
+const DB_NAME = 'vt-projects', SNAP_LIMIT = 10, SPLASH_MS = 700;
+/* The saved view offset is measured from the screen center, not the workspace center: the workspace moves with each tab's
+   panel height, and "exactly as left" means the image where the user saw it. */
+const session = { projectId: null, name: '', createdAt: 0, imageBlob: null, stored: false, dirty: false };
+
+function newProjectId() { return (window.crypto && crypto.randomUUID) ? crypto.randomUUID() : 'p' + Date.now() + Math.random().toString(36).slice(2); }
+function markDirty() { if (srcImg) session.dirty = true; }
+function fmtStamp(ms) { return new Date(ms).toLocaleString([], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); }
+function fmtClock(ms) { return new Date(ms).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }); }
+
+/* A new image always starts a new project: one image per project, and the previous project is left untouched. */
+function beginProject(file) {
+  const now = Date.now();
+  session.projectId = newProjectId();
+  session.name = fmtStamp(now);
+  session.createdAt = now;
+  session.imageBlob = file;
+  session.stored = false;
+  session.dirty = true;
+  fineStart = null;
+  sizeStart = null;
+  clearUndo();
+}
+
+let dbPromise = null;
+function openDb() {
+  if (dbPromise) return dbPromise;
+  dbPromise = new Promise(function (resolve, reject) {
+    try {
+      const rq = indexedDB.open(DB_NAME, 1);
+      rq.onupgradeneeded = function () {
+        const db = rq.result;
+        db.createObjectStore('projects', { keyPath: 'id' });
+        db.createObjectStore('snaps', { keyPath: 'id', autoIncrement: true }).createIndex('projectId', 'projectId');
+      };
+      rq.onsuccess = function () { resolve(rq.result); };
+      rq.onerror = function () { reject(rq.error || new Error('open failed')); };
+      rq.onblocked = function () { reject(new Error('open blocked')); };
+    } catch (e) { reject(e); }
+  });
+  return dbPromise;
+}
+
+/* Thumbnail: the visible workspace area, scaled to fit 120x80 (letterboxed on gray), JPEG. */
+function makeThumb() {
+  const dpr = canvasEl.width / (canvasEl.clientWidth || 1);
+  const sy = Math.max(0, (workspace.cy - workspace.h / 2) * dpr);
+  const sh = Math.max(1, Math.min(canvasEl.height - sy, workspace.h * dpr)), sw = canvasEl.width;
+  const c = document.createElement('canvas');
+  c.width = 120; c.height = 80;
+  const g = c.getContext('2d');
+  g.fillStyle = '#808080';
+  g.fillRect(0, 0, 120, 80);
+  const k = Math.min(120 / sw, 80 / sh), dw = sw * k, dh = sh * k;
+  g.drawImage(canvasEl, 0, sy, sw, sh, (120 - dw) / 2, (80 - dh) / 2, dw, dh);
+  return c.toDataURL('image/jpeg', 0.8);
+}
+
+/* Saves are chained so an auto-save and a manual save can never overlap. */
+let saveChain = Promise.resolve();
+function saveSnapshot(kind) {
+  const p = saveChain.then(function () { return doSave(kind); });
+  saveChain = p.catch(function () {});
+  return p;
+}
+function doSave(kind) {
+  if (!srcImg || !session.imageBlob) return Promise.reject(new Error('nothing to save'));
+  const wasStored = session.stored;
+  const snap = { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
+    rotQuarters: rot.quarters, rotFine: rot.fine, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: [], schema: 1 };
+  session.dirty = false; /* anything changing from here on counts for the next save */
+  return openDb().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      const tx = db.transaction(['projects', 'snaps'], 'readwrite');
+      const ps = tx.objectStore('projects'), ss = tx.objectStore('snaps');
+      tx.oncomplete = function () { session.stored = true; resolve(snap); };
+      tx.onerror = tx.onabort = function () { reject(tx.error || new Error('save failed')); };
+      if (!wasStored) ps.put({ id: session.projectId, name: session.name, createdAt: session.createdAt, image: session.imageBlob });
+      ss.add(snap);
+      /* Requests run in order, so this list already includes the snapshot just added; anything past the limit goes. */
+      const g = ss.index('projectId').getAll(IDBKeyRange.only(session.projectId));
+      g.onsuccess = function () {
+        g.result.sort(function (a, b) { return b.savedAt - a.savedAt || b.id - a.id; }).slice(SNAP_LIMIT).forEach(function (r) { ss.delete(r.id); });
+      };
+    });
+  }).catch(function (err) { session.dirty = true; throw err; });
+}
+
+/* Everything for the landing page in one read: newest snapshot first, newest project first. */
+function loadProjects() {
+  return openDb().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      const tx = db.transaction(['projects', 'snaps'], 'readonly');
+      const pr = tx.objectStore('projects').getAll(), sr = tx.objectStore('snaps').getAll();
+      tx.oncomplete = function () {
+        const by = {};
+        sr.result.forEach(function (sn) { (by[sn.projectId] = by[sn.projectId] || []).push(sn); });
+        const list = pr.result.map(function (p) {
+          return { project: p, snaps: (by[p.id] || []).sort(function (a, b) { return b.savedAt - a.savedAt || b.id - a.id; }) };
+        }).filter(function (e) { return e.snaps.length; }).sort(function (a, b) { return b.snaps[0].savedAt - a.snaps[0].savedAt; });
+        resolve(list);
+      };
+      tx.onerror = tx.onabort = function () { reject(tx.error || new Error('read failed')); };
+    });
+  });
+}
+
+function renameProject(id, name) {
+  return openDb().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      const tx = db.transaction('projects', 'readwrite'), st = tx.objectStore('projects');
+      const g = st.get(id);
+      g.onsuccess = function () { if (g.result) { g.result.name = name; st.put(g.result); } };
+      tx.oncomplete = resolve;
+      tx.onerror = tx.onabort = function () { reject(tx.error || new Error('rename failed')); };
+    });
+  });
+}
+
+function deleteProject(id) {
+  return openDb().then(function (db) {
+    return new Promise(function (resolve, reject) {
+      const tx = db.transaction(['projects', 'snaps'], 'readwrite'), ss = tx.objectStore('snaps');
+      tx.objectStore('projects').delete(id);
+      const cur = ss.index('projectId').openKeyCursor(IDBKeyRange.only(id));
+      cur.onsuccess = function () { const c = cur.result; if (c) { ss.delete(c.primaryKey); c.continue(); } };
+      tx.oncomplete = resolve;
+      tx.onerror = tx.onabort = function () { reject(tx.error || new Error('delete failed')); };
+    });
+  });
+}
+
+/* ---------- Auto-save (Sec 5): silent, only when something changed ---------- */
+let autoTimer = null;
+function restartAutoSave() {
+  if (autoTimer) clearInterval(autoTimer);
+  autoTimer = null;
+  if (!settings.autoSaveOn) return;
+  autoTimer = setInterval(function () {
+    if (srcImg && session.dirty) saveSnapshot('auto').catch(function () {}); /* failure re-marks dirty, so the next tick retries */
+  }, settings.autoSaveMinutes * 60000);
+}
+
+/* ---------- Manual save: Save now on the Output tab ---------- */
+const saveBtn = document.getElementById('btn-save-now');
+const saveStatus = document.getElementById('save-status');
+saveBtn.addEventListener('click', function () {
+  saveStatus.classList.remove('err');
+  saveStatus.textContent = 'Saving…';
+  saveSnapshot('manual').then(function (snap) {
+    saveStatus.textContent = 'Saved ' + fmtClock(snap.savedAt);
+  }).catch(function (err) {
+    saveStatus.classList.add('err');
+    saveStatus.textContent = (err && err.name === 'QuotaExceededError') ? 'Storage is full. Delete a project and try again.' : "Couldn't save: storage is unavailable.";
+  });
+});
+
+/* =====================================================================================
+   Loading screen + landing page (Sec 12): wordmark splash, then the empty state or the project list
+   ===================================================================================== */
+const landingEl = document.getElementById('landing');
+const splashEl = document.getElementById('splash');
+const lScroll = document.getElementById('landing-scroll');
+const lTitle = document.getElementById('landing-title');
+const lBack = document.getElementById('landing-back');
+const lFoot = document.getElementById('landing-foot');
+let projectsCache = [];
+let landingView = 'list', openProjectId = null;
+
+function mk(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function thumbImg(src) {
+  const im = mk('img', 'pthumb');
+  im.alt = '';
+  im.width = 120; im.height = 80;
+  if (typeof src === 'string' && src.indexOf('data:image/') === 0) im.src = src;
+  return im;
+}
+function iconBtn(cls, label, icon) {
+  const b = mk('button', 'btn btn-icon btn-ghost hit ' + cls);
+  b.setAttribute('aria-label', label);
+  b.innerHTML = '<svg class="icon" aria-hidden="true"><use href="#' + icon + '"/></svg>';
+  return b;
+}
+function activate(el, fn) {
+  el.addEventListener('click', fn);
+  el.addEventListener('keydown', function (e) { if (e.target === el && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); fn(); } });
+}
+
+function renderLanding() {
+  const entry = landingView === 'snaps' ? projectsCache.filter(function (e) { return e.project.id === openProjectId; })[0] : null;
+  if (landingView === 'snaps' && !entry) landingView = 'list';
+  lScroll.textContent = '';
+  lBack.hidden = landingView !== 'snaps';
+  lFoot.hidden = landingView === 'snaps';
+  if (landingView === 'snaps') {
+    lTitle.textContent = entry.project.name;
+    entry.snaps.forEach(function (sn) {
+      const row = mk('div', 'pcard');
+      row.tabIndex = 0;
+      row.setAttribute('role', 'button');
+      row.appendChild(thumbImg(sn.thumb));
+      const info = mk('div', 'pinfo');
+      info.appendChild(mk('div', '', fmtStamp(sn.savedAt)));
+      info.appendChild(mk('div', 'tag', sn.kind === 'manual' ? 'Manual' : 'Auto'));
+      row.appendChild(info);
+      activate(row, function () { resumeSnapshot(entry, sn); });
+      lScroll.appendChild(row);
+    });
+  } else if (!projectsCache.length) {
+    lTitle.textContent = 'VectorTrace';
+    lScroll.appendChild(mk('div', 'landing-empty sub', 'No saved projects yet.'));
+  } else {
+    lTitle.textContent = 'Your projects';
+    projectsCache.forEach(function (en) {
+      const card = mk('div', 'pcard');
+      card.tabIndex = 0;
+      card.setAttribute('role', 'button');
+      card.appendChild(thumbImg(en.snaps[0].thumb));
+      const info = mk('div', 'pinfo');
+      const nameBtn = mk('button', 'btn btn-ghost hit pname');
+      nameBtn.setAttribute('aria-label', 'Rename ' + en.project.name);
+      nameBtn.appendChild(mk('span', '', en.project.name));
+      nameBtn.addEventListener('click', function (e) { e.stopPropagation(); renameFlow(en); });
+      info.appendChild(nameBtn);
+      info.appendChild(mk('div', 'sub', fmtStamp(en.snaps[0].savedAt)));
+      info.appendChild(mk('div', 'tag', en.snaps.length + (en.snaps.length === 1 ? ' snapshot' : ' snapshots')));
+      card.appendChild(info);
+      const del = iconBtn('pdel', 'Delete ' + en.project.name, 'i-trash');
+      del.addEventListener('click', function (e) { e.stopPropagation(); deleteFlow(en); });
+      card.appendChild(del);
+      activate(card, function () { landingView = 'snaps'; openProjectId = en.project.id; renderLanding(); });
+      lScroll.appendChild(card);
+    });
+  }
+  lScroll.scrollTop = 0;
+}
+
+function refreshProjects() {
+  return loadProjects().catch(function () { return []; }).then(function (list) { projectsCache = list; renderLanding(); });
+}
+
+function renameFlow(en) {
+  showNameModal('Rename project', en.project.name, function (val) {
+    val = val.slice(0, 60);
+    if (!val) return;
+    renameProject(en.project.id, val).catch(function () {}).then(refreshProjects);
+  });
+}
+function deleteFlow(en) {
+  showConfirmModal('Delete "' + en.project.name + '" and all its snapshots? This cannot be undone.', 'Delete', function () {
+    deleteProject(en.project.id).catch(function () {}).then(refreshProjects);
+  });
+}
+
+function hideLanding() { landingEl.classList.add('gone'); }
+document.getElementById('btn-start-new').addEventListener('click', function () { clearUndo(); hideLanding(); });
+lBack.addEventListener('click', function () { landingView = 'list'; renderLanding(); });
+
+/* Load a snapshot's image and state back in, exactly as left. Values from storage are re-validated; a bad one falls back
+   to the fitted view rather than breaking the session. */
+function imageFromBlob(blob) {
+  return new Promise(function (resolve, reject) {
+    const url = URL.createObjectURL(blob);
+    const im = new Image();
+    im.onload = function () { URL.revokeObjectURL(url); resolve(im); };
+    im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('image')); };
+    im.src = url;
+  });
+}
+function resumeSnapshot(en, sn) {
+  imageFromBlob(en.project.image).then(function (im) {
+    srcImg = im;
+    Object.assign(session, { projectId: en.project.id, name: en.project.name, createdAt: en.project.createdAt, imageBlob: en.project.image, stored: true, dirty: false });
+    fineStart = null; sizeStart = null;
+    rot.quarters = isFinite(sn.rotQuarters) ? ((Math.round(sn.rotQuarters) % 4) + 4) % 4 : 0;
+    rot.fine = isFinite(sn.rotFine) ? Math.min(45, Math.max(-45, sn.rotFine)) : 0;
+    applyRotation();
+    loadUi.fine.set(rot.fine);
+    appState.canvasW = clampSize(sn.canvasW, 400);
+    appState.canvasH = clampSize(sn.canvasH, 300);
+    syncSizeInputs();
+    updateStats();
+    matchBtn.disabled = false;
+    saveBtn.disabled = false;
+    fitView();
+    if (isFinite(sn.viewScale) && sn.viewScale > 0 && isFinite(sn.viewOffsetX) && isFinite(sn.viewOffsetY)) {
+      view.scale = sn.viewScale;
+      view.tx = canvasEl.clientWidth / 2 + sn.viewOffsetX;
+      view.ty = canvasEl.clientHeight / 2 + sn.viewOffsetY;
+    }
+    render();
+    session.dirty = false;
+    clearUndo();
+    hideLanding();
+  }).catch(function () {
+    lScroll.insertBefore(mk('div', 'landing-note', "Couldn't open that snapshot."), lScroll.firstChild);
+  });
+}
+
+function initLanding() {
+  const wait = new Promise(function (r) { setTimeout(r, SPLASH_MS); });
+  Promise.all([wait, loadProjects().catch(function () { return []; })]).then(function (res) {
+    projectsCache = res[1];
+    renderLanding();
+    splashEl.classList.add('gone');
+  });
+}
+
+/* =====================================================================================
    Init
    ===================================================================================== */
 settings = loadSettings();
@@ -1069,6 +1497,8 @@ buildSettings();
 selectTab(0);
 window.addEventListener('resize', resizeCanvas);
 resizeCanvas();
+restartAutoSave();
+initLanding();
 </script>
 </body>
 </html>

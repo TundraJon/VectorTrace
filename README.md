@@ -3,47 +3,7 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Stage 2 — Save System and Resume Screen (Not yet authorized)
-
-Source: Sec 5, Sec 12, Sec 3 (fade), Sec 8 (undo stack). Everything marked *(Added by Claude...)* is my own spec choice. Project data today is only what exists: image, canvas size, rotation, view. Colors, shapes and layers join the saved data as later stages add them.
-
-**Storage**
-- [ ] IndexedDB database `vt-projects`, one object store `slots`; every access in try/catch. If IndexedDB is unavailable, auto-save quietly turns itself off and the landing page shows the empty state
-- [ ] Slot record: `{ id, name, savedAt, thumb (base64 JPEG ~120×80), image (the original file as a Blob), canvasW, canvasH, rotQuarters, rotFine, viewScale, viewOffsetX, viewOffsetY (offset from the workspace center), colors: [], schema: 1 }`. The original file bytes are kept, not re-encoded *(Added by Claude. Change before authorizing if wanted.)*
-- [ ] Max 10 slots; auto-save and manual save share them (Sec 5)
-
-**How the 10 slots roll** *(Added by Claude. Change before authorizing if wanted.)*
-- [ ] Each working session has an id. Auto-save updates that session's own slot in place; it does not add a new slot every 5 minutes (a literal "rolling" reading would let one 50-minute session fill all 10 slots with copies of itself and push out every other project)
-- [ ] Manual save: also updates the session's slot, so a session never takes more than one slot. Start New Project begins a new session id
-- [ ] When all 10 are in use and a new session first saves, the oldest-saved slot is replaced
-- [ ] A resumed session keeps writing to the slot it came from, keeping its name
-
-**Auto-save**
-- [ ] Uses the existing settings (on/off, minutes); changing them restarts the timer
-- [ ] Runs only when an image is loaded and something changed since the last save. Changes that count: new image, rotation, canvas size (later stages add their edits). Panning and zooming alone do not *(Added by Claude)*
-- [ ] Silent, no message on success
-
-**Manual save**
-- [ ] A "Save now" button on the Output tab panel (Sec 9 puts Save Project there; Stage 7 will absorb it). Disabled until an image is loaded. Shows a short confirmation; on failure (storage full or unavailable) a modal says so *(Added by Claude)*
-
-**Thumbnail**
-- [ ] Captured at save time from the visible workspace area, scaled to fit 120×80, JPEG at 0.8 quality *(Added by Claude)*
-
-**Loading screen and landing page** (Sec 12)
-- [ ] Full-screen overlay above everything on every app open: "VectorTrace" wordmark in the theme font and colors (no logo exists yet), shown briefly (about 700 ms minimum), then fades *(timing added by Claude)*
-- [ ] No saved sessions: empty-state landing with a "Start New Project" button only; tap fades into the Load tab with an empty canvas
-- [ ] Saved sessions exist: vertical list of up to 10 cards, "Start New Project" pinned below all cards (the list scrolls, the button stays visible)
-- [ ] Card: thumbnail, name (defaults to the timestamp), timestamp, delete button. Tap the name to rename (reuses `showNameModal`). Delete always asks `confirmModal` first. Tap anywhere else on the card to resume
-- [ ] Deleting the last card switches the page to the empty state
-- [ ] Resume: smooth fade into the session as left (image, canvas size, rotation, view; fine slider and size inputs synced). Undo stack starts empty
-- [ ] Fade durations: ~250 ms (Sec 3: "smooth fade"); both themes, light and dark; 360px wide
-
-**Undo stack** (Sec 8)
-- [ ] `pushUndo(label, undoFn)`, `undo()`, `clearUndo()`; 20 levels max (oldest dropped); cleared on resume, on Start New Project and on loading a new image
-- [ ] Wired now to the Load tab actions: Rotate 90, fine rotation (one step per drag or typed commit, not per slider tick), canvas size commit, Match Image
-- [ ] Engine only: no Undo button yet. The Colors and Fine Edit stages bring the button (Sec 7, 8). Tested by calling `undo()` directly *(Added by Claude)*
-
-**Not included:** project file export (Stage 7); saving custom background presets inside the project (stays in localStorage, see Needs Decision); remembering the last tab (P11, stays in PROPOSALS.md).
+_Empty — nothing here yet._
 
 ## Build Planner
 
@@ -170,7 +130,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Tab bar position: spec Sec 2 says tabs "across the top"; the approved Stage 0 mockup showed them at the bottom. Resolved by user: tabs on top (built in 1A)
 - [ ] Sec 13 puts custom canvas-background presets inside the project file, but there are no projects until Stage 2 (JONP in Stage 7). Queue 1B keeps them in localStorage for now
 - [ ] Sec 12 shows the resume screen only on app open; nothing says how to get back to it or start a second project mid-session. Stage 2 Queue does not add a way
-- [ ] Sec 5 says "rolling 10 slots" for auto-save; read literally, one session's auto-saves would fill every slot. Stage 2 Queue uses one slot per session instead (my pick)
+- [x] Sec 5 says "rolling 10 slots" without saying per what. Resolved by user: 10 rolling slots per project; resume screen is one card per project, tap opens its snapshot list, no project cap
 - [x] Sec 13 leaves defaults open for canvas background, symmetry mode and stroke-width range, and says app theme default is "TBD when visual design is defined"; Queue 1B proposes values. Resolved: built in 1B with the proposed values (user authorized the build)
 
 ## Build Log
@@ -239,3 +199,22 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - Behavior choices: Match Image uses the image's natural size, not its rotated footprint; rotation is not applied to the size; the frame is drawn only when an image is loaded; a frame larger than the visible area runs off-screen (e.g. the default 400×300 on a phone)
 - Verification: Playwright against the real file, 72/72 new checks; 1B suite 83/83; 1A suite 73/74 (the one miss is a stale expectation: it read the Load Image button's own `hidden` flag, which now sits on its container; checked directly that the button is visible on Load only). Covered: controls on Load only; defaults; Match Image disabled/enabled and values; live typing, clamping (0, 20000, decimal, empty); frame pixels at the canvas edges, at 90° and at combined rotation; clockwise direction; four turns back to 0; fine range/step/grid/clamp; stacking (90° + 10.5° = 100.5°); reset on new image; double-tap (refit, rotation kept, single tap, 450 ms apart, 80 px apart, drag then tap, pinch then tap, works again after pan/pinch); 44px zones and 4px gaps; both themes, light and dark, at 390×844 and 360×640 with no scrolling in the panel and no sideways scroll; 0 JS errors. Screenshots checked for Sage 360 light and Blueprint 390 dark.
 - Needs a real-device check: the Rotate button and slider with a thumb; the numeric keyboard for the size inputs (Android WebView); double-tap timing against the browser's own double-tap-zoom (the canvas has `touch-action: none`, so it should not fire); frame visibility on a photo with busy edges; large photos (4000 px) rendering speed while rotating with the slider.
+
+### 6. Stage 2 — Save system, resume screen, loading screen, undo stack
+- [x] `index.html` storage: IndexedDB `vt-projects`; `openDb()`, `projects` store (id, name, createdAt, original image Blob stored once) and `snaps` store (indexed by `projectId`): `{ projectId, savedAt, kind, thumb, canvasW, canvasH, rotQuarters, rotFine, viewScale, viewOffsetX, viewOffsetY, colors: [], schema: 1 }`. Every access in try/catch or promise rejection handling
+- [x] 10 rolling snapshots per project (user decision): `doSave()` adds a snapshot and deletes that project's oldest past `SNAP_LIMIT`; saves are chained (`saveSnapshot()`) so auto and manual never overlap; no cap on projects
+- [x] Session: `session { projectId, name, createdAt, imageBlob, stored, dirty }`, `beginProject()` (a new image starts a new project), `markDirty()` called from new image, rotation, canvas size
+- [x] Auto-save: `restartAutoSave()` on start and when `autoSaveOn` / `autoSaveMinutes` change (hook in `setSetting()`); saves only when dirty; a failure re-marks dirty so the next tick retries; silent. Pan/zoom alone does not count
+- [x] Manual save: "Save now" on the Output tab (`#output-controls`), disabled until an image loads, status line with the time or the reason it failed (storage full / unavailable)
+- [x] Thumbnail: `makeThumb()` captures the visible workspace, letterboxed to 120×80 JPEG 0.8
+- [x] Loading screen: `#splash` with the wordmark, 700 ms minimum (`SPLASH_MS`), fades 250 ms
+- [x] Landing: `#landing`, `renderLanding()`: empty state ("No saved projects yet." + Start New Project) or project cards (thumbnail of newest snapshot, name, newest timestamp, snapshot count, delete); Start New Project pinned below; `refreshProjects()`, `loadProjects()`
+- [x] Snapshot list: tap a card; Back + project name; up to 10 rows (thumbnail, timestamp, Auto/Manual tag); tap a row to resume
+- [x] Rename (`renameFlow()`, `renameProject()`, reuses the name modal, 60 chars max, blank ignored) and delete (`deleteFlow()`, `deleteProject()`, new `showConfirmModal()` with a Delete button; removes the project and all its snapshots)
+- [x] Resume: `resumeSnapshot()` + `imageFromBlob()`: restores image, canvas size, rotation, view; syncs inputs, slider and stats; clears undo; fades in. Stored values are re-validated (bad ones fall back to safe values; a non-image thumbnail is ignored)
+- [x] Undo engine: `pushUndo()`, `undo()`, `clearUndo()`, 20 levels; wired to Rotate 90, fine rotation (one step per drag or typed commit), canvas size commit, Match Image; cleared on new image, resume, Start New Project. No button
+- [x] Small changes to existing code: `rotateClockwise()`, the slider's `onChange`, `setCanvasSize()` and the size handlers, `selectTab()`, `setSetting()`, `showNameModal()` (resets the OK label), image-load handler (calls `beginProject()`, enables Save now); new icon `i-back`
+- Finding during verification, fixed in this build: the saved view offset was measured from the workspace center, which moves with each tab's panel height, so a project saved from the Output tab would resume shifted. It is now measured from the screen center. (Queue said workspace center; corrected here.)
+- Behavior choices: a new image always starts a new project; snapshot rows have no delete; Start New Project does nothing else (the app opens empty); a project with no snapshots is not listed; the landing page only appears on app open
+- Verification: Playwright against the real file, 93/93 new checks; the Stage 3 suite 72/72, 1B 83/83, 1A 73/74 (the known stale check on the Load Image button's own `hidden` flag). The 1A/1B/3 scratch tests were patched to tap Start New Project first, since the landing overlay now covers the app on open. Covered: splash and timing; empty state; Start New fade; Save now on Output only; saved record (size, rotation, view, original file bytes, 120×80 JPEG); rolling (12 saves leave 10); auto-save (idle, pan only, change, off, back on, interval restart); new image = new project; reload shows both cards, newest first; snapshot list and Back; rename (modal over the landing, blank ignored, survives reload); resuming an older snapshot restores its own values and draws the image; resumed project keeps saving into itself; undo (grouping, order, empty, cap of 20, cleared on new image / resume / Start New); delete (confirm, cancel, last-project empty state, OK label restored); corrupt stored values; IndexedDB unavailable; storage full; four layouts × light/dark at 390×844 and 360×640 (no sideways scroll, Start New pinned, 44px zones); 0 JS errors. Screenshots checked for the list, snapshot list and 360 Sage.
+- Needs a real-device check: IndexedDB and Blob storage in Android WebView (including after the OS clears space); save/resume speed with a 4000 px photo; the 120×80 thumbnail looking right on a high-density screen; whether the Output tab's Save now is easy to find until Stage 7; the splash length; time formatting in the phone's locale; app killed mid-save.
