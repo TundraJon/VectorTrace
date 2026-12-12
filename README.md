@@ -42,9 +42,11 @@ App to Trace images to Vectors
 - If the number asked for is more than the room left (32 total), it is capped to the room left.
 
 **See what is selected** *(your request)*
-- **Coverage view** checkbox next to Show All. While it is on, every pixel a color has claimed (manual or auto) is shown as the image in **dark greyscale** (luminance at about 40% brightness), so the claimed areas recede. Unclaimed pixels keep their real colors.
-- **Highlight uncovered** checkbox, shown only while Coverage view is on, on by default: unclaimed pixels get a **yellow tint** (about 45% opacity) on top of their real colors. Turn it off to see the plain image there. With auto colors in place nothing is unclaimed, so the whole image shows dark grey and no yellow.
-- Both are view-only: not saved, not undoable, cleared on a new image. Show All and Coverage view can be on together; Coverage view draws underneath the color tints.
+- **Coverage view**, two small switches under Show All, each with an Off state (both Off by default, so nothing changes until you ask):
+  - **Covered:** Normal | **Dark grey** | **Green**. Covered pixels (claimed by a manual or auto color) show as the image in dark greyscale (about 40% brightness), or get a green tint (about 45% opacity, the same green as Add mode) over their real colors.
+  - **Uncovered:** Normal | **Yellow**. Unclaimed pixels get a yellow tint (about 45% opacity) over their real colors.
+- Any mix works, e.g. covered dark grey with uncovered yellow (the "what is left" view), or covered green with uncovered Normal (the "what is done" view). With auto colors in place nothing is uncovered, so Yellow shows nothing and the whole image reads covered.
+- Both are view-only: not saved, not undoable, reset to Normal on a new image. Show All and Coverage view can be on together; Coverage view draws underneath the color tints.
 - A readout above the list: "Selected: 92.4% of the image" (manual + auto, opaque pixels only). Shown whenever there is at least one color.
 
 **How it picks**
@@ -58,7 +60,7 @@ App to Trace images to Vectors
 
 **Checks I will run**
 - Zones image, red picked by hand, Auto Pick 3: auto colors cover exactly the remaining pixels, no overlap between them, and manual + auto = every opaque pixel (exact pixel counts). Selected readout reads 100%.
-- Coverage view: claimed pixels read as grey (R=G=B, dark) and unclaimed pixels keep their image color, checked on exact pixels; Highlight uncovered adds yellow only on unclaimed pixels and off removes it; with auto colors in place there is no yellow; not saved, cleared on a new image.
+- Coverage view: Dark grey makes claimed pixels R=G=B and dark while unclaimed keep their image color; Green tints only claimed pixels; Yellow tints only unclaimed pixels; Normal restores the image; the four mixes behave; with auto colors in place Yellow shows nothing; not saved, reset on a new image (exact pixel reads).
 - Delete an auto color: its pixels go to its neighbors, coverage still 100%. Delete a manual color: auto regions grow into its pixels.
 - Auto Pick again replaces the group; one undo step; Cancel changes nothing; "Everything is already selected" path.
 - Asking for more colors than exist gives fewer entries, no empties; same image twice gives identical results.
@@ -66,7 +68,7 @@ App to Trace images to Vectors
 - 4 MP frame, 32 auto colors: overlay and readout update within about 1 s, no out-of-memory.
 - Persistence (save, resume), corrupt data sanitized, Rotate 90 / flip, 0 JS errors, 390×844 and 360×640 layouts.
 
-**Risk:** the coverage readout and Coverage view loop over every color's mask, which is slowest at 4 MP with 32 colors (checked above). Soft gradients (the hunter's sky) split into several bands; fewer colors there. Auto entries have no tolerance, so they cannot be fine-tuned in this version.
+**Risk:** the coverage readout and Coverage view loop over every color's mask, which is slowest at 4 MP with 32 colors (checked above). The two extra switch rows may not fit at 360×640 next to the list; if not, they collapse into a single "Coverage" row that opens a small panel. Soft gradients (the hunter's sky) split into several bands; fewer colors there. Auto entries have no tolerance, so they cannot be fine-tuned in this version.
 
 ## Build Planner
 
