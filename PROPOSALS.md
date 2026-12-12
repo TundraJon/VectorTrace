@@ -92,10 +92,6 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 ### P20. Per-layer point count and merge
 - Proposed in: Stage 4B. Show points per layer, and merge a tiny layer into its neighbor.
 
-### P21. Whole-image color matching (instead of flood fill)
-- Proposed in: Stage 4B planning, at your request. Add a per-color **Connected / Whole image** switch in the focus panel. Whole image = every pixel in the frame within tolerance of the tapped color, wherever it is (all the sky bits, every dark outline). Connected = today's flood fill. Suggested default: Whole image. Needed by P19 (Auto Pick).
-- Size: small. About 20 lines in `computeMask()` (a single pass over the raster instead of the flood), one new field saved with each color, one segmented control in the focus panel. Subtract works the same way.
-
 ---
 
 ## Done

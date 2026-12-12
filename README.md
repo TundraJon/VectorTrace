@@ -3,6 +3,32 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### P21 — Whole-image color matching (Colors sub-tab) — Not yet authorized
+**Target version:** next build after 4B (no app version number yet). **Build before P19**, which needs it.
+
+**What changes** *(Added by Claude. Change before authorizing if wanted.)*
+- Each color gets a **Scope** switch: **Connected** (today's flood fill) or **Whole image** (every pixel in the frame within tolerance of the tapped color, wherever it is).
+- **New colors default to Whole image.** Colors saved before this build restore as Connected, so existing projects look exactly as they did.
+- The switch sits in the focus panel in its own row under the tolerance slider, labeled "Match". It applies to the whole color (all its taps), not per tap.
+- Add and Subtract keep working in tap order. Subtract still uses half tolerance. Whole-image Subtract removes every pixel near the tapped color from the selection.
+- Changing Scope recomputes the region, is one undo step, and marks a trace Out of date.
+
+**How**
+- `computeMask()`: for a Whole-image color, each tap does one pass over the raster instead of the flood. The similarity test (redmean distance to the tapped pixel, alpha under 128 never matches) is pulled out of `floodInto()` into one shared function, so both modes use the same math.
+- New `scope` field on each entry, saved in snapshots (`'whole'` or `'connected'`; anything else or missing restores as Connected) and included in the trace signature.
+- Overlay, Show All, tolerance bar and trace code need no change.
+
+**Checks I will run**
+- Test image with the same red in two separate squares: Connected selects one, Whole image selects both (exact pixel counts), switching back and forth gives the right counts.
+- Zones image: blue minus patch unchanged in both modes.
+- Whole-image Subtract removes the matching pixels everywhere; Add then Subtract order still holds.
+- New color defaults to Whole image; an old snapshot without `scope` restores as Connected; corrupt `scope` values are sanitized.
+- Undo of a Scope change; a trace goes Out of date, then Run Trace uses the new region.
+- One whole-image tap on a 4 MP frame takes under 100 ms.
+- Persistence (save, resume), Rotate 90 / flip, 0 JS errors, focus panel fits at 390×844 and 360×640 (if the extra row overflows at 360, the switch moves into the Add/Subtract row with shorter labels).
+
+**Risk:** whole-image matching picks up stray specks of the same color (fur, noise); Minimum region size on the Lines tab filters them at trace time. New colors behave differently from 4A's flood fill by default.
+
 ### P19 — Auto Pick colors (Colors sub-tab) — Not yet authorized
 **Target version:** next build after 4B (no app version number yet). **Depends on P21 (whole-image matching):** auto-picked colors must match everywhere, not by flood fill. Queue P21 first, or build both together.
 
