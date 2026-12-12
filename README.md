@@ -3,11 +3,16 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### Load panel height (Not yet authorized; build first, then 4A)
+
+Target version: v0.3c *(Added by Claude: stage label)*. Source: P15 verification, user pick A.
+- [ ] On the Load tab only, the panel's max height rises from 40dvh to 44dvh (a `.sheet` modifier toggled in `selectTab()`); other tabs stay at 40dvh. Fixes the 14px scroll in Sage at 360×640. Re-run the Stage 3 and P15 "panel needs no scrolling" checks
+
 ### Stage 4A — Auto Trace: Colors sub-tab (Not yet authorized)
 
 Target version: v0.4a *(Added by Claude: the app has no version string yet; this is the stage label)*. Source: Sec 7A, Sec 3, Sec 5 (colors saved with the project).
 
-**Decision needed:** what pixels the flood fill samples. My pick (A) is written below; change before authorizing if wanted.
+**Decided by user:** option A (the canvas frame). What pixels the flood fill samples:
 - A *(pick)*: the canvas frame: the image resampled into the W×H canvas at the current rotation, so a tap and the final vector share one coordinate space and what the frame shows is what is sampled
 - B: whatever is visible in the viewport right now (changes with zoom)
 - C: the raw image, ignoring rotation and canvas size
