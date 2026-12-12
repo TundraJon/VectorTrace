@@ -3,53 +3,7 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Stage 4A — Auto Trace: Colors sub-tab (Not yet authorized)
-
-Target version: v0.4a *(Added by Claude: the app has no version string yet; this is the stage label)*. Source: Sec 7A, Sec 3, Sec 5 (colors saved with the project).
-
-**Decided by user:** option A (the canvas frame). What pixels the flood fill samples:
-- A *(pick)*: the canvas frame: the image resampled into the W×H canvas at the current rotation, so a tap and the final vector share one coordinate space and what the frame shows is what is sampled
-- B: whatever is visible in the viewport right now (changes with zoom)
-- C: the raw image, ignoring rotation and canvas size
-
-**Sub-tab bar**
-- [ ] Auto Trace tab gets a Colors / Lines / Trace sub-tab bar, instant switching (Sec 7). Lines and Trace show placeholder text until 4B
-
-**Sampling raster** *(Added by Claude)*
-- [ ] Per option A: an offscreen raster of the frame (rotation and flips applied), rebuilt when the image, rotation, flips or canvas size changes; capped at 4 MP (scaled down above that; taps and output stay in frame units)
-- [ ] Taps are stored in frame coordinates, so a changed raster re-runs the same taps on whatever is there now
-
-**Flood fill and region**
-- [ ] 4-connected scanline fill from the tap point; similarity = perceptual-weighted RGB distance (redmean) to the tapped pixel's color, tolerance 0–100 (default 20) *(Added by Claude)*
-- [ ] Region = the entry's taps applied in order: Add tap unions, Subtract tap removes (relative to the tapped pixel's own color, so purple bleed can be removed from a blue selection); base swatch = first Add tap's color *(Added by Claude)*
-- [ ] One tolerance slider + number pair per entry (`createSliderPair`); region re-runs on change
-- [ ] Add / Subtract toggle, green / red (`createSegmented`)
-- [ ] Undo button removes the entry's last tap (entry-level, not the global stack)
-
-**Overlay** (Sec 7A)
-- [ ] Selecting (entry active in focus mode): bright highlight, magenta at ~60% *(color Added by Claude)*; locked: the entry's own color at ~60%; 250 ms crossfade
-- [ ] An entry locks when Done is pressed, or another entry/Add New Color is chosen *(Added by Claude)*
-- [ ] Show All checkbox: off = only the active entry's overlay; on = all, each in its own color
-
-**Color list** (sheet, Colors sub-tab)
-- [ ] Row: base swatch, gradient bar (base darkened to lightened by the tolerance), delete. Tap a row = focus mode
-- [ ] Max 32; Add New Color (creates an empty entry and enters focus mode; first tap sets the base); Clear All asks to confirm; single delete has no confirm but is undoable
-- [ ] Default names "Color 1", "Color 2"... stored now (rename UI comes in Stage 5)
-- [ ] Stats strip `[N colors]` follows the entry count
-
-**Focus mode**
-- [ ] Other rows slide away; expanded controls: larger gradient bar, tolerance pair, Add/Subtract, Undo, compact pinned swatch, Done; the panel shrinks so the viewport grows (workspace re-measured after the slide)
-- [ ] In focus mode a tap on the viewport samples immediately; double-tap reset view is off while focus mode is on *(Added by Claude)*
-- [ ] Taps outside the focus mode on the Auto Trace tab do nothing
-
-**Persistence and undo**
-- [ ] Entries saved in each snapshot's `colors` (`{id, name, tolerance, taps: [{x, y, mode}], base}`), restored on resume (re-validated)
-- [ ] Global undo (`pushUndo`) covers Add New Color, delete, Clear All and tolerance commit (one step per drag/typed commit)
-
-**Performance** *(Added by Claude)*
-- [ ] Slider drags recompute the region at most once per animation frame
-
-**Not included:** Lines and Trace sub-tabs (4B); color renaming UI (Stage 5); the trace itself.
+_Empty — nothing here yet._
 
 ## Build Planner
 
@@ -103,15 +57,15 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ### Stage 4 — Auto Trace Tab (split: 4A Colors sub-tab, 4B Lines + Trace sub-tabs)
 **Colors sub-tab (Sec 7A)**
-- [ ] Tap-to-flood-fill sampling, additive across taps
-- [ ] One combined tolerance slider + number input
-- [ ] Add / Subtract mode toggle (green / red)
-- [ ] Overlay: bright highlight while selecting, color's own hue once locked, smooth fade
-- [ ] Show All checkbox
-- [ ] Undo last tap/sample
-- [ ] Color entry: base swatch, tolerance gradient bar, tolerance slider + input, delete
-- [ ] Max 32 entries; Clear All; Add New Color
-- [ ] Focus mode: other entries slide away, controls expand, compact pinned swatch, larger viewport, Done button
+- [x] Tap-to-flood-fill sampling, additive across taps
+- [x] One combined tolerance slider + number input
+- [x] Add / Subtract mode toggle (green / red)
+- [x] Overlay: bright highlight while selecting, color's own hue once locked, smooth fade
+- [x] Show All checkbox
+- [x] Undo last tap/sample
+- [x] Color entry: base swatch, tolerance gradient bar, tolerance slider + input, delete
+- [x] Max 32 entries; Clear All; Add New Color
+- [x] Focus mode: other entries slide away, controls expand, compact pinned swatch, larger viewport, Done button
 
 **Lines sub-tab (Sec 7B)**
 - [ ] Point density slider + input
@@ -181,21 +135,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ## Build Log
 
-_Entries before #4 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 4. Stage 1B — Settings panel and persistence
-- [x] `index.html`: settings model `DEFAULT_SETTINGS`, `sanitizeSettings()`, `loadSettings()`, `saveSettings()`, `setSetting()`; one JSON object in localStorage key `vt-settings-v1`, every field validated on its own, every storage access in try/catch
-- [x] Panel contents from `buildSettings()` in Sec 13 order: Drawing defaults (tool strip side, stroke color, stroke width, fill, stroke), Auto-save (on/off + interval), Canvas background, Symmetry axis mode, App theme (mode + theme choice). The body scrolls inside a panel capped at 72% of the screen
-- [x] Reusable controls: `createSwitch()`, `createSegmented()`, `createHexField()` with `normalizeHex()` (accepts `#RGB` / `#RRGGBB`, any case); `createSliderPair()` gained `snap`, `setDisabled()` and step-grid rounding
-- [x] Auto-save: `snapAutoSave()` gives 1 minute, then 5-minute steps to 30; typing applies only on commit, dragging snaps live; the toggle disables and dims the interval
-- [x] Canvas background: `fillViewportBackground()`, `checkerPattern()`, `setBackground()`, `cycleBackground()`, `addCustomBg()`, `deleteCustomBg()`, `renderBgLists()`, `updateBgCycleButton()`; up to 5 custom hex presets with hex shown and a delete button; quick-cycle button under the tab bar at the right edge (hidden while Settings is open)
-- [x] Appearance: `applyAppearance()` applies theme and mode live; `applyUrlOverride()` replaces `applyThemeFromUrl()` and no longer saves anything by itself
-- [x] Applied live today: theme, mode, canvas background. Stored only until their features exist: tool strip side, stroke defaults, auto-save (Stage 2), symmetry mode (Stage 6)
-- Behavior choices: a duplicate custom hex selects the existing preset instead of adding a copy; deleting the active preset falls back to white; the 1A tie between viewport background and mode is gone (white by default in both modes)
-- Added by Claude beyond the Queue: captions under the built-in swatches, a one-line note under the symmetry options about the 44° snap, a trash icon in the sprite
-- Findings during verification, fixed in this build: (1) typed values on a slider pair could differ from the saved value because the range input rounds silently; values now land on the step grid, and the snap runs first so 2.9 minutes snaps to 1; (2) the scroll container clipped the 2px hit zone of controls flush with its edges and the overflow added a sideways scroll; fixed with 4px side padding and hidden horizontal overflow
-- Verification: Playwright against the real file, 83/83 new checks plus the full 1A suite again at 74/74 (one 1A expectation updated because the viewport background is now its own setting). Covered: defaults and panel order; every setting changes, saves and restores after a reload; theme and mode apply live and stay independent of the canvas background; hex validation; auto-save snapping table (18 cases), typing without transient values, slider snapping; stroke width grid; background pixels for black, white, checker and a custom color; quick-cycle order including customs and wrap; add, duplicate, 5-preset cap, delete selected and unselected; corrupt JSON, partly invalid JSON and blocked storage all fall back without errors; URL override not saved; panel scroll and reach at 390x844 and 360x640 in both themes; hit areas, no overlapping zones and no sideways scroll; 0 JS errors. Screenshots checked for the panel top and bottom, 360px, and the dark checker look.
-- Needs a real-device check: number and range inputs in Android WebView (decimal keyboard, no spinners); the on-screen keyboard covering the hex fields near the bottom of the panel; scroll feel and overscroll inside the panel; settings surviving the app being killed and reopened; checker scale on a high-density screen; reaching the quick-cycle button with a thumb.
+_Entries before #5 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 5. Stage 3 — Load tab (rotate, fine rotation, canvas size, canvas frame, double-tap reset)
 - [x] `index.html` Load tab: `#load-controls` replaces the placeholder text on the Load tab; holds Load Image, Rotate 90°, fine rotation, canvas size inputs and Match Image. Other tabs keep their placeholder text
@@ -234,3 +174,6 @@ _Entries before #4 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 8. Load panel height
 `index.html`: `.sheet.tall` (44dvh) toggled in `selectTab()` for the Load tab only. Worked? Yes, 0 JS errors; Stage 3 suite 72/72 and P15 suite 59/59 (the Sage 360×640 scroll is gone).
+
+### 9. Stage 4A — Auto Trace: Colors sub-tab
+`index.html`: sub-tab bar; `colors`, `getRaster()`, `floodInto()`, `computeMask()`, `getOverlay()`, `fadeTo()`, focus mode (`enterFocus()`, `exitFocus()`, `sampleTap()`), list/delete/clear, `serializeColors()` / `restoreColors()` in snapshots. Corrections: the canvas frame now stays level on screen while the image rotates or flips (it rotated with the image, so straightening changed nothing); Subtract taps flood at half the tolerance (full tolerance would flood back into the selection); an empty dropped color returns its number. Worked? Yes, 0 JS errors; 93/93 new checks, older suites pass (Stage 3 test expectations updated for the level frame and the Auto Trace tab).

@@ -146,6 +146,41 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 .load-row{display:flex;align-items:center;gap:var(--vt-space-3)}
 .load-row .btn{flex:1;min-width:0}
 .load-row .btn-icon{flex:none}
+
+/* ---------- Auto Trace > Colors (Stage 4A) ---------- */
+.trace-controls[hidden]{display:none}
+.sheet.focusing .sheet-head,.sheet.focusing .subtabs{display:none}
+.subtabs{display:flex;gap:var(--vt-space-2);margin-bottom:var(--vt-space-2)}
+.subtab{flex:1;min-height:var(--vt-touch-target);padding:0 var(--vt-space-2);border:1px solid var(--vt-border);border-radius:var(--vt-radius);background:var(--vt-surface);
+  color:var(--vt-ink-muted);font:500 13px var(--vt-font-ui);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.subtab[aria-selected="true"]{background:var(--vt-accent);border-color:var(--vt-accent);color:var(--vt-accent-text)}
+.subtab:focus-visible{outline:2px solid var(--vt-accent);outline-offset:2px}
+/* Smooth slide between the color list and the focus panel: a grid row animating 1fr <-> 0fr (Sec 3). */
+.slide{display:grid;grid-template-rows:1fr;opacity:1;transition:grid-template-rows .25s ease,opacity .25s ease}
+.slide-in{overflow:hidden;min-height:0}
+.slide.away{grid-template-rows:0fr;opacity:0;visibility:hidden;pointer-events:none;transition:grid-template-rows .25s ease,opacity .25s ease,visibility 0s linear .25s}
+.colors-bar{display:flex;gap:var(--vt-space-3);padding:2px}
+.colors-bar .btn{flex:1;min-width:0}
+.chk{display:flex;align-items:center;gap:var(--vt-space-3);width:max-content;font:14px var(--vt-font-ui);cursor:pointer}
+.chk input{width:20px;height:20px;margin:0;accent-color:var(--vt-accent)}
+.color-list{display:flex;flex-direction:column;gap:var(--vt-space-2);padding:2px}
+.clrow{display:flex;align-items:center;gap:var(--vt-space-3);padding:var(--vt-space-2);border:1px solid var(--vt-border);border-radius:calc(var(--vt-radius) + 2px);
+  background:var(--vt-surface-alt);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.clrow:focus-visible{outline:2px solid var(--vt-accent);outline-offset:2px}
+.cswatch{flex:none;width:var(--vt-touch-target);height:var(--vt-touch-target);border:1px solid var(--vt-border);border-radius:var(--vt-radius)}
+.cswatch.empty{border-style:dashed;background:transparent}
+.cmid{flex:1;min-width:0}
+.cname{font:500 13px var(--vt-font-ui);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-bottom:var(--vt-space-1)}
+.cgrad{height:14px;border:1px solid var(--vt-border);border-radius:7px}
+.cgrad.big{height:28px;border-radius:var(--vt-radius);margin:var(--vt-space-2) 0}
+.focus-head{display:flex;align-items:center;gap:var(--vt-space-3);padding:2px}
+.pin-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 15px var(--vt-font-ui)}
+.focus-tol .sub{display:none} /* the pair keeps its aria-label; the label would cost a row at 360x640 */
+.focus-row{display:flex;align-items:center;justify-content:space-between;gap:var(--vt-space-3);padding:2px}
+.seg.addsub button[data-v="add"]{border-color:#2E8B57}
+.seg.addsub button[data-v="subtract"]{border-color:#C0392B}
+.seg.addsub button[data-v="add"][aria-checked="true"]{background:#2E8B57;color:#fff}
+.seg.addsub button[data-v="subtract"][aria-checked="true"]{background:#C0392B;color:#fff}
 .size-row{display:flex;align-items:center;gap:var(--vt-space-1);flex-wrap:wrap}
 .size-field{display:flex;align-items:center;gap:var(--vt-space-1)}
 .size-field .num{width:76px}
@@ -321,6 +356,34 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
   <div class="output-controls" id="output-controls" hidden>
     <button class="btn btn-primary hit" id="btn-save-now" disabled>Save now</button>
     <div class="sub save-status" id="save-status" role="status"></div>
+  </div>
+  <div class="trace-controls" id="trace-controls" hidden>
+    <div class="subtabs" id="subtabs" role="tablist">
+      <button class="subtab hit" role="tab" aria-selected="true">Colors</button>
+      <button class="subtab hit" role="tab" aria-selected="false">Lines</button>
+      <button class="subtab hit" role="tab" aria-selected="false">Trace</button>
+    </div>
+    <div id="sub-colors">
+      <div class="slide" id="colors-list-slide"><div class="slide-in">
+        <div class="colors-bar">
+          <button class="btn btn-primary hit" id="btn-add-color">Add New Color</button>
+          <button class="btn hit" id="btn-clear-colors">Clear All</button>
+        </div>
+        <label class="chk hit-pad"><input type="checkbox" id="chk-showall"><span>Show All</span></label>
+        <div class="color-list" id="color-list"></div>
+      </div></div>
+      <div class="slide away" id="colors-focus-slide" inert><div class="slide-in">
+        <div class="focus-head">
+          <span class="cswatch" id="pin-swatch"></span><span class="pin-name" id="pin-name"></span>
+          <button class="btn btn-primary hit" id="btn-focus-done">Done</button>
+        </div>
+        <div class="cgrad big" id="focus-grad"></div>
+        <div class="focus-tol" id="focus-tol-host"></div>
+        <div class="focus-row"><div id="focus-mode-host"></div><button class="btn hit" id="btn-focus-undo">Undo</button></div>
+      </div></div>
+    </div>
+    <p class="sub" id="sub-lines" hidden>Point density, smoothing, minimum region size and gap fill arrive in Stage 4B.</p>
+    <p class="sub" id="sub-trace" hidden>Run Trace and its result arrive in Stage 4B.</p>
   </div>
 </section>
 
@@ -549,8 +612,20 @@ function render() {
   ctx.scale(view.fx, view.fy); /* flip about the image center (the frame below is symmetric, so unaffected) */
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(srcImg, -srcImg.naturalWidth / 2, -srcImg.naturalHeight / 2);
-  /* Canvas frame: the output canvas rectangle, centered on the image center, so the size inputs have something to point
-     at. Drawn in the same matrix, so it pans, zooms and rotates with the image; the line stays 2 screen px wide. */
+  /* Canvas frame (corrected in 4A): the output canvas rectangle, centered on the image center. It pans and zooms with the
+     image but stays LEVEL on screen while the image rotates or flips beneath it, so straightening a crooked scan changes
+     what the frame holds (Stage 4A samples exactly the frame). The line stays 2 screen px wide. */
+  ctx.setTransform(k, 0, 0, k, view.tx * dpr, view.ty * dpr);
+  if (currentTab === 1 && subTab === 0 && colors.entries.length) {
+    const ov = getOverlay(getRaster());
+    if (ov) {
+      ctx.globalAlpha = 0.6;
+      ctx.imageSmoothingEnabled = false; /* crisp mask pixels */
+      ctx.drawImage(ov.canvas, -ov.w / (2 * ov.s), -ov.h / (2 * ov.s), ov.w / ov.s, ov.h / ov.s);
+      ctx.imageSmoothingEnabled = true;
+      ctx.globalAlpha = 1;
+    }
+  }
   if (!frameColor) frameColor = getComputedStyle(root).getPropertyValue('--vt-canvas-path-stroke').trim() || '#0055D4';
   ctx.strokeStyle = frameColor;
   ctx.lineWidth = 2 / view.scale;
@@ -639,6 +714,11 @@ function onTouchEnd(e) {
   }
   if (e.type === 'touchend' && e.touches.length === 0 && e.changedTouches.length === 1 && !touchMoved && !twoFingerUsed) {
     const t = e.changedTouches[0], now = performance.now();
+    if (colorsSampling()) { /* focus mode: a tap samples immediately, so double-tap reset view is off here */
+      lastTapTime = 0;
+      sampleTap(t.clientX, t.clientY);
+      return;
+    }
     if (now - lastTapTime <= DOUBLE_TAP_MS && Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY) <= TAP_TOLERANCE_PX) {
       lastTapTime = 0;
       fitView();
@@ -656,9 +736,10 @@ canvasEl.addEventListener('touchcancel', onTouchEnd, { passive: false });
 /* =====================================================================================
    Tabs: instant switching, placeholder content per tab
    ===================================================================================== */
+let currentTab = 0; /* which top-level tab is showing; the color overlay and sampling only apply on Auto Trace */
 const TABS = [
   { title: 'Load', text: '' }, /* the Load tab shows controls instead of text */
-  { title: 'Auto Trace', text: 'Automated color detection and vectorization. Arrives in Stage 4.' },
+  { title: 'Auto Trace', text: '' }, /* the Auto Trace tab shows its sub-tabs instead of text */
   { title: 'Fine Edit', text: 'Manual point editing and shape management. Arrives in Stages 5 and 6.' },
   { title: 'Output', text: 'Export and save options. Arrives in Stage 7.' }
 ];
@@ -674,7 +755,11 @@ function selectTab(i) {
   sheet.classList.toggle('tall', i === 0);
   document.getElementById('btn-load-image').hidden = i !== 0;
   document.getElementById('output-controls').hidden = i !== 3;
+  document.getElementById('trace-controls').hidden = i !== 1;
+  currentTab = i;
+  sheet.classList.toggle('focusing', i === 1 && colors.focus);
   measureWorkspace(); /* the panel's height differs per tab, which moves the workspace center */
+  render(); /* the color overlay shows on Auto Trace only */
 }
 tabButtons.forEach(function (b, i) { b.addEventListener('click', function () { selectTab(i); }); });
 document.getElementById('btn-load-image').addEventListener('click', function () { fileInput.click(); });
@@ -1235,6 +1320,7 @@ function beginProject(file) {
   session.dirty = true;
   fineStart = null;
   sizeStart = null;
+  resetColors();
   clearUndo();
 }
 
@@ -1283,7 +1369,7 @@ function doSave(kind) {
   if (!srcImg || !session.imageBlob) return Promise.reject(new Error('nothing to save'));
   const wasStored = session.stored;
   const snap = { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
-    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: [], schema: 1 };
+    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), schema: 1 };
   session.dirty = false; /* anything changing from here on counts for the next save */
   return openDb().then(function (db) {
     return new Promise(function (resolve, reject) {
@@ -1501,6 +1587,7 @@ function resumeSnapshot(en, sn) {
     loadUi.fine.set(rot.fine);
     appState.canvasW = clampSize(sn.canvasW, 400);
     appState.canvasH = clampSize(sn.canvasH, 300);
+    restoreColors(sn.colors);
     syncSizeInputs();
     updateStats();
     matchBtn.disabled = false;
@@ -1530,6 +1617,351 @@ function initLanding() {
 }
 
 /* =====================================================================================
+   Auto Trace > Colors (Stage 4A, Sec 7A): flood-fill color sampling, overlay, list, focus mode
+   Taps are stored in FRAME coordinates (origin = image center, units = canvas pixels, frame level on screen), so they mean
+   the same thing to the sampling raster and to the vector output. The raster is the canvas frame: the image rotated and
+   flipped into W x H, capped at SAMPLE_MAX_PIXELS (scaled down above that; taps stay in frame units).
+   ===================================================================================== */
+const MAX_COLORS = 32, SAMPLE_MAX_PIXELS = 4000000, TOL_SCALE = 4, DEFAULT_TOLERANCE = 20, FADE_MS = 250;
+/* A Subtract tap floods at half the tolerance: at the full tolerance a tap on, say, a purple blob inside a blue selection would
+   flood straight back into the blue (the two colors are within tolerance of each other, or the purple would not be selected)
+   and remove everything. */
+const SUBTRACT_TOL_FACTOR = 0.5;
+const HL_RGB = [255, 0, 255]; /* selecting highlight (magenta) */
+const colors = { entries: [], activeId: null, focus: false, showAll: false, mode: 'add', seq: 0 };
+let subTab = 0, tolStart = null, renderQueued = false;
+
+function newEntry() {
+  colors.seq++;
+  return { id: 'c' + colors.seq + '-' + Math.random().toString(36).slice(2, 7), name: 'Color ' + colors.seq, tolerance: DEFAULT_TOLERANCE, taps: [], base: null,
+    mask: null, maskGen: -1, maskVer: 0, maskDirty: true, fade: 1, fadeAnim: null };
+}
+/* A dropped, never-used entry gives its number back so names stay Color 1, Color 2, ... without gaps. */
+function releaseName(e) { if (e.name === 'Color ' + colors.seq) colors.seq--; }
+function activeEntry() { return colors.entries.filter(function (e) { return e.id === colors.activeId; })[0] || null; }
+function syncColorStats() { appState.colors = colors.entries.length; updateStats(); }
+/* Slider drags recompute at most once per animation frame. */
+function requestRender() {
+  if (renderQueued) return;
+  renderQueued = true;
+  requestAnimationFrame(function () { renderQueued = false; render(); });
+}
+
+/* ---------- Sampling raster ---------- */
+let raster = null, rasterGen = 0;
+function getRaster() {
+  if (!srcImg) return null;
+  const W = appState.canvasW, H = appState.canvasH;
+  if (raster && raster.src === srcImg && raster.W === W && raster.H === H && raster.q === rot.quarters && raster.f === rot.fine && raster.fx === flip.x && raster.fy === flip.y) return raster;
+  const s = Math.min(1, Math.sqrt(SAMPLE_MAX_PIXELS / (W * H)));
+  const w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
+  const c = document.createElement('canvas');
+  c.width = w; c.height = h;
+  const g = c.getContext('2d', { willReadFrequently: true });
+  /* translate, scale, rotate, flip, draw: the same order as the on-screen matrix, so the raster shows what the frame shows. */
+  g.translate(w / 2, h / 2);
+  g.scale(s, s);
+  g.rotate((rot.quarters * 90 + rot.fine) * Math.PI / 180);
+  g.scale(flip.x ? -1 : 1, flip.y ? -1 : 1);
+  g.imageSmoothingQuality = 'high';
+  g.drawImage(srcImg, -srcImg.naturalWidth / 2, -srcImg.naturalHeight / 2);
+  raster = { src: srcImg, W: W, H: H, q: rot.quarters, f: rot.fine, fx: flip.x, fy: flip.y, s: s, w: w, h: h, data: g.getImageData(0, 0, w, h).data, gen: ++rasterGen };
+  return raster;
+}
+function rasterIndex(r, fx, fy) {
+  const i = Math.floor(fx * r.s + r.w / 2), j = Math.floor(fy * r.s + r.h / 2);
+  return (i < 0 || j < 0 || i >= r.w || j >= r.h) ? -1 : j * r.w + i;
+}
+
+/* ---------- Flood fill (4-connected scanline). Similarity: redmean-weighted RGB distance to the SEED pixel's color,
+   tolerance 0-100 scaled by TOL_SCALE. Pixels with alpha < 128 (outside the image) never match. ---------- */
+function floodInto(r, seed, thr2, visit, mask, value) {
+  const d = r.data, w = r.w, h = r.h, o = seed * 4, sr = d[o], sg = d[o + 1], sb = d[o + 2];
+  function match(p) {
+    const q = p * 4;
+    if (d[q + 3] < 128) return false;
+    const dr = d[q] - sr, dg = d[q + 1] - sg, db = d[q + 2] - sb, rm = (d[q] + sr) / 2;
+    return (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db <= thr2;
+  }
+  visit.fill(0);
+  const stack = [seed];
+  while (stack.length) {
+    const p = stack.pop(), y = (p / w) | 0, x = p - y * w, row = y * w;
+    if (visit[p] || !match(p)) continue;
+    let l = x, rr = x;
+    while (l > 0 && !visit[row + l - 1] && match(row + l - 1)) l--;
+    while (rr < w - 1 && !visit[row + rr + 1] && match(row + rr + 1)) rr++;
+    for (let i = l; i <= rr; i++) { visit[row + i] = 1; mask[row + i] = value; }
+    [y - 1, y + 1].forEach(function (ny) {
+      if (ny < 0 || ny >= h) return;
+      let run = false;
+      for (let i = l; i <= rr; i++) {
+        const q = ny * w + i, ok = !visit[q] && match(q);
+        if (ok && !run) { stack.push(q); run = true; } else if (!ok) run = false;
+      }
+    });
+  }
+}
+let visitBuf = null;
+/* An entry's region = its taps applied in order: Add taps union, Subtract taps remove. */
+function computeMask(entry, r) {
+  const n = r.w * r.h;
+  if (!entry.mask || entry.mask.length !== n) entry.mask = new Uint8Array(n); else entry.mask.fill(0);
+  if (!visitBuf || visitBuf.length !== n) visitBuf = new Uint8Array(n);
+  entry.taps.forEach(function (t) {
+    const idx = rasterIndex(r, t.x, t.y);
+    if (idx < 0 || r.data[idx * 4 + 3] < 128) return;
+    const thr = entry.tolerance * TOL_SCALE * (t.mode === 'subtract' ? SUBTRACT_TOL_FACTOR : 1);
+    floodInto(r, idx, thr * thr, visitBuf, entry.mask, t.mode === 'subtract' ? 0 : 1);
+  });
+  entry.maskGen = r.gen; entry.maskVer++; entry.maskDirty = false;
+}
+function ensureMask(entry, r) { if (entry.maskDirty || entry.maskGen !== r.gen || !entry.mask) computeMask(entry, r); }
+
+/* ---------- Overlay: all visible masks composited into one canvas, cached until something visible changes ---------- */
+let overlay = { key: '', canvas: null, w: 0, h: 0, s: 1 };
+function hexToRgb(h) { return [1, 3, 5].map(function (i) { return parseInt(h.substr(i, 2), 16); }); }
+function overlayList() {
+  return colors.entries.filter(function (e) {
+    return e.taps.length && (colors.showAll || (colors.focus && e.id === colors.activeId) || e.fadeAnim !== null);
+  });
+}
+function getOverlay(r) {
+  const list = overlayList();
+  if (!r || !list.length) return null;
+  list.forEach(function (e) { ensureMask(e, r); });
+  const key = r.gen + '#' + list.map(function (e) { return e.id + ':' + e.maskVer + ':' + Math.round(e.fade * 20); }).join(',');
+  if (overlay.key === key && overlay.canvas) return overlay;
+  if (!overlay.canvas || overlay.w !== r.w || overlay.h !== r.h) { overlay.canvas = document.createElement('canvas'); overlay.canvas.width = r.w; overlay.canvas.height = r.h; }
+  const g = overlay.canvas.getContext('2d'), img = g.createImageData(r.w, r.h), u32 = new Uint32Array(img.data.buffer);
+  list.forEach(function (e) {
+    const own = e.base ? hexToRgb(e.base) : HL_RGB;
+    const c = [0, 1, 2].map(function (i) { return Math.round(HL_RGB[i] + (own[i] - HL_RGB[i]) * e.fade); }); /* fade 0 = highlight, 1 = own hue */
+    const px = ((255 << 24) | (c[2] << 16) | (c[1] << 8) | c[0]) >>> 0, m = e.mask;
+    for (let i = 0; i < m.length; i++) if (m[i]) u32[i] = px;
+  });
+  g.putImageData(img, 0, 0);
+  overlay.key = key; overlay.w = r.w; overlay.h = r.h; overlay.s = r.s;
+  return overlay;
+}
+/* Smooth highlight <-> own-hue crossfade (Sec 3); the entry stays in the overlay list while it animates. */
+function fadeTo(e, target) {
+  if (e.fadeAnim !== null) cancelAnimationFrame(e.fadeAnim);
+  const from = e.fade, t0 = performance.now();
+  function step(now) {
+    const p = Math.min(1, (now - t0) / FADE_MS);
+    e.fade = from + (target - from) * p;
+    if (p < 1) e.fadeAnim = requestAnimationFrame(step); else e.fadeAnim = null;
+    render();
+  }
+  e.fadeAnim = requestAnimationFrame(step);
+}
+
+/* ---------- Color helpers for the swatches and gradient bars ---------- */
+function mixHex(h, target, t) { return 'rgb(' + hexToRgb(h).map(function (v) { return Math.round(v + (target - v) * t); }).join(',') + ')'; }
+/* The bar runs from the darkest to the lightest shade the tolerance reaches around the base color. */
+function gradCss(e) {
+  if (!e.base) return 'var(--vt-surface)';
+  const t = e.tolerance / 100;
+  return 'linear-gradient(to right,' + mixHex(e.base, 0, t) + ',' + e.base + ',' + mixHex(e.base, 255, t) + ')';
+}
+function hexAt(d, idx) { return '#' + [d[idx * 4], d[idx * 4 + 1], d[idx * 4 + 2]].map(function (v) { return v.toString(16).padStart(2, '0'); }).join(''); }
+
+/* ---------- UI ---------- */
+const subtabBtns = Array.prototype.slice.call(document.querySelectorAll('#subtabs .subtab'));
+const subPanes = ['sub-colors', 'sub-lines', 'sub-trace'].map(function (id) { return document.getElementById(id); });
+function selectSubTab(i) {
+  subTab = i;
+  subtabBtns.forEach(function (b, j) { b.setAttribute('aria-selected', j === i ? 'true' : 'false'); });
+  subPanes.forEach(function (pn, j) { pn.hidden = j !== i; });
+  measureWorkspace();
+  render();
+}
+subtabBtns.forEach(function (b, i) { b.addEventListener('click', function () { selectSubTab(i); }); });
+
+const listSlide = document.getElementById('colors-list-slide');
+const focusSlide = document.getElementById('colors-focus-slide');
+const addColorBtn = document.getElementById('btn-add-color');
+const clearColorsBtn = document.getElementById('btn-clear-colors');
+const focusUndoBtn = document.getElementById('btn-focus-undo');
+const cui = {};
+cui.tol = createSliderPair({ label: 'Tolerance', min: 0, max: 100, step: 1, value: DEFAULT_TOLERANCE, onChange: function (v) {
+  const e = activeEntry();
+  if (!e) return;
+  if (tolStart === null) tolStart = e.tolerance;
+  e.tolerance = v; e.maskDirty = true;
+  markDirty(); refreshFocusUi(e); requestRender();
+} });
+document.getElementById('focus-tol-host').appendChild(cui.tol.el);
+/* One undo step per drag or typed commit (same grouping as the fine-rotation slider). */
+document.getElementById('focus-tol-host').addEventListener('change', function () {
+  const e = activeEntry();
+  if (e && tolStart !== null && tolStart !== e.tolerance) {
+    const prev = tolStart;
+    pushUndo('Color tolerance', function () {
+      e.tolerance = prev; e.maskDirty = true; markDirty();
+      if (colors.activeId === e.id) { cui.tol.set(prev); refreshFocusUi(e); }
+      renderColorList(); render();
+    });
+  }
+  tolStart = null;
+});
+cui.mode = createSegmented({ options: [{ value: 'add', label: 'Add' }, { value: 'subtract', label: 'Subtract' }], value: 'add', onChange: function (v) { colors.mode = v; } });
+cui.mode.el.querySelector('.seg').classList.add('addsub'); /* green = add, red = subtract (Sec 7A) */
+cui.mode.el.querySelector('.seg').setAttribute('aria-label', 'Sampling mode');
+document.getElementById('focus-mode-host').appendChild(cui.mode.el);
+
+function refreshFocusUi(e) {
+  const sw = document.getElementById('pin-swatch');
+  sw.classList.toggle('empty', !e.base);
+  sw.style.background = e.base || '';
+  document.getElementById('pin-name').textContent = e.name;
+  document.getElementById('focus-grad').style.background = gradCss(e);
+  focusUndoBtn.disabled = !e.taps.length;
+}
+
+function renderColorList() {
+  const list = document.getElementById('color-list');
+  list.textContent = '';
+  colors.entries.forEach(function (e) {
+    const row = mk('div', 'clrow');
+    row.tabIndex = 0;
+    row.setAttribute('role', 'button');
+    row.setAttribute('aria-label', e.name);
+    const sw = mk('span', 'cswatch' + (e.base ? '' : ' empty'));
+    if (e.base) sw.style.background = e.base;
+    const mid = mk('div', 'cmid');
+    mid.appendChild(mk('div', 'cname', e.name));
+    const g = mk('div', 'cgrad');
+    g.style.background = gradCss(e);
+    mid.appendChild(g);
+    const del = iconBtn('', 'Delete ' + e.name, 'i-trash');
+    del.addEventListener('click', function (ev) { ev.stopPropagation(); deleteEntry(e); });
+    row.appendChild(sw); row.appendChild(mid); row.appendChild(del);
+    activate(row, function () { enterFocus(e); });
+    list.appendChild(row);
+  });
+  addColorBtn.disabled = colors.entries.length >= MAX_COLORS;
+  clearColorsBtn.disabled = !colors.entries.length;
+}
+
+function setSlides(focus) {
+  listSlide.classList.toggle('away', focus); listSlide.inert = focus;
+  focusSlide.classList.toggle('away', !focus); focusSlide.inert = !focus;
+  sheet.classList.toggle('focusing', focus && currentTab === 1);
+  measureWorkspace();
+  /* The panel height animates; re-measure at the end so the viewport center follows. */
+  setTimeout(measureWorkspace, 300);
+}
+function enterFocus(e) {
+  colors.activeId = e.id; colors.focus = true; colors.mode = 'add'; tolStart = null;
+  cui.mode.set('add');
+  cui.tol.set(e.tolerance);
+  refreshFocusUi(e);
+  if (e.taps.length) fadeTo(e, 0); else e.fade = 0;
+  setSlides(true);
+  render();
+}
+/* Done: lock the color (highlight fades to its own hue). An entry with no taps is dropped rather than left empty. */
+function exitFocus() {
+  const e = activeEntry();
+  colors.focus = false; colors.activeId = null;
+  if (e && !e.taps.length) { colors.entries = colors.entries.filter(function (x) { return x !== e; }); releaseName(e); }
+  else if (e) fadeTo(e, 1);
+  setSlides(false);
+  renderColorList(); syncColorStats(); render();
+}
+function removeEntryById(id) {
+  const e = colors.entries.filter(function (x) { return x.id === id; })[0];
+  if (!e) return;
+  if (colors.activeId === id) { colors.focus = false; colors.activeId = null; setSlides(false); }
+  colors.entries = colors.entries.filter(function (x) { return x !== e; });
+  if (!e.taps.length) releaseName(e);
+  markDirty(); renderColorList(); syncColorStats(); render();
+}
+function addColor() {
+  if (colors.entries.length >= MAX_COLORS) return;
+  const e = newEntry();
+  colors.entries.push(e);
+  pushUndo('Add color', function () { removeEntryById(e.id); });
+  markDirty(); renderColorList(); syncColorStats(); enterFocus(e);
+}
+function deleteEntry(e) {
+  const idx = colors.entries.indexOf(e);
+  if (idx < 0) return;
+  colors.entries.splice(idx, 1);
+  pushUndo('Delete color', function () {
+    colors.entries.splice(Math.min(idx, colors.entries.length), 0, e);
+    markDirty(); renderColorList(); syncColorStats(); render();
+  });
+  markDirty(); renderColorList(); syncColorStats(); render();
+}
+function clearAllColors() {
+  const prev = colors.entries.slice();
+  if (!prev.length) return;
+  showConfirmModal('Clear all ' + prev.length + ' colors?', 'Clear All', function () {
+    colors.entries = [];
+    pushUndo('Clear colors', function () { colors.entries = prev; markDirty(); renderColorList(); syncColorStats(); render(); });
+    markDirty(); renderColorList(); syncColorStats(); render();
+  });
+}
+function undoLastTap() {
+  const e = activeEntry();
+  if (!e || !e.taps.length) return;
+  e.taps.pop();
+  if (!e.taps.length) e.base = null;
+  e.maskDirty = true;
+  markDirty(); refreshFocusUi(e); render();
+}
+addColorBtn.addEventListener('click', addColor);
+clearColorsBtn.addEventListener('click', clearAllColors);
+document.getElementById('btn-focus-done').addEventListener('click', exitFocus);
+focusUndoBtn.addEventListener('click', undoLastTap);
+document.getElementById('chk-showall').addEventListener('change', function (ev) { colors.showAll = ev.target.checked; render(); });
+/* Keep the viewport tracking the panel while its height animates. */
+focusSlide.addEventListener('transitionend', function (ev) { if (ev.propertyName === 'grid-template-rows') measureWorkspace(); });
+
+/* A tap in focus mode on the Auto Trace > Colors sub-tab samples; taps outside the canvas frame or on transparent pixels do nothing. */
+function colorsSampling() { return !!srcImg && colors.focus && currentTab === 1 && subTab === 0; }
+function sampleTap(sx, sy) {
+  const e = activeEntry();
+  if (!e) return;
+  const fx = (sx - view.tx) / view.scale, fy = (sy - view.ty) / view.scale; /* the frame is level, so no rotation or flip to undo */
+  if (Math.abs(fx) > appState.canvasW / 2 || Math.abs(fy) > appState.canvasH / 2) return;
+  const r = getRaster(), idx = rasterIndex(r, fx, fy);
+  if (idx < 0 || r.data[idx * 4 + 3] < 128) return;
+  if (colors.mode === 'subtract' && !e.taps.length) return; /* nothing to remove from yet */
+  if (!e.taps.length) e.base = hexAt(r.data, idx); /* base swatch = the first tap's color */
+  e.taps.push({ x: fx, y: fy, mode: colors.mode });
+  e.maskDirty = true;
+  markDirty(); refreshFocusUi(e); render();
+}
+
+/* ---------- Saved with the project (snapshot.colors). Stored values are re-validated on the way back in. ---------- */
+function serializeColors() {
+  return colors.entries.filter(function (e) { return e.taps.length; }).map(function (e) {
+    return { id: e.id, name: e.name, tolerance: e.tolerance, base: e.base, taps: e.taps.map(function (t) { return { x: t.x, y: t.y, mode: t.mode }; }) };
+  });
+}
+function restoreColors(arr) {
+  colors.entries = []; colors.activeId = null; colors.focus = false; colors.seq = 0;
+  if (Array.isArray(arr)) arr.slice(0, MAX_COLORS).forEach(function (c) {
+    if (!c || !Array.isArray(c.taps)) return;
+    const e = newEntry();
+    if (typeof c.id === 'string' && c.id.length < 40) e.id = c.id;
+    if (typeof c.name === 'string' && c.name.trim()) e.name = c.name.slice(0, 60);
+    e.tolerance = isFinite(c.tolerance) ? Math.min(100, Math.max(0, Math.round(c.tolerance))) : DEFAULT_TOLERANCE;
+    e.base = (typeof c.base === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.base)) ? c.base.toLowerCase() : null;
+    e.taps = c.taps.slice(0, 500).filter(function (t) { return t && isFinite(t.x) && isFinite(t.y); }).map(function (t) { return { x: +t.x, y: +t.y, mode: t.mode === 'subtract' ? 'subtract' : 'add' }; });
+    if (e.taps.length) colors.entries.push(e);
+  });
+  raster = null; overlay.key = '';
+  setSlides(false);
+  renderColorList(); syncColorStats();
+}
+function resetColors() { restoreColors([]); }
+
+/* =====================================================================================
    Init
    ===================================================================================== */
 settings = loadSettings();
@@ -1538,6 +1970,7 @@ root.setAttribute('data-theme', settings.theme);
 root.setAttribute('data-mode', settings.mode);
 updateStats();
 buildSettings();
+renderColorList();
 selectTab(0);
 window.addEventListener('resize', resizeCanvas);
 resizeCanvas();
