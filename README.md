@@ -3,7 +3,30 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-_Empty — nothing here yet._
+### P22. Slide the image under the canvas frame (Load tab)
+**Status:** Not yet authorized. **Target version:** next build.
+
+**Why:** The frame is locked to the image center, so a smaller canvas size can only crop the middle. Jon's idea: keep the same pan/zoom interface and move the image behind the frame.
+
+**Behavior**
+- New image offset (X, Y) in frame units: where the image center sits relative to the frame center. Default 0, 0.
+- Load tab: one-finger drag slides the image under the frame (the frame stays put on screen). Pinch still zooms the whole view (frame and image together), as today.
+- Other tabs: drag pans the view as today, so the positioning you set stays.
+- A short hint under the Load controls: "Drag to slide the image under the frame." *(Added by Claude. Change before authorizing if wanted.)*
+- "Center image" button resets the offset to 0, 0. "Match Image" also resets it. *(Added by Claude. Change before authorizing if wanted.)*
+- Rotation stays about the image center, flip too; the offset is applied after, in level frame units. *(Added by Claude. Change before authorizing if wanted.)*
+- Limit: the image can't slide so far that the frame no longer touches it. *(Added by Claude. Change before authorizing if wanted.)*
+- Pixels of the frame outside the image stay empty, as they are today when the frame is bigger than the image.
+- No image scaling: one frame pixel stays one image pixel, so trace precision doesn't change. Zoom is view zoom only. *(Added by Claude. Change before authorizing if wanted.)*
+
+**What it touches**
+- `render()`, `screenToImage()`, `imageToScreen()` and `getRaster()` get the offset; the raster rebuilds when it changes.
+- Saved in snapshots (`imgOffX`, `imgOffY`); older projects load with 0, 0. Part of undo (one step per drag) and of `traceSig()`.
+- Taps, colors and traces stay in frame units, like with rotation: after sliding the image, masks recompute from what is now under the frame and an existing trace shows "Out of date".
+
+**Checks:** drag moves the image and not the frame; frame crop of a known corner (zones) matches expected pixels; pinch still zooms both; other tabs still pan the view; Center and Match reset; limit holds; undo/redo; save, resume and old snapshot load; rotate + offset + flip give the right crop; trace after sliding covers the new area; double-tap reset view still works; 360×640 and 390×844 layouts fit; 0 JS errors.
+
+**Risk:** every coordinate path (taps, masks, trace, overlays) now depends on the offset, so a missed spot would shift one of them against the image.
 
 ## Build Planner
 
