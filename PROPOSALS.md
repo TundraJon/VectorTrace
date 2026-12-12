@@ -80,6 +80,21 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - What: a copy button on each card to branch a project before trying something risky.
 - Suggested home: after Stage 2.
 
+### P16. Show / hide the traced layers
+- Proposed in: Stage 4B. An eye toggle plus a 0–100% opacity slider on the Trace tab, so you can flip between your image and the trace to judge it. Competing tracers all have a before/after view.
+
+### P17. Cancel button while a trace runs
+- Proposed in: Stage 4B. Clear Trace stops a run today, but a dedicated Cancel is clearer on a slow phone.
+
+### P18. Live low-resolution preview while you drag the Lines sliders
+- Proposed in: Stage 4B. Re-trace a small copy as you move Point density or Smoothing, so you see the effect without pressing Run Trace.
+
+### P19. Suggest colors automatically
+- Proposed in: Stage 4B. One tap picks the dominant colors of the image (palette quantizing) and fills the Colors list for you. Vectorizer-style apps and Inkscape's multi-color trace do this.
+
+### P20. Per-layer point count and merge
+- Proposed in: Stage 4B. Show points per layer, and merge a tiny layer into its neighbor.
+
 ---
 
 ## Done

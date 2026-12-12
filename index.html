@@ -133,7 +133,8 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 .sheet{position:fixed;left:var(--vt-space-3);right:var(--vt-space-3);bottom:calc(var(--vt-space-3) + env(safe-area-inset-bottom));z-index:5;
   max-height:40%;max-height:40dvh;overflow:auto;padding:var(--vt-space-4);
   background:var(--vt-surface);border:1px solid var(--vt-border);border-radius:calc(var(--vt-radius) + 4px)}
-.sheet.tall{max-height:44%;max-height:44dvh} /* Load tab only: its controls need ~268px at 360x640, 40dvh is 256 */
+.sheet.tall{max-height:44%;max-height:44dvh}
+.sheet.xtall{max-height:54%;max-height:54dvh} /* Lines sub-tab: three slider pairs + toggle need ~332px at 360x640 */ /* Load tab only: its controls need ~268px at 360x640, 40dvh is 256 */
 .sheet h3{margin:0 0 var(--vt-space-2);font:600 15px var(--vt-font-ui)}
 .sheet-head{display:flex;align-items:center;justify-content:space-between;gap:var(--vt-space-3);margin:0 0 var(--vt-space-2)}
 .sheet-head h3{margin:0}
@@ -176,6 +177,13 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 .focus-head{display:flex;align-items:center;gap:var(--vt-space-3);padding:2px}
 .pin-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 15px var(--vt-font-ui)}
 .focus-tol .sub{display:none} /* the pair keeps its aria-label; the label would cost a row at 360x640 */
+/* ---------- Auto Trace > Lines and Trace (Stage 4B) ---------- */
+#sub-lines>*+*{margin-top:var(--vt-space-2)}
+.tprog{padding:2px;margin-top:var(--vt-space-2)}
+.tbar{height:10px;border:1px solid var(--vt-border);border-radius:5px;overflow:hidden;background:var(--vt-surface-alt)}
+.tfill{height:100%;width:0;background:var(--vt-accent)}
+.tprog .sub{margin:var(--vt-space-1) 0 0}
+#trace-status{margin-top:var(--vt-space-2)}
 .focus-row{display:flex;align-items:center;justify-content:space-between;gap:var(--vt-space-3);padding:2px}
 .seg.addsub button[data-v="add"]{border-color:#2E8B57}
 .seg.addsub button[data-v="subtract"]{border-color:#C0392B}
@@ -382,8 +390,21 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
         <div class="focus-row"><div id="focus-mode-host"></div><button class="btn hit" id="btn-focus-undo">Undo</button></div>
       </div></div>
     </div>
-    <p class="sub" id="sub-lines" hidden>Point density, smoothing, minimum region size and gap fill arrive in Stage 4B.</p>
-    <p class="sub" id="sub-trace" hidden>Run Trace and its result arrive in Stage 4B.</p>
+    <div id="sub-lines" hidden>
+      <div id="lines-host"></div>
+      <label class="chk hit-pad"><input type="checkbox" id="chk-gap" checked><span>Gap fill</span></label>
+    </div>
+    <div id="sub-trace" hidden>
+      <div class="colors-bar">
+        <button class="btn btn-primary hit" id="btn-run-trace" disabled>Run Trace</button>
+        <button class="btn hit" id="btn-clear-trace" disabled>Clear Trace</button>
+      </div>
+      <div class="tprog" id="trace-prog" hidden>
+        <div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="trace-bar"><div class="tfill" id="trace-fill"></div></div>
+        <div class="sub" id="trace-stage"></div>
+      </div>
+      <p class="sub" id="trace-status" role="status"></p>
+    </div>
   </div>
 </section>
 
@@ -626,6 +647,7 @@ function render() {
       ctx.globalAlpha = 1;
     }
   }
+  if (currentTab === 1 && subTab === 2 && trace.layers.length) drawTrace();
   if (!frameColor) frameColor = getComputedStyle(root).getPropertyValue('--vt-canvas-path-stroke').trim() || '#0055D4';
   ctx.strokeStyle = frameColor;
   ctx.lineWidth = 2 / view.scale;
@@ -753,10 +775,12 @@ function selectTab(i) {
   st.hidden = !TABS[i].text;
   document.getElementById('load-controls').hidden = i !== 0;
   sheet.classList.toggle('tall', i === 0);
+  sheet.classList.toggle('xtall', i === 1 && subTab === 1);
   document.getElementById('btn-load-image').hidden = i !== 0;
   document.getElementById('output-controls').hidden = i !== 3;
   document.getElementById('trace-controls').hidden = i !== 1;
   currentTab = i;
+  refreshTraceUi();
   sheet.classList.toggle('focusing', i === 1 && colors.focus);
   measureWorkspace(); /* the panel's height differs per tab, which moves the workspace center */
   render(); /* the color overlay shows on Auto Trace only */
@@ -1321,6 +1345,7 @@ function beginProject(file) {
   fineStart = null;
   sizeStart = null;
   resetColors();
+  resetTrace();
   clearUndo();
 }
 
@@ -1369,7 +1394,7 @@ function doSave(kind) {
   if (!srcImg || !session.imageBlob) return Promise.reject(new Error('nothing to save'));
   const wasStored = session.stored;
   const snap = { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
-    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), schema: 1 };
+    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap }, trace: serializeTrace(), schema: 1 };
   session.dirty = false; /* anything changing from here on counts for the next save */
   return openDb().then(function (db) {
     return new Promise(function (resolve, reject) {
@@ -1588,6 +1613,7 @@ function resumeSnapshot(en, sn) {
     appState.canvasW = clampSize(sn.canvasW, 400);
     appState.canvasH = clampSize(sn.canvasH, 300);
     restoreColors(sn.colors);
+    restoreTrace(sn.lines, sn.trace);
     syncSizeInputs();
     updateStats();
     matchBtn.disabled = false;
@@ -1774,6 +1800,8 @@ function selectSubTab(i) {
   subTab = i;
   subtabBtns.forEach(function (b, j) { b.setAttribute('aria-selected', j === i ? 'true' : 'false'); });
   subPanes.forEach(function (pn, j) { pn.hidden = j !== i; });
+  sheet.classList.toggle('xtall', currentTab === 1 && i === 1);
+  refreshTraceUi();
   measureWorkspace();
   render();
 }
@@ -1961,6 +1989,318 @@ function restoreColors(arr) {
 }
 function resetColors() { restoreColors([]); }
 
+
+/* =====================================================================================
+   Auto Trace > Lines + Trace (Stage 4B, Sec 7B/7C)
+   VTracer-style pipeline in plain JS (no WASM: single file, offline). traceCore() is self-contained on purpose: its source text
+   is also shipped to a Web Worker through a Blob URL, so the page stays responsive and progress is real. It runs one color
+   layer at a time:
+   1. optional 1 px dilation of the mask (Gap fill) so a layer tucks under its neighbours
+   2. pixel-edge contour tracing (fg on the right-hand side, 4-connected, outer rings and holes)
+   3. regions smaller than the minimum are dropped (rings by exact pixel area)
+   4. staircase removal: corners between very short runs are chamfered, so stair-steps become straight diagonals
+   5. smoothing: pinned-corner averaging (turns over 60 degrees stay sharp), then penalty-limited (Douglas-Peucker) simplification
+   Output rings are in FRAME units (same space as the taps), rounded to 0.1.
+   ===================================================================================== */
+function traceCore(job, progress) {
+  var w = job.w, h = job.h, s = job.s, src = job.mask, m = src, x, y, i;
+  if (job.gap) {
+    m = new Uint8Array(src);
+    for (y = 0; y < h; y++) for (x = 0; x < w; x++) {
+      i = y * w + x;
+      if (!src[i] && ((x > 0 && src[i - 1]) || (x < w - 1 && src[i + 1]) || (y > 0 && src[i - w]) || (y < h - 1 && src[i + w]))) m[i] = 1;
+    }
+  }
+  progress(0.1);
+  var W1 = w + 1, used = new Uint8Array(W1 * (h + 1)), DX = [1, 0, -1, 0], DY = [0, 1, 0, -1];
+  function P(px, py) { return px >= 0 && py >= 0 && px < w && py < h && m[py * w + px] === 1; }
+  function sg(v) { return v > 0 ? 1 : v < 0 ? -1 : 0; }
+  /* Corners between runs of <= 2 px are stair-steps: cut each by 0.5 along both runs. A 45-degree staircase then lands on one line. */
+  function chamfer(c) {
+    var n = c.length / 2, out = [], k, lx = NaN, ly = NaN;
+    function add(ax, ay) { if (ax !== lx || ay !== ly) { out.push(ax, ay); lx = ax; ly = ay; } }
+    for (k = 0; k < n; k++) {
+      var pv = (k + n - 1) % n, nx = (k + 1) % n, cx = c[2 * k], cy = c[2 * k + 1];
+      var ax = cx - c[2 * pv], ay = cy - c[2 * pv + 1], bx = c[2 * nx] - cx, by = c[2 * nx + 1] - cy;
+      if (Math.abs(ax) + Math.abs(ay) <= 2 && Math.abs(bx) + Math.abs(by) <= 2) { add(cx - sg(ax) * 0.5, cy - sg(ay) * 0.5); add(cx + sg(bx) * 0.5, cy + sg(by) * 0.5); }
+      else add(cx, cy);
+    }
+    return out;
+  }
+  function smoothRing(p, strength) {
+    var n = p.length / 2, pin = new Uint8Array(n), k, t, pv, nx;
+    if (n < 5) return p;
+    for (k = 0; k < n; k++) {
+      pv = (k + n - 1) % n; nx = (k + 1) % n;
+      var ux = p[2 * k] - p[2 * pv], uy = p[2 * k + 1] - p[2 * pv + 1], vx = p[2 * nx] - p[2 * k], vy = p[2 * nx + 1] - p[2 * k + 1];
+      var lu = Math.sqrt(ux * ux + uy * uy), lv = Math.sqrt(vx * vx + vy * vy);
+      pin[k] = (lu > 0 && lv > 0 && (ux * vx + uy * vy) / (lu * lv) < 0.5) ? 1 : 0; /* turn > 60 degrees = a real corner */
+    }
+    var iters = Math.max(1, Math.round(strength / 100 * 8)), cur = p, nxt = new Array(p.length);
+    for (t = 0; t < iters; t++) {
+      for (k = 0; k < n; k++) {
+        pv = (k + n - 1) % n; nx = (k + 1) % n;
+        if (pin[k]) { nxt[2 * k] = cur[2 * k]; nxt[2 * k + 1] = cur[2 * k + 1]; }
+        else { nxt[2 * k] = 0.25 * cur[2 * pv] + 0.5 * cur[2 * k] + 0.25 * cur[2 * nx]; nxt[2 * k + 1] = 0.25 * cur[2 * pv + 1] + 0.5 * cur[2 * k + 1] + 0.25 * cur[2 * nx + 1]; }
+      }
+      var tmp = cur; cur = nxt; nxt = (tmp === p) ? new Array(p.length) : tmp;
+    }
+    return cur;
+  }
+  /* Douglas-Peucker on a closed ring: split at the point farthest from point 0, then recurse on both chains. */
+  function simplify(p, eps) {
+    var n = p.length / 2, k;
+    if (n < 4 || eps <= 0) return p;
+    var far = 0, fd = -1;
+    for (k = 1; k < n; k++) { var dx = p[2 * k] - p[0], dy = p[2 * k + 1] - p[1], d = dx * dx + dy * dy; if (d > fd) { fd = d; far = k; } }
+    if (far === 0) return p;
+    var keep = new Uint8Array(n), stack = [0, far, far, n], e2 = eps * eps;
+    keep[0] = 1; keep[far] = 1;
+    while (stack.length) {
+      var b = stack.pop(), a = stack.pop(), bi = b === n ? 0 : b;
+      var ax = p[2 * a], ay = p[2 * a + 1], ex = p[2 * bi] - ax, ey = p[2 * bi + 1] - ay, len2 = ex * ex + ey * ey, md = -1, mi = -1;
+      for (k = a + 1; k < b; k++) {
+        var qx = p[2 * k] - ax, qy = p[2 * k + 1] - ay, d2;
+        if (len2 === 0) d2 = qx * qx + qy * qy; else { var cr = qx * ey - qy * ex; d2 = cr * cr / len2; }
+        if (d2 > md) { md = d2; mi = k; }
+      }
+      if (md > e2) { keep[mi] = 1; stack.push(a, mi, mi, b); }
+    }
+    var out = [];
+    for (k = 0; k < n; k++) if (keep[k]) out.push(p[2 * k], p[2 * k + 1]);
+    return out;
+  }
+  var rings = [], areaSum = 0;
+  for (y = 0; y < h; y++) {
+    if ((y & 31) === 0) progress(0.1 + 0.85 * y / h);
+    for (x = 0; x < w; x++) {
+      if (m[y * w + x] !== 1 || P(x, y - 1) || (used[y * W1 + x] & 1)) continue;
+      var vx = x, vy = y, d = 0, corners = [];
+      do {
+        used[vy * W1 + vx] |= (1 << d);
+        var nvx = vx + DX[d], nvy = vy + DY[d], ar, al;
+        if (d === 0) { ar = P(nvx, nvy); al = P(nvx, nvy - 1); }
+        else if (d === 1) { ar = P(nvx - 1, nvy); al = P(nvx, nvy); }
+        else if (d === 2) { ar = P(nvx - 1, nvy - 1); al = P(nvx - 1, nvy); }
+        else { ar = P(nvx, nvy - 1); al = P(nvx - 1, nvy - 1); }
+        var nd = !ar ? (d + 1) & 3 : al ? (d + 3) & 3 : d;
+        if (nd !== d) corners.push(nvx, nvy);
+        vx = nvx; vy = nvy; d = nd;
+      } while (!(vx === x && vy === y && d === 0));
+      var cn = corners.length / 2, a2 = 0, k;
+      for (k = 0; k < cn; k++) { var k2 = (k + 1) % cn; a2 += corners[2 * k] * corners[2 * k2 + 1] - corners[2 * k2] * corners[2 * k + 1]; }
+      var areaPx = Math.abs(a2) / 2, hole = a2 < 0;
+      if (areaPx < job.minArea) continue;
+      var pts = chamfer(corners);
+      if (job.smooth > 0) pts = smoothRing(pts, job.smooth);
+      pts = simplify(pts, job.epsR);
+      if (pts.length < 6) continue;
+      var f = new Float32Array(pts.length);
+      for (k = 0; k < pts.length; k += 2) { f[k] = Math.round((pts[k] - w / 2) / s * 10) / 10; f[k + 1] = Math.round((pts[k + 1] - h / 2) / s * 10) / 10; }
+      rings.push({ h: hole ? 1 : 0, p: f });
+      areaSum += hole ? -areaPx : areaPx;
+    }
+  }
+  progress(1);
+  return { rings: rings, area: areaSum / (s * s) };
+}
+
+const trace = { layers: [], sig: null, running: false, runId: 0 };
+const lines = { density: 50, smoothing: 50, minRegion: 20, gap: true };
+const lui = {};
+const MAX_TRACE_POINTS = 600000;
+
+/* Point density 100 -> 0.25 px simplify tolerance, 0 -> 4 px (squared curve so the middle keeps detail); smoothing loosens it a little more. */
+function traceEps() { const t = (100 - lines.density) / 100; return (0.25 + t * t * 3.75) * (1 + lines.smoothing / 200); }
+
+/* ---------- Worker plumbing: one worker, jobs matched by id; falls back to the main thread if workers are unavailable ---------- */
+let traceWorker = null, traceWorkerBroken = false, jobSeq = 0;
+const jobHandlers = {};
+function getTraceWorker() {
+  if (traceWorker || traceWorkerBroken) return traceWorker;
+  try {
+    const srcText = 'var traceCore=' + traceCore.toString() + ';self.onmessage=function(e){var j=e.data;var res=traceCore(j,function(f){self.postMessage({t:"p",j:j.j,f:f});});' +
+      'self.postMessage({t:"d",j:j.j,res:res},res.rings.map(function(r){return r.p.buffer;}));};';
+    traceWorker = new Worker(URL.createObjectURL(new Blob([srcText], { type: 'text/javascript' })));
+    traceWorker.onmessage = function (ev) {
+      const hd = jobHandlers[ev.data.j];
+      if (!hd) return;
+      if (ev.data.t === 'p') hd.progress(ev.data.f); else { delete jobHandlers[ev.data.j]; hd.done(ev.data.res); }
+    };
+    traceWorker.onerror = function () {
+      traceWorkerBroken = true; traceWorker = null;
+      Object.keys(jobHandlers).forEach(function (k) { const hd = jobHandlers[k]; delete jobHandlers[k]; hd.fail(); });
+    };
+  } catch (err) { traceWorkerBroken = true; traceWorker = null; }
+  return traceWorker;
+}
+function runTraceJob(job, onProgress) {
+  job.j = ++jobSeq;
+  function mainThread() {
+    return new Promise(function (resolve) { setTimeout(function () { resolve(traceCore(job, onProgress)); }, 0); });
+  }
+  const wk = getTraceWorker();
+  if (!wk) return mainThread();
+  const copy = job.mask.slice(); /* keep the original for a main-thread retry */
+  return new Promise(function (resolve, reject) {
+    jobHandlers[job.j] = { progress: onProgress, done: resolve, fail: reject };
+    wk.postMessage(Object.assign({}, job, { mask: copy }), [copy.buffer]);
+  }).catch(mainThread);
+}
+
+/* ---------- Helpers ---------- */
+function hash32(str) { let hh = 2166136261; for (let i = 0; i < str.length; i++) { hh ^= str.charCodeAt(i); hh = Math.imul(hh, 16777619); } return (hh >>> 0).toString(36) + str.length.toString(36); }
+/* Everything a trace depends on. A different signature than the stored one = "Out of date". */
+function traceSig() {
+  const parts = [appState.canvasW, appState.canvasH, rot.quarters, rot.fine, flip.x ? 1 : 0, flip.y ? 1 : 0, lines.density, lines.smoothing, lines.minRegion, lines.gap ? 1 : 0];
+  colors.entries.forEach(function (e) {
+    if (e.taps.length) parts.push(e.id + ':' + e.tolerance + ':' + e.taps.map(function (t) { return Math.round(t.x * 100) + ',' + Math.round(t.y * 100) + t.mode[0]; }).join(';'));
+  });
+  return hash32(parts.join('|'));
+}
+function meanHex(mask, d) {
+  let r = 0, g = 0, b = 0, n = 0;
+  for (let i = 0; i < mask.length; i++) if (mask[i]) { r += d[i * 4]; g += d[i * 4 + 1]; b += d[i * 4 + 2]; n++; }
+  if (!n) return '#808080';
+  return '#' + [r, g, b].map(function (v) { return Math.round(v / n).toString(16).padStart(2, '0'); }).join('');
+}
+function tracePoints() { return trace.layers.reduce(function (a, l) { return a + l.rings.reduce(function (b, r) { return b + r.p.length / 2; }, 0); }, 0); }
+function drawTrace() {
+  trace.layers.forEach(function (l) {
+    if (!l.path) {
+      l.path = new Path2D();
+      l.rings.forEach(function (r) {
+        const q = r.p;
+        l.path.moveTo(q[0], q[1]);
+        for (let i = 2; i < q.length; i += 2) l.path.lineTo(q[i], q[i + 1]);
+        l.path.closePath();
+      });
+    }
+    ctx.fillStyle = l.color;
+    ctx.fill(l.path, 'evenodd'); /* holes are rings with the opposite winding; even-odd cuts them out */
+  });
+}
+
+/* ---------- UI ---------- */
+const runTraceBtn = document.getElementById('btn-run-trace');
+const clearTraceBtn = document.getElementById('btn-clear-trace');
+const traceProg = document.getElementById('trace-prog');
+function setTraceProgress(f, label) {
+  const pct = Math.max(0, Math.min(100, Math.round(f * 100)));
+  document.getElementById('trace-fill').style.width = pct + '%';
+  document.getElementById('trace-bar').setAttribute('aria-valuenow', String(pct));
+  document.getElementById('trace-stage').textContent = label + ' ' + pct + '%';
+}
+function refreshTraceUi() {
+  const sampled = colors.entries.some(function (e) { return e.taps.length; });
+  runTraceBtn.disabled = trace.running || !sampled || !srcImg;
+  clearTraceBtn.disabled = !trace.running && !trace.layers.length;
+  traceProg.hidden = !trace.running;
+  const st = document.getElementById('trace-status');
+  if (trace.running) st.textContent = 'Tracing...';
+  else if (!trace.layers.length) st.textContent = sampled ? 'No trace yet. Tap Run Trace.' : 'Pick colors on the Colors tab first.';
+  else st.textContent = trace.layers.length + ' layers, ' + tracePoints().toLocaleString() + ' points. ' + (trace.sig === traceSig() ? 'Up to date.' : 'Out of date: run again.');
+}
+function setTrace(layers, sig) { trace.layers = layers; trace.sig = sig; refreshTraceUi(); render(); }
+
+function runTrace() {
+  if (trace.running || !srcImg) return;
+  const ents = colors.entries.filter(function (e) { return e.taps.length; });
+  if (!ents.length) return;
+  const r = getRaster(), runId = ++trace.runId, sig = traceSig(), prev = { layers: trace.layers, sig: trace.sig };
+  const eps = traceEps() * r.s, minArea = lines.minRegion * r.s * r.s;
+  const out = [];
+  let i = 0;
+  trace.running = true; refreshTraceUi(); setTraceProgress(0, 'Starting');
+  function fail() { if (runId !== trace.runId) return; trace.running = false; refreshTraceUi(); }
+  function next() {
+    if (runId !== trace.runId) return; /* cleared or the project changed while running */
+    if (i >= ents.length) {
+      trace.running = false;
+      out.sort(function (a, b) { return b.area - a.area; }); /* largest at the back, small details on top */
+      pushUndo('Run trace', function () { setTrace(prev.layers, prev.sig); markDirty(); });
+      markDirty(); setTrace(out, sig);
+      return;
+    }
+    const e = ents[i], label = 'Tracing ' + e.name + ' (' + (i + 1) + ' of ' + ents.length + ')';
+    ensureMask(e, r);
+    setTraceProgress(i / ents.length, label);
+    const job = { w: r.w, h: r.h, s: r.s, mask: e.mask, epsR: eps, smooth: lines.smoothing, minArea: minArea, gap: lines.gap };
+    runTraceJob(job, function (f) { if (runId === trace.runId) setTraceProgress((i + f) / ents.length, label); }).then(function (res) {
+      if (runId !== trace.runId) return;
+      if (res.rings.length) out.push({ id: e.id, name: e.name, color: meanHex(e.mask, r.data), area: res.area, rings: res.rings, path: null });
+      i++; next();
+    }).catch(fail);
+  }
+  next();
+}
+function clearTrace() {
+  const prev = { layers: trace.layers, sig: trace.sig }, wasRunning = trace.running;
+  if (!prev.layers.length && !wasRunning) return;
+  trace.runId++; trace.running = false;
+  if (prev.layers.length) pushUndo('Clear trace', function () { setTrace(prev.layers, prev.sig); markDirty(); });
+  markDirty(); setTrace([], null);
+}
+runTraceBtn.addEventListener('click', runTrace);
+clearTraceBtn.addEventListener('click', clearTrace);
+
+/* Lines settings: global, saved in snapshots, one undo step per drag or typed commit (same grouping as the tolerance slider). */
+const lineStart = {};
+function lineChange(key, v) {
+  if (!(key in lineStart)) lineStart[key] = lines[key];
+  lines[key] = v; markDirty(); refreshTraceUi();
+}
+[['density', 'Point density', 0, 100], ['smoothing', 'Smoothing', 0, 100], ['minRegion', 'Minimum region size', 0, 500]].forEach(function (d) {
+  lui[d[0]] = createSliderPair({ label: d[1], min: d[2], max: d[3], step: 1, value: lines[d[0]], onChange: function (v) { lineChange(d[0], v); } });
+  document.getElementById('lines-host').appendChild(lui[d[0]].el);
+});
+document.getElementById('lines-host').addEventListener('change', function () {
+  Object.keys(lineStart).forEach(function (key) {
+    const prev = lineStart[key];
+    delete lineStart[key];
+    if (prev === lines[key]) return;
+    pushUndo('Lines ' + key, function () { lines[key] = prev; lui[key].set(prev); markDirty(); refreshTraceUi(); });
+  });
+});
+const gapChk = document.getElementById('chk-gap');
+gapChk.addEventListener('change', function () {
+  const prev = lines.gap; lines.gap = gapChk.checked;
+  pushUndo('Gap fill', function () { lines.gap = prev; gapChk.checked = prev; markDirty(); refreshTraceUi(); });
+  markDirty(); refreshTraceUi();
+});
+
+/* ---------- Saved with the project (snapshot.lines / snapshot.trace). Stored values are re-validated on the way back in. ---------- */
+function serializeTrace() {
+  return { sig: trace.sig, layers: trace.layers.map(function (l) { return { id: l.id, name: l.name, color: l.color, area: l.area, rings: l.rings.map(function (r) { return { h: r.h, p: r.p }; }) }; }) };
+}
+function clampInt(v, lo, hi, dflt) { return (typeof v === 'number' && isFinite(v)) ? Math.min(hi, Math.max(lo, Math.round(v))) : dflt; }
+function restoreTrace(ln, tr) {
+  trace.runId++; trace.running = false;
+  lines.density = clampInt(ln && ln.density, 0, 100, 50);
+  lines.smoothing = clampInt(ln && ln.smoothing, 0, 100, 50);
+  lines.minRegion = clampInt(ln && ln.minRegion, 0, 500, 20);
+  lines.gap = !(ln && ln.gap === false);
+  lui.density.set(lines.density); lui.smoothing.set(lines.smoothing); lui.minRegion.set(lines.minRegion); gapChk.checked = lines.gap;
+  const layers = []; let total = 0;
+  if (tr && Array.isArray(tr.layers)) tr.layers.slice(0, MAX_COLORS).forEach(function (l) {
+    if (!l || !Array.isArray(l.rings)) return;
+    const rings = [];
+    l.rings.slice(0, 20000).forEach(function (r) {
+      if (!r || !r.p || !(r.p.length >= 6) || r.p.length % 2 || total + r.p.length / 2 > MAX_TRACE_POINTS) return;
+      const f = new Float32Array(r.p);
+      for (let i = 0; i < f.length; i++) if (!isFinite(f[i])) return;
+      total += f.length / 2;
+      rings.push({ h: r.h ? 1 : 0, p: f });
+    });
+    if (!rings.length) return;
+    layers.push({ id: typeof l.id === 'string' ? l.id.slice(0, 40) : '', name: typeof l.name === 'string' ? l.name.slice(0, 60) : 'Layer', color: (typeof l.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(l.color)) ? l.color : '#808080', area: isFinite(l.area) ? +l.area : 0, rings: rings, path: null });
+  });
+  trace.layers = layers;
+  trace.sig = (tr && typeof tr.sig === 'string' && tr.sig.length < 24) ? tr.sig : null;
+  refreshTraceUi();
+}
+function resetTrace() { restoreTrace(null, null); }
+
 /* =====================================================================================
    Init
    ===================================================================================== */
@@ -1971,6 +2311,7 @@ root.setAttribute('data-mode', settings.mode);
 updateStats();
 buildSettings();
 renderColorList();
+refreshTraceUi();
 selectTab(0);
 window.addEventListener('resize', resizeCanvas);
 resizeCanvas();

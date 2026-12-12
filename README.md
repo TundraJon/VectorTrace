@@ -3,43 +3,7 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Stage 4B — Auto Trace: Lines + Trace sub-tabs (Sec 7B, 7C) — Not yet authorized
-**Target version:** Stage 4B build (the app has no version number yet).
-
-**Algorithm (VTracer-style, own JS port, no WASM)** *(Added by Claude. Change before authorizing if wanted.)*
-Single file, offline, no CDN, so a Rust/WASM blob is out. Runs in a Web Worker built from a Blob URL (page stays responsive, real progress).
-Per color entry, bottom to top:
-1. Mask = the entry's 4A region (same frame raster, 4 MP cap, tap units).
-2. Gap fill ON: dilate the mask 1 px so it tucks under its neighbors. OFF: exact mask.
-3. Connected components. Drop any smaller than Minimum region size (px area). Holes kept as inner rings.
-4. Trace pixel-edge outlines, then staircase removal (collapse stair-step runs onto diagonals).
-5. Smooth, then simplify with a penalty-based pass (VTracer-style corner and error penalties). Output is polygons of straight segments, no curves (Sec 7C says polygon layers).
-6. Round points to 0.1 frame px, map back to frame units.
-
-**Lines sub-tab** (replaces the placeholder)
-- Point density: slider + number, 0–100, default 50. Higher = more points (maps to simplify tolerance, about 4 px down to 0.25 px).
-- Smoothing: slider + number, 0–100, default 50. 0 = sharp corners kept. Higher = rounder, fewer corners.
-- Minimum region size: slider + number, 0–500 px, default 20.
-- Gap fill: toggle, default ON.
-- Settings are global (not per color), saved in snapshots, undoable. Staircase removal and stacking always on, no controls.
-
-**Trace sub-tab** (replaces the placeholder)
-- Run Trace button (disabled with no colors). Progress bar with stage label, percent from the worker.
-- Result: stacked polygon layers drawn over the image, filled with each region's mean color. Stack order: largest area at the back, small details on top.
-- Clear Trace button. Both Run and Clear are undoable. Re-running replaces the old result.
-- "Out of date" label when colors, tolerance, rotation, flip or canvas size change after a trace. It never auto-clears or auto-runs.
-- Layer names match the color entry names. Result stored in snapshots (points rounded, so snapshot size stays small). No Accept step. Fine Edit and Output read it directly (Fine Edit itself is Stage 5).
-
-**Checks I will run**
-- Synthetic zones image: polygon area within 1% of the mask, hole kept, patch layered correctly.
-- Min region size drops the 40×40 square at 2000, keeps it at 500.
-- Gap fill: no uncovered pixels between adjacent regions when ON.
-- Density/smoothing change the point counts in the right direction.
-- Level frame, Rotate 90, flips trace correctly.
-- Timing on a 4 MP frame with 32 colors, worker progress arrives, UI stays responsive.
-- Persistence, Undo, Clear, Out of date label, corrupt data sanitized, 0 JS errors, 390×844 and 360×640 layouts.
-
-**Risk:** biggest build so far. If a phone is too slow at 4 MP, the fallback is a 2 MP trace cap. Hunter benchmark image is in `samples/hunter_benchmark.png` (848×1264); I'll judge quality on it plus the synthetic checks.
+_Empty — nothing here yet._
 
 ## Build Planner
 
@@ -104,18 +68,18 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Focus mode: other entries slide away, controls expand, compact pinned swatch, larger viewport, Done button
 
 **Lines sub-tab (Sec 7B)**
-- [ ] Point density slider + input
-- [ ] Smoothing slider + input (VTracer penalty-based)
-- [ ] Minimum region size slider + input
-- [ ] Gap fill toggle
-- [ ] Staircase removal (always on) and stacking strategy (always on)
-- [ ] Algorithm adapted from VTracer
+- [x] Point density slider + input
+- [x] Smoothing slider + input (VTracer penalty-based)
+- [x] Minimum region size slider + input
+- [x] Gap fill toggle
+- [x] Staircase removal (always on) and stacking strategy (always on)
+- [x] Algorithm adapted from VTracer
 
 **Trace sub-tab (Sec 7C)**
-- [ ] Run Trace button and progress indicator
-- [ ] Result shown as stacked polygon layers over the image
-- [ ] Clear Trace button
-- [ ] Traced parts available in Fine Edit with no Accept step; Output reachable directly
+- [x] Run Trace button and progress indicator
+- [x] Result shown as stacked polygon layers over the image
+- [x] Clear Trace button
+- [x] Traced parts available in Fine Edit with no Accept step; Output reachable directly (stored in the project; Fine Edit and Output read it in Stages 5 and 7)
 
 ### Stage 5 — Fine Edit Core
 - [ ] Permanent side tool strip, flippable left/right (Sec 8)
@@ -168,23 +132,13 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [ ] Sec 12 shows the resume screen only on app open; nothing says how to get back to it or start a second project mid-session. Stage 2 Queue does not add a way
 - [x] Sec 5 says "rolling 10 slots" without saying per what. Resolved by user: 10 rolling slots per project; resume screen is one card per project, tap opens its snapshot list, no project cap
 - [x] Sec 13 leaves defaults open for canvas background, symmetry mode and stroke-width range, and says app theme default is "TBD when visual design is defined"; Queue 1B proposes values. Resolved: built in 1B with the proposed values (user authorized the build)
+- [ ] Stats strip still reads `[0 layers]` and `[-/0 pts]` after a trace (it counts Fine Edit layers, which arrive in Stage 5). Should the strip show the trace's layers and points sooner?
+- [ ] Minimum region size tops out at 500 px (my 4B choice). On a large canvas that is a small area; raise the limit or scale it with the canvas?
+- [ ] The 4B trace shows only on the Trace sub-tab. A way to see the image with and without the layers is in no spec line (see P16 in PROPOSALS).
 
 ## Build Log
 
-_Entries before #5 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 5. Stage 3 — Load tab (rotate, fine rotation, canvas size, canvas frame, double-tap reset)
-- [x] `index.html` Load tab: `#load-controls` replaces the placeholder text on the Load tab; holds Load Image, Rotate 90°, fine rotation, canvas size inputs and Match Image. Other tabs keep their placeholder text
-- [x] Rotation: `rot { quarters, fine }`, `applyRotation()`, `rotateClockwise()` (now bumps `rot.quarters`), `resetRotation()`. Total angle = quarters × 90° + fine; fine rotation is `createSliderPair` -45..45, step 0.1; both rotate about the image center
-- [x] Canvas size: `canvas-w` / `canvas-h` number inputs (whole pixels, 1–10000), `clampSize()`, `setCanvasSize()`, `syncSizeInputs()`; typing updates stats and frame live once in range; commit corrects to a clean in-range integer or reverts if empty
-- [x] Match Image: fills from the image's natural size; disabled until an image loads; inputs stay editable
-- [x] Canvas frame: drawn in `render()` over the image in the same matrix (pans, zooms and rotates with it), 2 screen px, color from the theme token `--vt-canvas-path-stroke` (cached in `frameColor`, cleared by `applyAppearance()`); no dimming outside it
-- [x] Reset view (P8): `fitView()` (extracted from the image-load code; the load now calls it) and a double-tap in `onTouchEnd()` (`DOUBLE_TAP_MS = 300`, `TAP_TOLERANCE_PX`); resets pan and zoom only, keeps rotation; drags and pinches never count as taps
-- [x] New image resets rotation (quarters, fine, slider); canvas size is left as it was
-- [x] Shared styles: `.size-field .num` reuses the slider-pair number field styling; `i-rotate` icon added to the sprite
-- Behavior choices: Match Image uses the image's natural size, not its rotated footprint; rotation is not applied to the size; the frame is drawn only when an image is loaded; a frame larger than the visible area runs off-screen (e.g. the default 400×300 on a phone)
-- Verification: Playwright against the real file, 72/72 new checks; 1B suite 83/83; 1A suite 73/74 (the one miss is a stale expectation: it read the Load Image button's own `hidden` flag, which now sits on its container; checked directly that the button is visible on Load only). Covered: controls on Load only; defaults; Match Image disabled/enabled and values; live typing, clamping (0, 20000, decimal, empty); frame pixels at the canvas edges, at 90° and at combined rotation; clockwise direction; four turns back to 0; fine range/step/grid/clamp; stacking (90° + 10.5° = 100.5°); reset on new image; double-tap (refit, rotation kept, single tap, 450 ms apart, 80 px apart, drag then tap, pinch then tap, works again after pan/pinch); 44px zones and 4px gaps; both themes, light and dark, at 390×844 and 360×640 with no scrolling in the panel and no sideways scroll; 0 JS errors. Screenshots checked for Sage 360 light and Blueprint 390 dark.
-- Needs a real-device check: the Rotate button and slider with a thumb; the numeric keyboard for the size inputs (Android WebView); double-tap timing against the browser's own double-tap-zoom (the canvas has `touch-action: none`, so it should not fire); frame visibility on a photo with busy edges; large photos (4000 px) rendering speed while rotating with the slider.
+_Entries before #6 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 6. Stage 2 — Save system, resume screen, loading screen, undo stack
 - [x] `index.html` storage: IndexedDB `vt-projects`; `openDb()`, `projects` store (id, name, createdAt, original image Blob stored once) and `snaps` store (indexed by `projectId`): `{ projectId, savedAt, kind, thumb, canvasW, canvasH, rotQuarters, rotFine, viewScale, viewOffsetX, viewOffsetY, colors: [], schema: 1 }`. Every access in try/catch or promise rejection handling
@@ -213,3 +167,6 @@ _Entries before #5 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 9. Stage 4A — Auto Trace: Colors sub-tab
 `index.html`: sub-tab bar; `colors`, `getRaster()`, `floodInto()`, `computeMask()`, `getOverlay()`, `fadeTo()`, focus mode (`enterFocus()`, `exitFocus()`, `sampleTap()`), list/delete/clear, `serializeColors()` / `restoreColors()` in snapshots. Corrections: the canvas frame now stays level on screen while the image rotates or flips (it rotated with the image, so straightening changed nothing); Subtract taps flood at half the tolerance (full tolerance would flood back into the selection); an empty dropped color returns its number. Worked? Yes, 0 JS errors; 93/93 new checks, older suites pass (Stage 3 test expectations updated for the level frame and the Auto Trace tab).
+
+### 10. Stage 4B — Auto Trace: Lines + Trace sub-tabs
+`index.html`: `traceCore()` (edge tracing, staircase removal, smoothing, simplify; also runs in a Web Worker via Blob URL, main-thread fallback), `runTrace()`, `clearTrace()`, `drawTrace()`, `traceSig()` ("Out of date"), `lines` settings, `serializeTrace()` / `restoreTrace()` in snapshots, `.sheet.xtall` (54dvh) for Lines. Worked? Yes, 0 JS errors; 52/52 new checks; hunter image 6 layers in 0.35 s, 4 MP × 32 colors in 2.3 s. Notes: density curve is squared (4 px to 0.25 px), Minimum region max 500; old 4A/Stage 3 placeholder-text checks are stale by design.
