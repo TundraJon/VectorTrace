@@ -3,7 +3,24 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-_Empty — nothing here yet._
+### Trace quality: stacking + speckle absorption
+**Status:** Not yet authorized. **Target version:** next build after P19.
+
+**Why:** Today each layer is traced alone, so neighbors leave seams (patched by the 1 px Gap fill) and small regions are dropped, leaving holes in coverage. VTracer stacks layers and absorbs speckles instead.
+
+**1. True stacking (`traceCore` / `runTrace`)**
+- Layers go largest area first (already the case). Each layer's trace mask = its own mask ∪ every mask *after* it in the order (smaller layers on top). So lower layers sit under upper ones: no seams, far fewer hole rings.
+- Hole rings stay only for true holes (areas no layer covers).
+- Gap fill: *(Added by Claude. Change before authorizing if wanted.)* kept as a toggle but now a no-op where layers overlap; stays for uncovered gaps only. Default stays on.
+
+**2. Speckle absorption**
+- A region/island below Minimum region size is recolored to the touching layer it shares the longest border with, instead of being dropped. Isolated specks with no neighbor are dropped.
+- Runs before tracing, on the layer masks. *(Added by Claude. Change before authorizing if wanted.)*
+- Minimum region size max stays 500 px (open Needs Decision).
+
+**Checks:** twin squares and zones: no seams, exact coverage. Hunter image: layer count, point count, time vs 4B (0.35 s at 8 colors). 4 MP × 32 colors still ~2.3 s. Old saved traces load. Undo/Run/Clear still work. Regression suites (4B, P21, P19) pass.
+
+**Risk:** stacked masks make the lower layers bigger shapes, so exported layer areas change and edits to a top layer expose the one beneath.
 
 ## Build Planner
 
