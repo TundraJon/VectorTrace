@@ -65,6 +65,21 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - Note: probably belongs with the session resume screen.
 - Suggested home: Stage 2.
 
+### P12. Save when the app goes to the background
+- Proposed in: Stage 2
+- What: also auto-save the moment the app is hidden or switched away from (not just on the timer). Phones kill background apps without warning; a 5-minute timer can lose work.
+- Suggested home: Stage 2.
+
+### P13. Undo button on the Load tab
+- Proposed in: Stage 2
+- What: a small Undo button beside Rotate 90 so the new undo stack is usable before the trace stages exist.
+- Suggested home: Stage 2 or Stage 3 follow-up.
+
+### P14. Duplicate project on the resume card
+- Proposed in: Stage 2
+- What: a copy button on each card to branch a project before trying something risky.
+- Suggested home: after Stage 2.
+
 ---
 
 ## Done

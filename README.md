@@ -3,7 +3,47 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-_Empty — nothing here yet._
+### Stage 2 — Save System and Resume Screen (Not yet authorized)
+
+Source: Sec 5, Sec 12, Sec 3 (fade), Sec 8 (undo stack). Everything marked *(Added by Claude...)* is my own spec choice. Project data today is only what exists: image, canvas size, rotation, view. Colors, shapes and layers join the saved data as later stages add them.
+
+**Storage**
+- [ ] IndexedDB database `vt-projects`, one object store `slots`; every access in try/catch. If IndexedDB is unavailable, auto-save quietly turns itself off and the landing page shows the empty state
+- [ ] Slot record: `{ id, name, savedAt, thumb (base64 JPEG ~120×80), image (the original file as a Blob), canvasW, canvasH, rotQuarters, rotFine, viewScale, viewOffsetX, viewOffsetY (offset from the workspace center), colors: [], schema: 1 }`. The original file bytes are kept, not re-encoded *(Added by Claude. Change before authorizing if wanted.)*
+- [ ] Max 10 slots; auto-save and manual save share them (Sec 5)
+
+**How the 10 slots roll** *(Added by Claude. Change before authorizing if wanted.)*
+- [ ] Each working session has an id. Auto-save updates that session's own slot in place; it does not add a new slot every 5 minutes (a literal "rolling" reading would let one 50-minute session fill all 10 slots with copies of itself and push out every other project)
+- [ ] Manual save: also updates the session's slot, so a session never takes more than one slot. Start New Project begins a new session id
+- [ ] When all 10 are in use and a new session first saves, the oldest-saved slot is replaced
+- [ ] A resumed session keeps writing to the slot it came from, keeping its name
+
+**Auto-save**
+- [ ] Uses the existing settings (on/off, minutes); changing them restarts the timer
+- [ ] Runs only when an image is loaded and something changed since the last save. Changes that count: new image, rotation, canvas size (later stages add their edits). Panning and zooming alone do not *(Added by Claude)*
+- [ ] Silent, no message on success
+
+**Manual save**
+- [ ] A "Save now" button on the Output tab panel (Sec 9 puts Save Project there; Stage 7 will absorb it). Disabled until an image is loaded. Shows a short confirmation; on failure (storage full or unavailable) a modal says so *(Added by Claude)*
+
+**Thumbnail**
+- [ ] Captured at save time from the visible workspace area, scaled to fit 120×80, JPEG at 0.8 quality *(Added by Claude)*
+
+**Loading screen and landing page** (Sec 12)
+- [ ] Full-screen overlay above everything on every app open: "VectorTrace" wordmark in the theme font and colors (no logo exists yet), shown briefly (about 700 ms minimum), then fades *(timing added by Claude)*
+- [ ] No saved sessions: empty-state landing with a "Start New Project" button only; tap fades into the Load tab with an empty canvas
+- [ ] Saved sessions exist: vertical list of up to 10 cards, "Start New Project" pinned below all cards (the list scrolls, the button stays visible)
+- [ ] Card: thumbnail, name (defaults to the timestamp), timestamp, delete button. Tap the name to rename (reuses `showNameModal`). Delete always asks `confirmModal` first. Tap anywhere else on the card to resume
+- [ ] Deleting the last card switches the page to the empty state
+- [ ] Resume: smooth fade into the session as left (image, canvas size, rotation, view; fine slider and size inputs synced). Undo stack starts empty
+- [ ] Fade durations: ~250 ms (Sec 3: "smooth fade"); both themes, light and dark; 360px wide
+
+**Undo stack** (Sec 8)
+- [ ] `pushUndo(label, undoFn)`, `undo()`, `clearUndo()`; 20 levels max (oldest dropped); cleared on resume, on Start New Project and on loading a new image
+- [ ] Wired now to the Load tab actions: Rotate 90, fine rotation (one step per drag or typed commit, not per slider tick), canvas size commit, Match Image
+- [ ] Engine only: no Undo button yet. The Colors and Fine Edit stages bring the button (Sec 7, 8). Tested by calling `undo()` directly *(Added by Claude)*
+
+**Not included:** project file export (Stage 7); saving custom background presets inside the project (stays in localStorage, see Needs Decision); remembering the last tab (P11, stays in PROPOSALS.md).
 
 ## Build Planner
 
@@ -129,6 +169,8 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [ ] Sage layer names can truncate at 360px wide ("Horizo…" for "Horizon line"); row has little room at that width (seen in Stage 0 mockup)
 - [x] Tab bar position: spec Sec 2 says tabs "across the top"; the approved Stage 0 mockup showed them at the bottom. Resolved by user: tabs on top (built in 1A)
 - [ ] Sec 13 puts custom canvas-background presets inside the project file, but there are no projects until Stage 2 (JONP in Stage 7). Queue 1B keeps them in localStorage for now
+- [ ] Sec 12 shows the resume screen only on app open; nothing says how to get back to it or start a second project mid-session. Stage 2 Queue does not add a way
+- [ ] Sec 5 says "rolling 10 slots" for auto-save; read literally, one session's auto-saves would fill every slot. Stage 2 Queue uses one slot per session instead (my pick)
 - [x] Sec 13 leaves defaults open for canvas background, symmetry mode and stroke-width range, and says app theme default is "TBD when visual design is defined"; Queue 1B proposes values. Resolved: built in 1B with the proposed values (user authorized the build)
 
 ## Build Log
