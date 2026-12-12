@@ -3,7 +3,43 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-_Empty — nothing here yet._
+### Stage 4B — Auto Trace: Lines + Trace sub-tabs (Sec 7B, 7C) — Not yet authorized
+**Target version:** Stage 4B build (the app has no version number yet).
+
+**Algorithm (VTracer-style, own JS port, no WASM)** *(Added by Claude. Change before authorizing if wanted.)*
+Single file, offline, no CDN, so a Rust/WASM blob is out. Runs in a Web Worker built from a Blob URL (page stays responsive, real progress).
+Per color entry, bottom to top:
+1. Mask = the entry's 4A region (same frame raster, 4 MP cap, tap units).
+2. Gap fill ON: dilate the mask 1 px so it tucks under its neighbors. OFF: exact mask.
+3. Connected components. Drop any smaller than Minimum region size (px area). Holes kept as inner rings.
+4. Trace pixel-edge outlines, then staircase removal (collapse stair-step runs onto diagonals).
+5. Smooth, then simplify with a penalty-based pass (VTracer-style corner and error penalties). Output is polygons of straight segments, no curves (Sec 7C says polygon layers).
+6. Round points to 0.1 frame px, map back to frame units.
+
+**Lines sub-tab** (replaces the placeholder)
+- Point density: slider + number, 0–100, default 50. Higher = more points (maps to simplify tolerance, about 4 px down to 0.25 px).
+- Smoothing: slider + number, 0–100, default 50. 0 = sharp corners kept. Higher = rounder, fewer corners.
+- Minimum region size: slider + number, 0–500 px, default 20.
+- Gap fill: toggle, default ON.
+- Settings are global (not per color), saved in snapshots, undoable. Staircase removal and stacking always on, no controls.
+
+**Trace sub-tab** (replaces the placeholder)
+- Run Trace button (disabled with no colors). Progress bar with stage label, percent from the worker.
+- Result: stacked polygon layers drawn over the image, filled with each region's mean color. Stack order: largest area at the back, small details on top.
+- Clear Trace button. Both Run and Clear are undoable. Re-running replaces the old result.
+- "Out of date" label when colors, tolerance, rotation, flip or canvas size change after a trace. It never auto-clears or auto-runs.
+- Layer names match the color entry names. Result stored in snapshots (points rounded, so snapshot size stays small). No Accept step. Fine Edit and Output read it directly (Fine Edit itself is Stage 5).
+
+**Checks I will run**
+- Synthetic zones image: polygon area within 1% of the mask, hole kept, patch layered correctly.
+- Min region size drops the 40×40 square at 2000, keeps it at 500.
+- Gap fill: no uncovered pixels between adjacent regions when ON.
+- Density/smoothing change the point counts in the right direction.
+- Level frame, Rotate 90, flips trace correctly.
+- Timing on a 4 MP frame with 32 colors, worker progress arrives, UI stays responsive.
+- Persistence, Undo, Clear, Out of date label, corrupt data sanitized, 0 JS errors, 390×844 and 360×640 layouts.
+
+**Risk:** biggest build so far. If a phone is too slow at 4 MP, the fallback is a 2 MP trace cap. No hunter benchmark image in the repo, so quality is judged on synthetic images unless you add one.
 
 ## Build Planner
 
