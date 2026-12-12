@@ -3,34 +3,8 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### P21 — Whole-image color matching (Colors sub-tab) — Not yet authorized
-**Target version:** next build after 4B (no app version number yet). **Build before P19**, which needs it.
-
-**What changes** *(Added by Claude. Change before authorizing if wanted.)*
-- Each color gets a **Scope** switch: **Connected** (today's flood fill) or **Whole image** (every pixel in the frame within tolerance of the tapped color, wherever it is).
-- **New colors default to Whole image.** Colors saved before this build restore as Connected, so existing projects look exactly as they did.
-- The switch sits in the focus panel in its own row under the tolerance slider, labeled "Match". It applies to the whole color (all its taps), not per tap.
-- Add and Subtract keep working in tap order. Subtract still uses half tolerance. Whole-image Subtract removes every pixel near the tapped color from the selection.
-- Changing Scope recomputes the region, is one undo step, and marks a trace Out of date.
-
-**How**
-- `computeMask()`: for a Whole-image color, each tap does one pass over the raster instead of the flood. The similarity test (redmean distance to the tapped pixel, alpha under 128 never matches) is pulled out of `floodInto()` into one shared function, so both modes use the same math.
-- New `scope` field on each entry, saved in snapshots (`'whole'` or `'connected'`; anything else or missing restores as Connected) and included in the trace signature.
-- Overlay, Show All, tolerance bar and trace code need no change.
-
-**Checks I will run**
-- Test image with the same red in two separate squares: Connected selects one, Whole image selects both (exact pixel counts), switching back and forth gives the right counts.
-- Zones image: blue minus patch unchanged in both modes.
-- Whole-image Subtract removes the matching pixels everywhere; Add then Subtract order still holds.
-- New color defaults to Whole image; an old snapshot without `scope` restores as Connected; corrupt `scope` values are sanitized.
-- Undo of a Scope change; a trace goes Out of date, then Run Trace uses the new region.
-- One whole-image tap on a 4 MP frame takes under 100 ms.
-- Persistence (save, resume), Rotate 90 / flip, 0 JS errors, focus panel fits at 390×844 and 360×640 (if the extra row overflows at 360, the switch moves into the Add/Subtract row with shorter labels).
-
-**Risk:** whole-image matching picks up stray specks of the same color (fur, noise); Minimum region size on the Lines tab filters them at trace time. New colors behave differently from 4A's flood fill by default.
-
 ### P19 — Auto Pick colors (Colors sub-tab) — Not yet authorized
-**Target version:** next build after P21 (no app version number yet). **Depends on P21** (whole-image matching and the shared match code).  The color limit stays at 32.
+**Target version:** next build after P21 (no app version number yet). **Depends on P21 (built)**: whole-image matching and the shared `makeMatcher()`.  The color limit stays at 32.
 
 **What you get** *(Added by Claude. Change before authorizing if wanted.)*
 - **Auto Pick** button beside Add New Color and Clear All. It opens a small panel in the list slide: **Number of colors** slider + number (2–32, default 16), **Pick**, **Cancel**.
@@ -203,26 +177,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ## Build Log
 
-_Entries before #6 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 6. Stage 2 — Save system, resume screen, loading screen, undo stack
-- [x] `index.html` storage: IndexedDB `vt-projects`; `openDb()`, `projects` store (id, name, createdAt, original image Blob stored once) and `snaps` store (indexed by `projectId`): `{ projectId, savedAt, kind, thumb, canvasW, canvasH, rotQuarters, rotFine, viewScale, viewOffsetX, viewOffsetY, colors: [], schema: 1 }`. Every access in try/catch or promise rejection handling
-- [x] 10 rolling snapshots per project (user decision): `doSave()` adds a snapshot and deletes that project's oldest past `SNAP_LIMIT`; saves are chained (`saveSnapshot()`) so auto and manual never overlap; no cap on projects
-- [x] Session: `session { projectId, name, createdAt, imageBlob, stored, dirty }`, `beginProject()` (a new image starts a new project), `markDirty()` called from new image, rotation, canvas size
-- [x] Auto-save: `restartAutoSave()` on start and when `autoSaveOn` / `autoSaveMinutes` change (hook in `setSetting()`); saves only when dirty; a failure re-marks dirty so the next tick retries; silent. Pan/zoom alone does not count
-- [x] Manual save: "Save now" on the Output tab (`#output-controls`), disabled until an image loads, status line with the time or the reason it failed (storage full / unavailable)
-- [x] Thumbnail: `makeThumb()` captures the visible workspace, letterboxed to 120×80 JPEG 0.8
-- [x] Loading screen: `#splash` with the wordmark, 700 ms minimum (`SPLASH_MS`), fades 250 ms
-- [x] Landing: `#landing`, `renderLanding()`: empty state ("No saved projects yet." + Start New Project) or project cards (thumbnail of newest snapshot, name, newest timestamp, snapshot count, delete); Start New Project pinned below; `refreshProjects()`, `loadProjects()`
-- [x] Snapshot list: tap a card; Back + project name; up to 10 rows (thumbnail, timestamp, Auto/Manual tag); tap a row to resume
-- [x] Rename (`renameFlow()`, `renameProject()`, reuses the name modal, 60 chars max, blank ignored) and delete (`deleteFlow()`, `deleteProject()`, new `showConfirmModal()` with a Delete button; removes the project and all its snapshots)
-- [x] Resume: `resumeSnapshot()` + `imageFromBlob()`: restores image, canvas size, rotation, view; syncs inputs, slider and stats; clears undo; fades in. Stored values are re-validated (bad ones fall back to safe values; a non-image thumbnail is ignored)
-- [x] Undo engine: `pushUndo()`, `undo()`, `clearUndo()`, 20 levels; wired to Rotate 90, fine rotation (one step per drag or typed commit), canvas size commit, Match Image; cleared on new image, resume, Start New Project. No button
-- [x] Small changes to existing code: `rotateClockwise()`, the slider's `onChange`, `setCanvasSize()` and the size handlers, `selectTab()`, `setSetting()`, `showNameModal()` (resets the OK label), image-load handler (calls `beginProject()`, enables Save now); new icon `i-back`
-- Finding during verification, fixed in this build: the saved view offset was measured from the workspace center, which moves with each tab's panel height, so a project saved from the Output tab would resume shifted. It is now measured from the screen center. (Queue said workspace center; corrected here.)
-- Behavior choices: a new image always starts a new project; snapshot rows have no delete; Start New Project does nothing else (the app opens empty); a project with no snapshots is not listed; the landing page only appears on app open
-- Verification: Playwright against the real file, 93/93 new checks; the Stage 3 suite 72/72, 1B 83/83, 1A 73/74 (the known stale check on the Load Image button's own `hidden` flag). The 1A/1B/3 scratch tests were patched to tap Start New Project first, since the landing overlay now covers the app on open. Covered: splash and timing; empty state; Start New fade; Save now on Output only; saved record (size, rotation, view, original file bytes, 120×80 JPEG); rolling (12 saves leave 10); auto-save (idle, pan only, change, off, back on, interval restart); new image = new project; reload shows both cards, newest first; snapshot list and Back; rename (modal over the landing, blank ignored, survives reload); resuming an older snapshot restores its own values and draws the image; resumed project keeps saving into itself; undo (grouping, order, empty, cap of 20, cleared on new image / resume / Start New); delete (confirm, cancel, last-project empty state, OK label restored); corrupt stored values; IndexedDB unavailable; storage full; four layouts × light/dark at 390×844 and 360×640 (no sideways scroll, Start New pinned, 44px zones); 0 JS errors. Screenshots checked for the list, snapshot list and 360 Sage.
-- Needs a real-device check: IndexedDB and Blob storage in Android WebView (including after the OS clears space); save/resume speed with a 4000 px photo; the 120×80 thumbnail looking right on a high-density screen; whether the Output tab's Save now is easy to find until Stage 7; the splash length; time formatting in the phone's locale; app killed mid-save.
+_Entries before #7 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 7. P15 — Flip image H / V (Load tab)
 `index.html`: `flip`, `flipScreenAxis()` (toggles the flag and negates rotation so it mirrors on screen), `view.fx/fy` in `screenToImage`, `imageToScreen`, `render`; snapshot `flipX/flipY`; Flip buttons and Load Image moved to the title row. Worked? Yes, 0 JS errors; 57/59 new checks. Misses: Sage at 360×640 overflows the panel by 14px (the Stage 3 suite shows the same).
@@ -235,3 +190,6 @@ _Entries before #6 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 10. Stage 4B — Auto Trace: Lines + Trace sub-tabs
 `index.html`: `traceCore()` (edge tracing, staircase removal, smoothing, simplify; also runs in a Web Worker via Blob URL, main-thread fallback), `runTrace()`, `clearTrace()`, `drawTrace()`, `traceSig()` ("Out of date"), `lines` settings, `serializeTrace()` / `restoreTrace()` in snapshots, `.sheet.xtall` (54dvh) for Lines. Worked? Yes, 0 JS errors; 52/52 new checks; hunter image 6 layers in 0.35 s, 4 MP × 32 colors in 2.3 s. Notes: density curve is squared (4 px to 0.25 px), Minimum region max 500; old 4A/Stage 3 placeholder-text checks are stale by design.
+
+### 11. P21 — Whole-image color matching
+`index.html`: `makeMatcher()` (shared similarity test), `wholeInto()`, `entry.scope` (`'whole'` default for new colors, saved in snapshots, in the trace signature), "Match" row in the focus panel, `.sheet.focusing` limit 42dvh. Colors saved before this build restore as Connected. Worked? Yes, 0 JS errors; 24/24 new checks.

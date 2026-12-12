@@ -151,6 +151,7 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 /* ---------- Auto Trace > Colors (Stage 4A) ---------- */
 .trace-controls[hidden]{display:none}
 .sheet.focusing .sheet-head,.sheet.focusing .subtabs{display:none}
+.sheet.focusing{max-height:42%;max-height:42dvh} /* focus panel gained the Match row (P21): 256px needed at 360x640, 40dvh is 254 */
 .subtabs{display:flex;gap:var(--vt-space-2);margin-bottom:var(--vt-space-2)}
 .subtab{flex:1;min-height:var(--vt-touch-target);padding:0 var(--vt-space-2);border:1px solid var(--vt-border);border-radius:var(--vt-radius);background:var(--vt-surface);
   color:var(--vt-ink-muted);font:500 13px var(--vt-font-ui);cursor:pointer;-webkit-tap-highlight-color:transparent}
@@ -184,6 +185,7 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
 .tfill{height:100%;width:0;background:var(--vt-accent)}
 .tprog .sub{margin:var(--vt-space-1) 0 0}
 #trace-status{margin-top:var(--vt-space-2)}
+.focus-scope .sub{flex:none;margin:0}
 .focus-row{display:flex;align-items:center;justify-content:space-between;gap:var(--vt-space-3);padding:2px}
 .seg.addsub button[data-v="add"]{border-color:#2E8B57}
 .seg.addsub button[data-v="subtract"]{border-color:#C0392B}
@@ -387,6 +389,7 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
         </div>
         <div class="cgrad big" id="focus-grad"></div>
         <div class="focus-tol" id="focus-tol-host"></div>
+        <div class="focus-row focus-scope"><span class="sub">Match</span><div id="focus-scope-host"></div></div>
         <div class="focus-row"><div id="focus-mode-host"></div><button class="btn hit" id="btn-focus-undo">Undo</button></div>
       </div></div>
     </div>
@@ -1659,7 +1662,7 @@ let subTab = 0, tolStart = null, renderQueued = false;
 
 function newEntry() {
   colors.seq++;
-  return { id: 'c' + colors.seq + '-' + Math.random().toString(36).slice(2, 7), name: 'Color ' + colors.seq, tolerance: DEFAULT_TOLERANCE, taps: [], base: null,
+  return { id: 'c' + colors.seq + '-' + Math.random().toString(36).slice(2, 7), name: 'Color ' + colors.seq, tolerance: DEFAULT_TOLERANCE, scope: 'whole', taps: [], base: null,
     mask: null, maskGen: -1, maskVer: 0, maskDirty: true, fade: 1, fadeAnim: null };
 }
 /* A dropped, never-used entry gives its number back so names stay Color 1, Color 2, ... without gaps. */
@@ -1701,14 +1704,22 @@ function rasterIndex(r, fx, fy) {
 
 /* ---------- Flood fill (4-connected scanline). Similarity: redmean-weighted RGB distance to the SEED pixel's color,
    tolerance 0-100 scaled by TOL_SCALE. Pixels with alpha < 128 (outside the image) never match. ---------- */
-function floodInto(r, seed, thr2, visit, mask, value) {
-  const d = r.data, w = r.w, h = r.h, o = seed * 4, sr = d[o], sg = d[o + 1], sb = d[o + 2];
-  function match(p) {
+function makeMatcher(r, seed, thr2) {
+  const d = r.data, o = seed * 4, sr = d[o], sg = d[o + 1], sb = d[o + 2];
+  return function (p) {
     const q = p * 4;
     if (d[q + 3] < 128) return false;
     const dr = d[q] - sr, dg = d[q + 1] - sg, db = d[q + 2] - sb, rm = (d[q] + sr) / 2;
     return (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db <= thr2;
-  }
+  };
+}
+/* Whole-image scope (P21): every pixel in the frame that passes the same test, wherever it is. */
+function wholeInto(r, seed, thr2, mask, value) {
+  const match = makeMatcher(r, seed, thr2), n = r.w * r.h;
+  for (let p = 0; p < n; p++) if (match(p)) mask[p] = value;
+}
+function floodInto(r, seed, thr2, visit, mask, value) {
+  const w = r.w, h = r.h, match = makeMatcher(r, seed, thr2);
   visit.fill(0);
   const stack = [seed];
   while (stack.length) {
@@ -1738,7 +1749,8 @@ function computeMask(entry, r) {
     const idx = rasterIndex(r, t.x, t.y);
     if (idx < 0 || r.data[idx * 4 + 3] < 128) return;
     const thr = entry.tolerance * TOL_SCALE * (t.mode === 'subtract' ? SUBTRACT_TOL_FACTOR : 1);
-    floodInto(r, idx, thr * thr, visitBuf, entry.mask, t.mode === 'subtract' ? 0 : 1);
+    if (entry.scope === 'whole') wholeInto(r, idx, thr * thr, entry.mask, t.mode === 'subtract' ? 0 : 1);
+    else floodInto(r, idx, thr * thr, visitBuf, entry.mask, t.mode === 'subtract' ? 0 : 1);
   });
   entry.maskGen = r.gen; entry.maskVer++; entry.maskDirty = false;
 }
@@ -1838,6 +1850,21 @@ cui.mode = createSegmented({ options: [{ value: 'add', label: 'Add' }, { value: 
 cui.mode.el.querySelector('.seg').classList.add('addsub'); /* green = add, red = subtract (Sec 7A) */
 cui.mode.el.querySelector('.seg').setAttribute('aria-label', 'Sampling mode');
 document.getElementById('focus-mode-host').appendChild(cui.mode.el);
+/* Match scope (P21): applies to the whole color. One undo step per change; the region is recomputed and a trace goes Out of date. */
+cui.scope = createSegmented({ options: [{ value: 'whole', label: 'Whole image' }, { value: 'connected', label: 'Connected' }], value: 'whole', onChange: function (v) {
+  const e = activeEntry();
+  if (!e || e.scope === v) return;
+  const prev = e.scope;
+  e.scope = v; e.maskDirty = true;
+  pushUndo('Match scope', function () {
+    e.scope = prev; e.maskDirty = true; markDirty();
+    if (colors.activeId === e.id) cui.scope.set(prev);
+    render();
+  });
+  markDirty(); render();
+} });
+cui.scope.el.querySelector('.seg').setAttribute('aria-label', 'Match scope');
+document.getElementById('focus-scope-host').appendChild(cui.scope.el);
 
 function refreshFocusUi(e) {
   const sw = document.getElementById('pin-swatch');
@@ -1884,6 +1911,7 @@ function setSlides(focus) {
 function enterFocus(e) {
   colors.activeId = e.id; colors.focus = true; colors.mode = 'add'; tolStart = null;
   cui.mode.set('add');
+  cui.scope.set(e.scope);
   cui.tol.set(e.tolerance);
   refreshFocusUi(e);
   if (e.taps.length) fadeTo(e, 0); else e.fade = 0;
@@ -1968,7 +1996,7 @@ function sampleTap(sx, sy) {
 /* ---------- Saved with the project (snapshot.colors). Stored values are re-validated on the way back in. ---------- */
 function serializeColors() {
   return colors.entries.filter(function (e) { return e.taps.length; }).map(function (e) {
-    return { id: e.id, name: e.name, tolerance: e.tolerance, base: e.base, taps: e.taps.map(function (t) { return { x: t.x, y: t.y, mode: t.mode }; }) };
+    return { id: e.id, name: e.name, tolerance: e.tolerance, scope: e.scope, base: e.base, taps: e.taps.map(function (t) { return { x: t.x, y: t.y, mode: t.mode }; }) };
   });
 }
 function restoreColors(arr) {
@@ -1979,6 +2007,7 @@ function restoreColors(arr) {
     if (typeof c.id === 'string' && c.id.length < 40) e.id = c.id;
     if (typeof c.name === 'string' && c.name.trim()) e.name = c.name.slice(0, 60);
     e.tolerance = isFinite(c.tolerance) ? Math.min(100, Math.max(0, Math.round(c.tolerance))) : DEFAULT_TOLERANCE;
+    e.scope = c.scope === 'whole' ? 'whole' : 'connected'; /* colors saved before P21 have no scope and keep their flood-fill behavior */
     e.base = (typeof c.base === 'string' && /^#[0-9a-fA-F]{6}$/.test(c.base)) ? c.base.toLowerCase() : null;
     e.taps = c.taps.slice(0, 500).filter(function (t) { return t && isFinite(t.x) && isFinite(t.y); }).map(function (t) { return { x: +t.x, y: +t.y, mode: t.mode === 'subtract' ? 'subtract' : 'add' }; });
     if (e.taps.length) colors.entries.push(e);
@@ -2154,7 +2183,7 @@ function hash32(str) { let hh = 2166136261; for (let i = 0; i < str.length; i++)
 function traceSig() {
   const parts = [appState.canvasW, appState.canvasH, rot.quarters, rot.fine, flip.x ? 1 : 0, flip.y ? 1 : 0, lines.density, lines.smoothing, lines.minRegion, lines.gap ? 1 : 0];
   colors.entries.forEach(function (e) {
-    if (e.taps.length) parts.push(e.id + ':' + e.tolerance + ':' + e.taps.map(function (t) { return Math.round(t.x * 100) + ',' + Math.round(t.y * 100) + t.mode[0]; }).join(';'));
+    if (e.taps.length) parts.push(e.id + ':' + e.tolerance + ':' + e.scope + ':' + e.taps.map(function (t) { return Math.round(t.x * 100) + ',' + Math.round(t.y * 100) + t.mode[0]; }).join(';'));
   });
   return hash32(parts.join('|'));
 }
