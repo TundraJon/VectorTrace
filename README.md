@@ -129,6 +129,8 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [ ] Int16 ×10 coordinate encoding, 3-byte RGB colors (Sec 10)
 - [ ] Full opcode table 0x01-0x17 and 0xFF (Sec 10)
 - [ ] State-based opcode behavior; mirror stored once with setMirrorAxis, decoder reflects at runtime (Sec 10)
+- [ ] Open paths (Line, from 6A): SVG, PNG, JONV and JONP skip the closing segment and the fill for any ring with `open`; check each exporter with a Line and a mixed open/closed part.
+- [ ] Open-path guard: force fill off on any part whose rings are all open, in `afterModel` / `restoreParts`, so a missed code path can never show a fill. Plus a scratch regression test that runs every operation on an open part. (Overrides a deliberate filled arc; needs an explicit exception if that is ever wanted.)
 
 ### Needs Decision (logged inconsistencies, not fixed)
 - [ ] Doc has no Section 11 (numbering jumps 10 to 12)
