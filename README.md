@@ -3,17 +3,7 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Stage 6 — Fine Edit Drawing (split into two builds)
-**Status:** 6A built (v0.17). 6B not yet authorized. **Target version:** 6B next (v0.18).
-**Why split:** drawing needs open paths and a new part type (touches the 5A/5B/5C code); symmetry and reference points sit on top of that, so 6A ships a working app alone.
-
-#### 6B. Symmetry and reference points
-- **Symmetry toggle** in the strip. Centerline visible when on, hidden when off, draggable, snaps to perfect vertical or horizontal with a visible indicator; position number input (frame px, X for a vertical axis, Y for a horizontal one). Axis mode comes from Settings (Vertical, Horizontal, Horizontal/Vertical with a fixed 44 degree snap, Sec 13). No free-angle mode (see Needs Decision, Sec 8 vs 13).
-- **Live mirror:** while drawing, the mirrored half appears at the same time. Polygon with symmetry on: the drawn points plus their mirror (in reverse order) form ONE outline, so a silhouette half becomes a whole shape with no overlap. Rectangle, Ellipse and Line with symmetry on: the mirror is committed as a second part named "... mirror". *(Added by Claude. Change before authorizing if wanted.)*
-- Moving the centerline between shapes works for several symmetric objects; the axis is saved in the project.
-- **Two reference points:** default names Point A and Point B, renamable, small labeled markers on the canvas, visibility toggle, draggable at any time, saved in the project (export comes with Stage 7). Opened from a Reference Points strip button.
-- **Checks:** centerline drag and both snaps (0 and 90) with the indicator, number input moves the line, all three axis modes, mirrored preview matches the final shape, polygon half-outline closes into one ring, mirror parts for Rectangle/Ellipse/Line, reference points rename/hide/drag, both saved and restored, undo for each, layouts, 0 JS errors.
-- **Risk:** a mirrored point on the wrong side of a snapped or dragged axis; test with the axis moved mid-shape and with the axis off the frame.
+_Nothing queued._
 
 ## Build Planner
 
@@ -114,9 +104,9 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Ellipse tool: center, width radius, height radius (Sec 8)
 - [x] Line tool: two points, open path (Sec 8)
 - [x] Auto-commit shapes; each point and each completion is one undo step (Sec 8)
-- [ ] Symmetry toggle: visible, draggable centerline, snap indicator, number input for position, live mirrored half (Sec 8)
+- [x] Symmetry toggle: visible, draggable centerline, snap indicator, number input for position, live mirrored half (Sec 8)
 - [ ] Symmetry angle mode (deferred): a number box 0-180 degrees in Settings for a non-orthogonal centerline (Sec 8, line 381). Does not change the file format.
-- [ ] Two named reference points: default Point A / Point B, renamable, visibility toggle, draggable, saved in project and all exports (Sec 8)
+- [x] Two named reference points: default Point A / Point B, renamable, visibility toggle, draggable, saved in project (Sec 8). Export is a Stage 7 item.
 
 ### Stage 7 — Output and File Formats
 - [ ] Preview: vector only, background toggle black/white/checker (Sec 9)
@@ -129,6 +119,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [ ] Int16 ×10 coordinate encoding, 3-byte RGB colors (Sec 10)
 - [ ] Full opcode table 0x01-0x17 and 0xFF (Sec 10)
 - [ ] State-based opcode behavior; mirror stored once with setMirrorAxis, decoder reflects at runtime (Sec 10)
+- [ ] Reference points (name, position, visibility) and the symmetry axis go into every export that carries project data (Sec 8, Sec 10; both are already saved in the snapshot as `refs` and `sym`).
 - [ ] Open paths (Line, from 6A): SVG, PNG, JONV and JONP skip the closing segment and the fill for any ring with `open`; check each exporter with a Line and a mixed open/closed part.
 - [ ] Open-path guard: force fill off on any part whose rings are all open, in `afterModel` / `restoreParts`, so a missed code path can never show a fill. Plus a scratch regression test that runs every operation on an open part. (Overrides a deliberate filled arc; needs an explicit exception if that is ever wanted.)
 
@@ -156,10 +147,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ## Build Log
 
-_Entries before #17 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 17. Stage 5B — Fine Edit: context bar, palette, eyedropper, transform, part actions
-`index.html`: `syncCtx()` / `ctxBuild()` (bar with Color, Style, Transform, Actions panes; replaces the sheet while a shape is selected), `setPartColor()` / `setPartOn()` / `setPartMatch()` (Fill OFF + Stroke OFF refused), `liveEdit()` / `commitLive()` (sliders, one undo step per drag), `flipPart()` / `scalePart()` / pinch (`pinchStart/Move/End`), `buildPalette()` / `addRecent()` (12), `sampleImage()` (source pixel), `renamePart()` / `duplicatePart()` / `deletePart()` (shared with the long-press menu), `openGmenu()`; snapshot fields `palette`, part `match`. Worked? Yes, 0 JS errors; 5B 63/63, 5A 44/45 (the stale "Eyedropper disabled" check). *(Added by Claude: tabbed bar; Settings strip button hides on phones under 700 px tall while the bar is up; picking a color switches that fill/stroke on; stroke width saved in half steps.)*
+_Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 18. Stage 5C — Fine Edit: Point Edit and Simplify Path
 `index.html`: `pe` (point mode: per-ring state 0 / selected / removed, keyed to the identity of `p.rings` so edits and undo never leave a stale index), `peTap()` / `peRectApply()` / `peApplyTool()` / `peBulk()` / `peDelete()` (ring under 3 points dropped, empty part asks first), `drawPe()` (dots, 6000 cap), point pane in the context bar, `simplifyRing()` / `simplifyRings()` / `openSimp()` / `simpClose()` (live preview, one undo step). Worked? Yes, 0 JS errors; 5C 47/47. *(Added by Claude: default angle 5.0; Select re-includes a removed point; one-finger drag draws the rectangle in point mode, two fingers still zoom; no double-tap view reset in point mode.)* Note: real traces are already polygons, so on the hunter Simplify cuts only about 4% at 5 deg and 23% at 45 deg.
@@ -172,3 +160,6 @@ _Entries before #17 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 21. Stage 6A — Fine Edit: drawing tools (v0.17)
 `index.html`: `draw` / `drawTool` with `drawPlace()` / `drawComplete()` / `drawPreview()` / `drawStop()`, Draw flyout (Polygon, Rectangle, Ellipse, Line), open rings (`ring.open`) through `partPath`, `mapRings`, `peDelete`, `simplifyRing`, `serializeParts` / `restoreParts` (type and `open` now saved), drawn parts land in the Manual group. Worked? Yes, 0 JS errors; 6A 48/48; 5C, scale, 4B, P19, P21, trace pass; 5A, 5B, P22 fail only their old-behavior checks (strip now has Draw).
+
+### 22. Stage 6B — Fine Edit: symmetry and reference points (v0.18)
+`index.html`: `symAxis` (centerline point + 0/90 orientation, mode from Settings), `symMirrorPt` / `symPolygon` / `drawComplete()` (polygon = one outline; Rectangle, Ellipse, Line also commit a "... mirror" part), `drawPreview()` / `drawPreviewOne()` (live mirror), axis dots with `axBegin` / `axMove` / `axEnd` (move, turn with 44 degree snap, one undo step per drag), `refPts` (Point A / Point B), Symmetry and Reference strip buttons with panels, `fitStrip()` (strip buttons the sheet or context bar would cover are tucked away), snapshot fields `sym`, `refs`. Worked? Yes, 0 JS errors; 6B 63/63; 5C, scale, 4B, P19, P21, trace pass; 5A, 5B, 6A, P22 fail only old-behavior checks. *(Added by Claude: reference points start hidden; the Layers button sits before Symmetry; on a 360x640 screen the Settings button hides under the sheet (it stays in the top bar); a number box that is unchanged adds no undo step.)*

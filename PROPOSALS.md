@@ -97,6 +97,15 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 ### P24. Shape fitting: circles, ellipses, lines, curves
 - Proposed in: Stage 5C. Detect when a ring is a circle or ellipse (or a straight run, or a smooth curve) and offer to replace its hundreds of points with a few exact ones. Options: (A) "Fit shape" button in the context bar, per part, with a preview and Confirm; (B) Simplify Path gains a "curves" mode that refits runs of points with Bezier segments; (C) detection at trace time. Pick A first, B later. Needs a curve-capable part model, which the 5A parts model (polygon rings only) does not have yet, so Output (Stage 7) decides how exact shapes export.
 
+### P25. Mirror an existing part across the axis
+- Proposed in: Stage 6B. A "Mirror across axis" button in the Actions pane that copies the selected part to the other side of the centerline (one undo step). Illustrator's Reflect does this; it also fixes shapes drawn before symmetry was turned on.
+
+### P26. Snap drawn points onto the axis
+- Proposed in: Stage 6B. While symmetry is on, a point placed within about 10 px of the centerline jumps onto it, so the two halves meet with no hairline gap (Inkscape-style snapping).
+
+### P27. Axis through the reference points
+- Proposed in: Stage 6B. A button that puts the centerline through the middle of Point A and Point B (nose to tail), or exactly through one of them.
+
 ## Done
 
 ### D3. Flip image H / V (was P15)

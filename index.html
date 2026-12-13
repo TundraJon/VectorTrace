@@ -183,6 +183,15 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 .dfly{position:fixed;z-index:9;display:flex;flex-direction:column;gap:var(--vt-space-1);padding:var(--vt-space-2);background:var(--vt-surface);border:1px solid var(--vt-border);border-radius:calc(var(--vt-radius) + 4px)}
 .dfly[hidden]{display:none}
 .dfly .btn{justify-content:flex-start;min-width:140px}
+.dfly.pnl{min-width:190px;max-width:260px;gap:var(--vt-space-2)}
+.dfly .prow{display:flex;align-items:center;gap:var(--vt-space-2)}
+.dfly .prow .sub{flex:1}
+.dfly .prow .btn-icon{min-width:0;width:var(--vt-touch-target);flex:none}
+.dfly .prow input{height:var(--vt-touch-target);min-width:0;padding:0 var(--vt-space-3);border:1px solid var(--vt-border);border-radius:var(--vt-radius);background:var(--vt-surface);color:inherit;font:inherit}
+.dfly .prow input[type="number"]{width:88px;text-align:right}
+.dfly .prow input[type="text"]{flex:1;width:130px}
+.dfly .pnote{font-size:12px;line-height:1.3;opacity:.8}
+.toolstrip .btn.nofit{display:none} /* 6B: strip buttons the context bar would cover are tucked away while it is open (set by fitStrip) */
 @media (max-height:700px){body.ctx-open #tool-eyedrop{display:none}} /* short phones: the bar would cover it; the palette has its own Eyedropper button */
 /* Fine Edit (5C): point mode pane + Simplify panel */
 .ctx-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--vt-space-2);margin-bottom:var(--vt-space-2)}
@@ -423,6 +432,8 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
   <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7-2"/></symbol>
   <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
   <symbol id="i-tri" viewBox="0 0 24 24"><path d="M9 6l7 6-7 6z"/></symbol>
+  <symbol id="i-sym" viewBox="0 0 24 24"><path d="M12 2v20" stroke-dasharray="2.5 2.5"/><path d="M9 7l-6 10h6z"/><path d="M15 7l6 10h-6z"/></symbol>
+  <symbol id="i-ref" viewBox="0 0 24 24"><path d="M12 21s-6-6.2-6-11a6 6 0 0112 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></symbol>
   <symbol id="i-draw" viewBox="0 0 24 24"><path d="M5 19l2-10 9-4 3 9-8 7z"/><circle cx="5" cy="19" r="1.6"/><circle cx="7" cy="9" r="1.6"/><circle cx="16" cy="5" r="1.6"/></symbol>
   <symbol id="i-shape" viewBox="0 0 24 24"><path d="M4 18l4-12 6 4 6-2-3 10z"/></symbol>
 </svg>
@@ -460,6 +471,8 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
   <button class="btn btn-icon hit" id="tool-point" aria-label="Point Edit" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-node"/></svg></button>
   <button class="btn btn-icon hit" id="tool-draw" aria-label="Draw" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-draw"/></svg></button>
   <button class="btn btn-icon hit" id="tool-layers" aria-label="Layers" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></button>
+  <button class="btn btn-icon hit" id="tool-sym" aria-label="Symmetry" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sym"/></svg></button>
+  <button class="btn btn-icon hit" id="tool-ref" aria-label="Reference points" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-ref"/></svg></button>
   <button class="btn btn-icon hit" id="tool-eyedrop" aria-label="Eyedropper" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-dropper"/></svg></button>
   <button class="btn btn-icon hit" id="tool-settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
 </nav>
@@ -472,6 +485,16 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
   <button class="btn hit" data-k="rect" role="menuitem">Rectangle</button>
   <button class="btn hit" data-k="ellipse" role="menuitem">Ellipse</button>
   <button class="btn hit" data-k="line" role="menuitem">Line</button>
+</div>
+<div class="dfly pnl" id="sympanel" hidden role="dialog" aria-label="Symmetry">
+  <div class="prow"><label class="sub" for="sym-pos" id="sym-lab">Axis X (px)</label><input id="sym-pos" type="number" inputmode="decimal" step="1" aria-label="Axis position"></div>
+  <div class="pnote" id="sym-note"></div>
+  <button class="btn hit" id="sym-off">Turn symmetry off</button>
+</div>
+<div class="dfly pnl" id="refpanel" hidden role="dialog" aria-label="Reference points">
+  <div class="prow"><button class="btn btn-icon hit" id="ref-vis-0" data-i="0" aria-pressed="false" aria-label="Show Point A"><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg></button><input id="ref-name-0" data-i="0" type="text" maxlength="24" autocomplete="off" aria-label="Name of the first point"></div>
+  <div class="prow"><button class="btn btn-icon hit" id="ref-vis-1" data-i="1" aria-pressed="false" aria-label="Show Point B"><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg></button><input id="ref-name-1" data-i="1" type="text" maxlength="24" autocomplete="off" aria-label="Name of the second point"></div>
+  <div class="pnote">Eye shows or hides a point. Drag a shown point to move it.</div>
 </div>
 <div class="qmenu" id="qmenu" hidden>
   <button class="btn hit" data-a="rename">Rename</button>
@@ -614,7 +637,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.17';
+const APP_VERSION = 'v0.18';
 
 /* =====================================================================================
    State
@@ -908,12 +931,14 @@ function onTouchStart(e) {
     lastTouch.y = touchStartY = e.touches[0].clientY;
     touchMoved = false;
     twoFingerUsed = false;
-    draw.cur = (currentTab === 2 && drawTool && draw.pts.length) ? scrToFrame(lastTouch.x, lastTouch.y) : null; /* 6A: with a shape under way, a one-finger drag steers the preview instead of panning */
+    axBegin(lastTouch.x, lastTouch.y); /* 6B: a finger on the axis dot or a reference point drags that instead */
+    draw.cur = (currentTab === 2 && drawTool && draw.pts.length && !axDrag) ? scrToFrame(lastTouch.x, lastTouch.y) : null; /* 6A: with a shape under way, a one-finger drag steers the preview instead of panning */
     if (draw.cur) render();
-    pe.rect = (currentTab === 2 && pe.on) ? { x0: lastTouch.x, y0: lastTouch.y, x1: lastTouch.x, y1: lastTouch.y } : null; /* 5C: one finger drags a selection rectangle in point mode */
+    pe.rect = (currentTab === 2 && pe.on && !axDrag) ? { x0: lastTouch.x, y0: lastTouch.y, x1: lastTouch.x, y1: lastTouch.y } : null; /* 5C: one finger drags a selection rectangle in point mode */
     offDrag = (currentTab === 0 && srcImg) ? { x: imgOff.x, y: imgOff.y, s: imgScale } : null;
   } else if (e.touches.length === 2) {
     twoFingerUsed = true;
+    axCancel();
     pe.rect = null; draw.cur = null;
     lastTouch.dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
     lastTouch.midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
@@ -927,7 +952,8 @@ function onTouchMove(e) {
   e.preventDefault();
   if (e.touches.length === 1) {
     if (Math.hypot(e.touches[0].clientX - touchStartX, e.touches[0].clientY - touchStartY) > 8) touchMoved = true;
-    if (pe.rect) { pe.rect.x1 = e.touches[0].clientX; pe.rect.y1 = e.touches[0].clientY; }
+    if (axDrag) axMove(e.touches[0].clientX, e.touches[0].clientY);
+    else if (pe.rect) { pe.rect.x1 = e.touches[0].clientX; pe.rect.y1 = e.touches[0].clientY; }
     else if (draw.cur) draw.cur = scrToFrame(e.touches[0].clientX, e.touches[0].clientY);
     else if (currentTab === 0 && srcImg) { /* Load tab: the drag slides the image under the frame (P22) */
       imgOff.x += (e.touches[0].clientX - lastTouch.x) / view.scale;
@@ -970,6 +996,7 @@ function onTouchMove(e) {
 
 function onTouchEnd(e) {
   if (pinch && e.touches.length < 2) pinchEnd();
+  if (axDrag && e.touches.length === 0) axEnd(e.type === 'touchend');
   if (draw.cur && e.touches.length === 0) { const dc = draw.cur; draw.cur = null; if (e.type === 'touchend' && touchMoved && !twoFingerUsed) drawPlace(dc); else render(); } /* drag then release places the point where the finger lifted */
   if (pe.rect && e.touches.length === 0) { const rc = pe.rect; pe.rect = null; if (e.type === 'touchend' && touchMoved) peRectApply(rc); else render(); }
   if (e.touches.length === 0 && offDrag) { /* end of a slide: one undo step, and the saved project changed */
@@ -1033,13 +1060,14 @@ function selectTab(i) {
   document.getElementById('trace-controls').hidden = i !== 1;
   currentTab = i;
   toolstrip.classList.toggle('show', i === 2);
-  if (i !== 2) { setLayersPanel(false); hideQmenu(); armEyedrop(false); closePalette(); closeGmenu(); drawStop(); }
+  if (i !== 2) { setLayersPanel(false); hideQmenu(); armEyedrop(false); closePalette(); closeGmenu(); drawStop(); closeAux(); }
   else updateFineText();
   refreshTraceUi();
   updateCoverageReadout();
   sheet.classList.toggle('focusing', i === 1 && colors.focus);
   syncCtx(); /* 5B: the context bar follows the selection on tab 2 */
   measureWorkspace(); /* the panel's height differs per tab, which moves the workspace center */
+  fitStrip();
   render(); /* the color overlay shows on Auto Trace only */
 }
 tabButtons.forEach(function (b, i) { b.addEventListener('click', function () { selectTab(i); }); });
@@ -1381,6 +1409,7 @@ function setSetting(key, value) {
   saveSettings();
   if (key === 'autoSaveOn' || key === 'autoSaveMinutes') restartAutoSave(); /* Stage 2 */
   if (key === 'toolStripSide') applyToolSide(); /* Stage 5A */
+  if (key === 'symmetryMode') applySymMode(); /* Stage 6B */
 }
 
 /* =====================================================================================
@@ -1646,6 +1675,7 @@ function beginProject(file) {
   resetTrace();
   resetParts();
   resetPalette();
+  resetSym();
   clearUndo();
 }
 
@@ -1694,7 +1724,7 @@ function doSave(kind) {
   if (!srcImg || !session.imageBlob) return Promise.reject(new Error('nothing to save'));
   const wasStored = session.stored;
   const snap = { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
-    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, imgScale: imgScale, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap }, trace: serializeTrace(), parts: serializeParts(), schema: 1 };
+    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, imgScale: imgScale, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap }, trace: serializeTrace(), parts: serializeParts(), sym: symSnap(), refs: refSnap(), schema: 1 };
   session.dirty = false; /* anything changing from here on counts for the next save */
   return openDb().then(function (db) {
     return new Promise(function (resolve, reject) {
@@ -1921,6 +1951,7 @@ function resumeSnapshot(en, sn) {
     restoreColors(sn.colors);
     restoreTrace(sn.lines, sn.trace);
     restorePalette(sn.palette);
+    restoreSym(sn.sym, sn.refs);
     restoreParts(sn.parts); /* snapshots saved before Stage 5A have none: parts rebuild from the saved trace */
     syncSizeInputs();
     updateStats();
@@ -3139,6 +3170,7 @@ function drawParts() {
     if (pe.on) drawPe(sp);
   }
   if (drawTool) drawPreview();
+  drawSym(); drawRefs();
 }
 
 /* ---------- Tap selection: frontmost visible, unlocked part whose fill holds the tap, or whose edge is within TAP_TOLERANCE_PX ---------- */
@@ -3652,6 +3684,7 @@ function syncCtx() {
   if (simp.open && (!sp || sp.id !== simp.id)) simpDrop();
   ctxbar.classList.toggle('open', open); ctxbar.inert = !open;
   document.body.classList.toggle('ctx-open', open);
+  fitStrip();
   if (open) {
     const $ = function (id) { return document.getElementById(id); };
     $('ctx-fill-sw').style.background = sp.fill.color; $('ctx-fill-sw').classList.toggle('off', !sp.fill.on);
@@ -3943,30 +3976,54 @@ function nextDrawName(label) {
   return label + ' ' + (mx + 1);
 }
 function drawComplete(rings, kind) {
+  const mir = symOn(), extra = (mir && kind !== 'polygon') ? 2 : 1; /* 6B: with symmetry on, Rectangle / Ellipse / Line also commit a mirror part */
   let g = model.groups.filter(function (x) { return x.id === 'manual'; })[0];
-  if (g && g.parts.length >= MAX_PARTS_PER_GROUP) { flashNote('The Manual group is full'); return; }
+  if (g && g.parts.length + extra > MAX_PARTS_PER_GROUP) { flashNote('The Manual group is full'); return; }
+  if (mir && kind === 'polygon') { /* the drawn half plus its mirror (reversed) is ONE outline */
+    const q = symPolygon(rings[0].p);
+    if (q.length < 6) { flashNote('Too few points for the mirrored outline'); return; }
+    rings = [{ h: 0, p: q }];
+  }
   const prevPts = draw.pts.slice(), before = snapModel(), open = rings[0].open ? true : false;
   if (!g) { g = { id: 'manual', name: 'Manual', collapsed: false, parts: [] }; model.groups.push(g); }
-  const fillColor = palette.recent.length ? palette.recent[0] : '#808080', p = mkPart(nextDrawName(DRAW_LABEL[kind]), rings.map(function (r) { return { h: r.h, open: r.open, p: r.p }; }), fillColor, null);
-  p.type = 'drawn';
-  p.fill.on = open ? false : settings.fillOn; p.stroke.on = open ? true : settings.strokeOn;
-  if (!p.fill.on && !p.stroke.on) p.fill.on = true; /* Fill OFF + Stroke OFF is never allowed */
-  p.stroke.color = settings.strokeColor; p.stroke.width = settings.strokeWidth;
-  g.parts.push(p);
+  const fillColor = palette.recent.length ? palette.recent[0] : '#808080', nm = nextDrawName(DRAW_LABEL[kind]);
+  function styled(name, rr) {
+    const q = mkPart(name, rr.map(function (r) { return { h: r.h, open: r.open, p: r.p }; }), fillColor, null);
+    q.type = 'drawn';
+    q.fill.on = open ? false : settings.fillOn; q.stroke.on = open ? true : settings.strokeOn;
+    if (!q.fill.on && !q.stroke.on) q.fill.on = true; /* Fill OFF + Stroke OFF is never allowed */
+    q.stroke.color = settings.strokeColor; q.stroke.width = settings.strokeWidth;
+    return q;
+  }
+  g.parts.push(styled(nm, rings));
+  if (extra === 2) g.parts.push(styled(nm + ' mirror', rings.map(function (r) { return { h: r.h, open: r.open, p: symMirrorArr(r.p) }; })));
   draw.pts = []; model.dirty = true;
   pushUndo('Add ' + DRAW_LABEL[kind].toLowerCase(), function () { restoreModel(before); if (drawTool === kind) draw.pts = prevPts; drawHint(); render(); });
   markDirty(); afterModel(); drawHint();
 }
 function drawPreview() {
+  drawPreviewOne(draw.pts, draw.cur, false);
+  if (symOn() && draw.pts.length) { /* 6B: the mirrored half appears at the same time */
+    const mp = draw.pts.map(symMirrorPt);
+    drawPreviewOne(mp, draw.cur ? symMirrorPt(draw.cur) : null, true);
+    if (drawTool === 'polygon') { /* dashed joins show the single outline the polygon will become */
+      const k = 1 / view.scale, a = draw.pts[0], b = draw.pts[draw.pts.length - 1];
+      ctx.save(); ctx.strokeStyle = frameColor; ctx.lineWidth = 2 * k; ctx.setLineDash([6 * k, 4 * k]);
+      ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(mp[0].x, mp[0].y); ctx.moveTo(b.x, b.y); ctx.lineTo(mp[mp.length - 1].x, mp[mp.length - 1].y); ctx.stroke(); ctx.restore();
+    }
+  }
+}
+function drawPreviewOne(pts, cur, mirrored) {
   if (!frameColor) frameColor = getComputedStyle(root).getPropertyValue('--vt-canvas-path-stroke').trim() || '#0055D4';
-  const s = view.scale, k = 1 / s, pts = draw.pts, cur = draw.cur, acc = frameColor;
+  const s = view.scale, k = 1 / s, acc = frameColor;
   ctx.save();
+  if (mirrored) ctx.globalAlpha = 0.6;
   ctx.strokeStyle = acc; ctx.fillStyle = acc; ctx.lineWidth = 2 * k; ctx.lineJoin = 'round'; ctx.setLineDash([6 * k, 4 * k]);
   const a = pts[0];
   if (drawTool === 'polygon' && pts.length) {
     ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(a.x, a.y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
     if (cur) { ctx.setLineDash([6 * k, 4 * k]); ctx.beginPath(); ctx.moveTo(pts[pts.length - 1].x, pts[pts.length - 1].y); ctx.lineTo(cur.x, cur.y); ctx.stroke(); }
-    if (pts.length >= 3) { ctx.setLineDash([]); ctx.beginPath(); ctx.arc(a.x, a.y, TAP_TOLERANCE_PX * k, 0, 6.2832); ctx.stroke(); } /* the close target */
+    if (pts.length >= 3 && !mirrored) { ctx.setLineDash([]); ctx.beginPath(); ctx.arc(a.x, a.y, TAP_TOLERANCE_PX * k, 0, 6.2832); ctx.stroke(); } /* the close target */
   } else if (drawTool === 'rect' && pts.length === 1 && cur) { ctx.strokeRect(Math.min(a.x, cur.x), Math.min(a.y, cur.y), Math.abs(cur.x - a.x), Math.abs(cur.y - a.y));
   } else if (drawTool === 'ellipse' && pts.length) {
     const rx = pts.length === 1 ? (cur ? Math.abs(cur.x - a.x) : 0) : Math.abs(pts[1].x - a.x), ry = pts.length === 1 ? rx : (cur ? Math.abs(cur.y - a.y) : rx);
@@ -3988,6 +4045,214 @@ drawBtn.addEventListener('click', function () {
 });
 drawFly.addEventListener('click', function (e) { const b = e.target.closest('button'); if (b) drawStart(b.dataset.k); });
 document.addEventListener('pointerdown', function (e) { if (!drawFly.hidden && !drawFly.contains(e.target) && !drawBtn.contains(e.target)) drawFly.hidden = true; }, true);
+
+/* =====================================================================================
+   Symmetry and reference points (Stage 6B, Sec 8)
+   The centerline is one point (cx, cy) plus an orientation: ang 90 = vertical (x = cx), ang 0 = horizontal (y = cy), frame units.
+   Settings pick Vertical, Horizontal or Horizontal / Vertical; only the last shows a turn dot, and it snaps to 0 or 90 within 44 degrees.
+   The axis and the two reference points are saved in the snapshot (sym, refs); each change is one undo step.
+   ===================================================================================== */
+const symAxis = { on: false, cx: 0, cy: 0, ang: 90 };
+const refPts = [{ name: 'Point A', x: null, y: null, vis: false }, { name: 'Point B', x: null, y: null, vis: false }]; /* x / y null = the default spot, so it follows the canvas size until dragged */
+const SYM_HIT_PX = 24, SYM_SNAP_DEG = 44, SYM_HANDLE_GAP = 80, SYM_COLOR = '#d6247a', REF_COLOR = '#e08a00', REF_NAME_MAX = 24;
+let axDrag = null; /* a finger drag on an axis dot or a reference point: { k, x0, y0, before, moved, piv, pf, cur, snap } */
+const symBtn = document.getElementById('tool-sym'), refBtn = document.getElementById('tool-ref'), symPanel = document.getElementById('sympanel'), refPanel = document.getElementById('refpanel');
+const symPos = document.getElementById('sym-pos'), symLab = document.getElementById('sym-lab'), symNote = document.getElementById('sym-note');
+function symOn() { return symAxis.on && currentTab === 2; }
+function symMirrorPt(q) { return symAxis.ang === 90 ? { x: 2 * symAxis.cx - q.x, y: q.y } : { x: q.x, y: 2 * symAxis.cy - q.y }; }
+function symMirrorArr(a) {
+  const o = new Float32Array(a.length);
+  for (let i = 0; i < a.length; i += 2) { const m = symMirrorPt({ x: a[i], y: a[i + 1] }); o[i] = m.x; o[i + 1] = m.y; }
+  return o;
+}
+/* Half outline + its mirror in reverse order = one closed ring. Points that sit on the axis would repeat, so near-duplicates are dropped (also first vs last). */
+function symPolygon(a) {
+  const n = a.length / 2, pts = [];
+  for (let i = 0; i < n; i++) pts.push({ x: a[2 * i], y: a[2 * i + 1] });
+  for (let i = n - 1; i >= 0; i--) pts.push(symMirrorPt(pts[i]));
+  const keep = [];
+  pts.forEach(function (q) { const l = keep[keep.length - 1]; if (!l || Math.hypot(q.x - l.x, q.y - l.y) >= 0.5) keep.push(q); });
+  if (keep.length > 1 && Math.hypot(keep[0].x - keep[keep.length - 1].x, keep[0].y - keep[keep.length - 1].y) < 0.5) keep.pop();
+  return ptsToArray(keep);
+}
+function symSnap() { return { on: symAxis.on, cx: symAxis.cx, cy: symAxis.cy, ang: symAxis.ang }; }
+function refSnap() { return refPts.map(function (r) { return { name: r.name, x: r.x, y: r.y, vis: r.vis }; }); }
+function symPut(o) { symAxis.on = o.on; symAxis.cx = o.cx; symAxis.cy = o.cy; symAxis.ang = o.ang; if (!symAxis.on) symPanel.hidden = true; symSyncUi(); render(); }
+function refPut(a) { a.forEach(function (o, i) { refPts[i].name = o.name; refPts[i].x = o.x; refPts[i].y = o.y; refPts[i].vis = o.vis; }); symSyncUi(); render(); }
+function symEdit(label, fn) { const b = symSnap(); fn(); markDirty(); pushUndo(label, function () { symPut(b); markDirty(); }); symSyncUi(); render(); }
+function refEdit(label, fn) { const b = refSnap(); fn(); markDirty(); pushUndo(label, function () { refPut(b); markDirty(); }); symSyncUi(); render(); }
+function refPos(i) { const r = refPts[i]; return { x: r.x === null ? (i ? 1 : -1) * appState.canvasW / 4 : r.x, y: r.y === null ? 0 : r.y }; }
+function resetSym() {
+  symAxis.on = false; symAxis.cx = 0; symAxis.cy = 0; symAxis.ang = settings && settings.symmetryMode === 'horizontal' ? 0 : 90;
+  refPts[0].name = 'Point A'; refPts[1].name = 'Point B'; refPts.forEach(function (r) { r.x = null; r.y = null; r.vis = false; });
+  axDrag = null; closeAux(); symSyncUi();
+}
+function numOr(v, d, lim) { return (typeof v === 'number' && isFinite(v)) ? Math.max(-lim, Math.min(lim, v)) : d; }
+function restoreSym(o, rr) {
+  resetSym();
+  if (o && typeof o === 'object') { symAxis.on = o.on === true; symAxis.cx = numOr(o.cx, 0, 1e5); symAxis.cy = numOr(o.cy, 0, 1e5); symAxis.ang = o.ang === 0 ? 0 : 90; }
+  applySymMode(true); /* Settings decide the orientation unless the mode is Horizontal / Vertical */
+  if (Array.isArray(rr)) rr.slice(0, 2).forEach(function (o2, i) {
+    if (!o2 || typeof o2 !== 'object') return;
+    const nm = typeof o2.name === 'string' ? o2.name.trim().slice(0, REF_NAME_MAX) : '';
+    refPts[i].name = nm || (i ? 'Point B' : 'Point A');
+    refPts[i].x = (typeof o2.x === 'number' && isFinite(o2.x)) ? numOr(o2.x, 0, 1e5) : null; refPts[i].y = (typeof o2.y === 'number' && isFinite(o2.y)) ? numOr(o2.y, 0, 1e5) : null;
+    refPts[i].vis = o2.vis === true;
+  });
+  symSyncUi(); render();
+}
+function applySymMode(quiet) {
+  if (settings.symmetryMode === 'vertical') symAxis.ang = 90; else if (settings.symmetryMode === 'horizontal') symAxis.ang = 0;
+  if (!quiet) { symSyncUi(); render(); }
+}
+function symSyncUi() {
+  symBtn.setAttribute('aria-pressed', symAxis.on ? 'true' : 'false');
+  const v = symAxis.ang === 90 ? symAxis.cx : symAxis.cy;
+  symLab.textContent = symAxis.ang === 90 ? 'Axis X (px)' : 'Axis Y (px)';
+  if (document.activeElement !== symPos) symPos.value = String(Math.round(v * 10) / 10);
+  symNote.textContent = (settings && settings.symmetryMode === 'both') ? 'Drag the top dot to move the line, the lower dot to turn it (snaps to 0° or 90°).' : 'Drag the dot to move the line.';
+  refPts.forEach(function (r, i) {
+    const b = document.getElementById('ref-vis-' + i), inp = document.getElementById('ref-name-' + i);
+    b.setAttribute('aria-pressed', r.vis ? 'true' : 'false'); b.setAttribute('aria-label', (r.vis ? 'Hide ' : 'Show ') + r.name);
+    b.querySelector('use').setAttribute('href', r.vis ? '#i-eye' : '#i-eye-off');
+    if (document.activeElement !== inp) inp.value = r.name;
+  });
+  refBtn.setAttribute('aria-pressed', (refPts[0].vis || refPts[1].vis) ? 'true' : 'false');
+}
+function closeAux() { symPanel.hidden = true; refPanel.hidden = true; }
+function placePanel(el, btn) {
+  el.hidden = false;
+  const b = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, onRight = toolstrip.classList.contains('right');
+  el.style.left = Math.max(8, Math.min(innerWidth - w - 8, onRight ? b.left - w - 8 : b.right + 8)) + 'px';
+  el.style.top = Math.max(8, Math.min(innerHeight - h - 8, b.top)) + 'px';
+}
+/* Strip buttons that the context bar (a shape is selected) or the bottom sheet would cover are hidden, the last ones first; Layers and the ones above it stay where there is room. */
+function fitStrip() {
+  const btns = Array.prototype.slice.call(toolstrip.querySelectorAll('.btn'));
+  btns.forEach(function (b) { b.classList.remove('nofit'); });
+  if (currentTab !== 2) return;
+  const limit = document.body.classList.contains('ctx-open') ? innerHeight - ctxbar.offsetHeight - 24 : sheet.getBoundingClientRect().top - 8;
+  for (let i = btns.length - 1; i > 0; i--) { const r = btns[i].getBoundingClientRect(); if (!r.height) continue; if (r.bottom > limit) btns[i].classList.add('nofit'); else break; }
+}
+if (window.ResizeObserver) { const ro = new ResizeObserver(fitStrip); ro.observe(ctxbar); ro.observe(sheet); }
+
+/* ---------- Handles on the canvas (screen positions; the line itself spans the screen) ---------- */
+function symTopY() { const v = parseFloat(getComputedStyle(root).getPropertyValue('--vt-topbars-h')); return isFinite(v) ? v : 108; }
+function symHandles() {
+  const left = toolstrip.classList.contains('left'), both = settings.symmetryMode === 'both', top = symTopY();
+  const clamp = function (v, lo, hi) { return Math.max(lo, Math.min(hi, v)); };
+  if (symAxis.ang === 90) {
+    const x = clamp(view.tx + symAxis.cx * view.scale, left ? 72 : 28, innerWidth - (left ? 28 : 72)), y = top + 64;
+    return { mv: { x: x, y: y }, tn: both ? { x: x, y: y + SYM_HANDLE_GAP } : null };
+  }
+  const y = clamp(view.ty + symAxis.cy * view.scale, top + 40, innerHeight - 60), x = left ? 84 : 36;
+  return { mv: { x: x, y: y }, tn: both ? { x: x + SYM_HANDLE_GAP, y: y } : null };
+}
+function axHit(sx, sy) {
+  if (currentTab !== 2) return null;
+  const near = function (q) { return q && Math.hypot(q.x - sx, q.y - sy) <= SYM_HIT_PX; };
+  if (symAxis.on) { const h = symHandles(); if (near(h.tn)) return 'turn'; if (near(h.mv)) return 'move'; }
+  for (let i = 0; i < 2; i++) if (refPts[i].vis) { const pp = refPos(i); if (near({ x: view.tx + pp.x * view.scale, y: view.ty + pp.y * view.scale })) return 'ref' + i; }
+  return null;
+}
+function axBegin(sx, sy) {
+  axDrag = null;
+  const k = axHit(sx, sy);
+  if (!k) return;
+  const h = symHandles();
+  axDrag = { k: k, x0: sx, y0: sy, before: k.indexOf('ref') === 0 ? refSnap() : symSnap(), moved: false, cur: null, snap: symAxis.ang, piv: null, pf: null };
+  if (k === 'turn') { axDrag.piv = { x: h.mv.x, y: h.mv.y }; axDrag.pf = scrToFrame(h.mv.x, h.mv.y); }
+}
+function axMove(sx, sy) {
+  const d = axDrag; if (!d || !touchMoved) return;
+  d.moved = true; d.cur = { x: sx, y: sy };
+  const dx = (sx - d.x0) / view.scale, dy = (sy - d.y0) / view.scale;
+  if (d.k === 'move') { if (symAxis.ang === 90) symAxis.cx = d.before.cx + dx; else symAxis.cy = d.before.cy + dy; }
+  else if (d.k === 'turn') { /* the angle of the finger around the upper dot; snaps to 0 or 90 within the tolerance */
+    const a = (((Math.atan2(sy - d.piv.y, sx - d.piv.x) * 180 / Math.PI) % 180) + 180) % 180, dh = Math.min(a, 180 - a), dv = Math.abs(a - 90);
+    d.snap = dv <= SYM_SNAP_DEG ? 90 : (dh <= SYM_SNAP_DEG ? 0 : symAxis.ang);
+    symAxis.ang = d.snap; symAxis.cx = d.pf.x; symAxis.cy = d.pf.y;
+  } else { const i = +d.k.slice(3), b = d.before[i], pp = { x: b.x === null ? (i ? 1 : -1) * appState.canvasW / 4 : b.x, y: b.y === null ? 0 : b.y }; refPts[i].x = pp.x + dx; refPts[i].y = pp.y + dy; }
+  symSyncUi(); render();
+}
+function axCancel() {
+  const d = axDrag; axDrag = null;
+  if (!d) return;
+  if (d.k.indexOf('ref') === 0) refPut(d.before); else symPut(d.before);
+}
+function axEnd(ok) {
+  const d = axDrag; axDrag = null;
+  if (!d) return;
+  if (!ok) { if (d.moved) { if (d.k.indexOf('ref') === 0) refPut(d.before); else symPut(d.before); } return; }
+  if (!d.moved) { render(); return; } /* a tap near a dot is an ordinary tap */
+  markDirty();
+  if (d.k.indexOf('ref') === 0) { const b = d.before; pushUndo('Move ' + refPts[+d.k.slice(3)].name, function () { refPut(b); markDirty(); }); }
+  else { const b = d.before; pushUndo(d.k === 'turn' ? 'Turn axis' : 'Move axis', function () { symPut(b); markDirty(); }); }
+  symSyncUi(); render();
+}
+
+/* ---------- Drawing the axis and the markers (inside the frame transform) ---------- */
+function drawSym() {
+  if (!symAxis.on) return;
+  const s = view.scale, k = 1 / s, h = symHandles(), x0 = -view.tx * k, x1 = (innerWidth - view.tx) * k, y0 = -view.ty * k, y1 = (innerHeight - view.ty) * k;
+  ctx.save(); ctx.lineWidth = 2 * k; ctx.strokeStyle = SYM_COLOR; ctx.fillStyle = SYM_COLOR; ctx.setLineDash([10 * k, 6 * k]);
+  ctx.beginPath();
+  if (symAxis.ang === 90) { ctx.moveTo(symAxis.cx, y0); ctx.lineTo(symAxis.cx, y1); } else { ctx.moveTo(x0, symAxis.cy); ctx.lineTo(x1, symAxis.cy); }
+  ctx.stroke(); ctx.setLineDash([]);
+  const dot = function (q, ring) { const f = scrToFrame(q.x, q.y); ctx.beginPath(); ctx.arc(f.x, f.y, 11 * k, 0, 6.2832); ctx.fillStyle = '#fff'; ctx.fill(); ctx.lineWidth = 3 * k; ctx.stroke(); if (!ring) { ctx.beginPath(); ctx.arc(f.x, f.y, 5 * k, 0, 6.2832); ctx.fillStyle = SYM_COLOR; ctx.fill(); } };
+  dot(h.mv, false); if (h.tn) dot(h.tn, true);
+  if (axDrag && axDrag.k === 'turn' && axDrag.cur) { /* the finger's own direction (dashed) and where it snapped */
+    const pf = scrToFrame(axDrag.piv.x, axDrag.piv.y), cf = scrToFrame(axDrag.cur.x, axDrag.cur.y);
+    ctx.globalAlpha = 0.5; ctx.setLineDash([4 * k, 4 * k]); ctx.lineWidth = 1.5 * k; ctx.beginPath(); ctx.moveTo(pf.x, pf.y); ctx.lineTo(cf.x, cf.y); ctx.stroke();
+    ctx.globalAlpha = 1; ctx.setLineDash([]); ctx.font = '600 ' + 13 * k + 'px sans-serif'; ctx.lineWidth = 4 * k; ctx.strokeStyle = '#fff'; ctx.fillStyle = SYM_COLOR;
+    const t = 'Snapped: ' + (axDrag.snap === 90 ? 'vertical 90°' : 'horizontal 0°'); ctx.strokeText(t, cf.x + 16 * k, cf.y - 16 * k); ctx.fillText(t, cf.x + 16 * k, cf.y - 16 * k);
+  }
+  ctx.restore();
+}
+function drawRefs() {
+  const k = 1 / view.scale;
+  refPts.forEach(function (r, i) {
+    if (!r.vis) return;
+    const pp = refPos(i);
+    ctx.save(); ctx.lineWidth = 2 * k; ctx.strokeStyle = REF_COLOR; ctx.fillStyle = REF_COLOR;
+    ctx.beginPath(); ctx.arc(pp.x, pp.y, 7 * k, 0, 6.2832); ctx.fillStyle = '#fff'; ctx.fill(); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(pp.x - 12 * k, pp.y); ctx.lineTo(pp.x + 12 * k, pp.y); ctx.moveTo(pp.x, pp.y - 12 * k); ctx.lineTo(pp.x, pp.y + 12 * k); ctx.stroke();
+    ctx.font = '600 ' + 13 * k + 'px sans-serif'; ctx.lineWidth = 4 * k; ctx.strokeStyle = '#fff'; ctx.fillStyle = REF_COLOR; ctx.strokeText(r.name, pp.x + 12 * k, pp.y - 10 * k); ctx.fillText(r.name, pp.x + 12 * k, pp.y - 10 * k);
+    ctx.restore();
+  });
+}
+
+/* ---------- Strip buttons and panels ---------- */
+symBtn.addEventListener('click', function () {
+  hideQmenu(); refPanel.hidden = true; drawFly.hidden = true;
+  if (!symAxis.on) { symEdit('Symmetry on', function () { symAxis.on = true; }); placePanel(symPanel, symBtn); return; }
+  if (symPanel.hidden) placePanel(symPanel, symBtn); else symPanel.hidden = true;
+});
+refBtn.addEventListener('click', function () {
+  hideQmenu(); symPanel.hidden = true; drawFly.hidden = true;
+  if (refPanel.hidden) { symSyncUi(); placePanel(refPanel, refBtn); } else refPanel.hidden = true;
+});
+document.getElementById('sym-off').addEventListener('click', function () { symEdit('Symmetry off', function () { symAxis.on = false; }); symPanel.hidden = true; });
+symPos.addEventListener('change', function () {
+  const v = parseFloat(symPos.value);
+  if (!isFinite(v) || numOr(v, 0, 1e5) === (symAxis.ang === 90 ? symAxis.cx : symAxis.cy)) { symSyncUi(); return; } /* a bad or unchanged number adds no undo step (the browser's own change on blur would repeat one) */
+  symEdit('Move axis', function () { if (symAxis.ang === 90) symAxis.cx = numOr(v, 0, 1e5); else symAxis.cy = numOr(v, 0, 1e5); });
+});
+refPanel.addEventListener('click', function (e) {
+  const b = e.target.closest('button[data-i]'); if (!b) return;
+  const i = +b.dataset.i; refEdit((refPts[i].vis ? 'Hide ' : 'Show ') + refPts[i].name, function () { refPts[i].vis = !refPts[i].vis; });
+});
+refPanel.addEventListener('change', function (e) {
+  const inp = e.target.closest('input[data-i]'); if (!inp) return;
+  const i = +inp.dataset.i, nm = inp.value.trim().slice(0, REF_NAME_MAX) || (i ? 'Point B' : 'Point A');
+  if (nm === refPts[i].name) { symSyncUi(); return; }
+  refEdit('Rename point', function () { refPts[i].name = nm; });
+});
+document.addEventListener('pointerdown', function (e) {
+  if (!symPanel.hidden && !symPanel.contains(e.target) && !symBtn.contains(e.target)) symPanel.hidden = true;
+  if (!refPanel.hidden && !refPanel.contains(e.target) && !refBtn.contains(e.target)) refPanel.hidden = true;
+}, true);
+symSyncUi();
 
 /* ---------- Saved with the project (snapshot.parts) ---------- */
 function serializeParts() {
@@ -4037,6 +4302,7 @@ function restoreParts(o) {
    ===================================================================================== */
 document.querySelectorAll('[data-ver]').forEach(function (n) { n.textContent = '(' + APP_VERSION + ')'; });
 settings = loadSettings();
+symAxis.ang = settings.symmetryMode === 'horizontal' ? 0 : 90; /* 6B: the axis starts in the mode's orientation */
 applyUrlOverride();
 applyToolSide();
 root.setAttribute('data-theme', settings.theme);
@@ -4047,6 +4313,7 @@ renderColorList();
 refreshTraceUi();
 selectTab(0);
 window.addEventListener('resize', resizeCanvas);
+window.addEventListener('resize', function () { fitStrip(); render(); });
 resizeCanvas();
 restartAutoSave();
 initLanding();
