@@ -103,3 +103,6 @@ Older Build Log entries, moved out of README.md to keep it short. Append-only; s
 
 ### 12. P19 — Auto Pick colors, Coverage view (Colors sub-tab)
 `index.html`: `pickCenters()` (seeded k-means over a 6-bit histogram of the unclaimed pixels), `ensureAutoMasks()` (nearest-center regions, follow the manual colors), `getCoverage()`, `getCoverageOverlay()`, `updateCoverageReadout()`, `autoPick()`, `isSampled()`, auto entries in `serializeColors()` / `restoreColors()`, trace signature and list rows (Auto tag). Changes from the Queue: k-means reads every remaining pixel through a histogram instead of a 256×256 sample; Auto Pick and Coverage sit on the Show All row as two collapsible panels. Worked? Yes, 0 JS errors; 48/48 new checks; hunter 16/32 colors in about 0.1 s, 100% covered; 4 MP × 32 colors picks in 0.5 s.
+
+### 13. Trace quality: stacking, speckle absorption, crossing guard
+`index.html`: `runTrace()` (largest-first order, each job mask = itself + all smaller layers above), `absorbSpecks()` (specks under Minimum region size go to the neighbour with the longest border, on private mask copies), `traceCore()` two phases with a grid segment index, `chordCrosses()`, and a retry with a finer tolerance when a ring would lose over 30% of its area. Layer `area` is now the stacked area. Worked? Yes, 0 JS errors; 15/15 new checks.

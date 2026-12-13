@@ -3,17 +3,7 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Stage 5 — Fine Edit core (split into three builds, like 4A/4B)
-**Status:** 5A and 5B are built (Build Log #16, #17). 5C is not yet authorized. **Target version:** 5C.
-**Why split:** the full list in Sec 8 is bigger than any build so far. Splitting keeps each one testable and keeps a working app between builds.
-
-#### 5C. Point edit and Simplify Path
-- **Point Edit tool** shows a part's points as dots (a screen-size cap on dot count: very dense parts show points only inside the viewport). Context bar switches to point mode.
-- **Selection tools:** Select (adds), Deselect (removes from the selection, still counts for Invert), Remove (takes points out of the working set; Invert ignores them). Each works by drag rectangle and by tap (14 px tolerance).
-- **Selection actions:** Select All, Deselect All, Invert, Delete (selected points), Delete Unselected (ignores removed points). A ring that drops below 3 points is deleted; a part with no rings is deleted after a confirm.
-- **Simplify Path:** 0.1° to 45.0° slider + number, live preview, Confirm / Cancel. Rule: walking each ring, a point is removed when the direction change at it is under the threshold angle, measured against the last kept segment (so slow curves are simplified and sharp corners stay). Works on the selected points if any, else the whole part. *(Added by Claude. Change before authorizing if wanted.)*
-- **Checks:** rectangle and tap selection, Deselect/Remove/Invert semantics (removed points stay out of Invert and Delete Unselected), Delete and Delete Unselected counts, ring-size guard, simplify at 0.1 / 5 / 45° on a circle and on the hunter (point counts fall, shape stays within tolerance), cancel restores, one undo step per action, stats strip `[selected/total pts]`, save/resume, 4 MP part stays responsive, layouts, 0 JS errors.
-- **Risk:** deleting points rewrites a part's rings in place, so an index kept elsewhere (selection, undo) can point at the wrong point.
+_Empty. Nothing is queued._
 
 ## Build Planner
 
@@ -102,9 +92,9 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Fill and stroke: independent swatches with toggles, match-stroke-to-fill, defaults, Fill OFF + Stroke OFF warning (Sec 8)
 - [x] Color palette: Tab 2 colors on top, HSL picker, eyedropper, recently used, persists in project (Sec 8)
 - [x] Context bar, shape selected: appearance, transform (flip H/V, scale % plus pinch), actions (name, duplicate, simplify, move to group, delete) (Sec 8)
-- [ ] Point edit mode: Select / Deselect / Remove, by drag rectangle and tap (Sec 8)
-- [ ] Selection actions: Select All, Deselect All, Invert, Delete, Delete Unselected (Sec 8)
-- [ ] Simplify Path: 0.1°-45.0° slider, live preview, confirm/cancel (Sec 8)
+- [x] Point edit mode: Select / Deselect / Remove, by drag rectangle and tap (Sec 8)
+- [x] Selection actions: Select All, Deselect All, Invert, Delete, Delete Unselected (Sec 8)
+- [x] Simplify Path: 0.1°-45.0° slider, live preview, confirm/cancel (Sec 8)
 
 ### Stage 6 — Fine Edit Drawing
 - [ ] Polygon tool: tap points, tap near first to close (Sec 8)
@@ -149,10 +139,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ## Build Log
 
-_Entries before #13 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 13. Trace quality: stacking, speckle absorption, crossing guard
-`index.html`: `runTrace()` (largest-first order, each job mask = itself + all smaller layers above), `absorbSpecks()` (specks under Minimum region size go to the neighbour with the longest border, on private mask copies), `traceCore()` two phases with a grid segment index, `chordCrosses()`, and a retry with a finer tolerance when a ring would lose over 30% of its area. Layer `area` is now the stacked area. Worked? Yes, 0 JS errors; 15/15 new checks.
+_Entries before #14 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 14. P23 (option A) — Auto Pick in CIELAB
 `index.html`: `rgbToLab()`, `labDist2()` (replace `rmDist2`), `pickCenters()` (Lab distance, square-root pixel weights for seeding and center updates), `ensureAutoMasks()` (nearest center in Lab). Worked? Yes, 0 JS errors; P19 48/48, 4B 52/52, P21 24/24. Hunter at 16 colors: the face now gets its own skin tones (#9a7b63, #cbb499) where it used to share grays with the hat and coat. Pick time unchanged (0.1 s).
@@ -165,3 +152,6 @@ _Entries before #13 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 17. Stage 5B — Fine Edit: context bar, palette, eyedropper, transform, part actions
 `index.html`: `syncCtx()` / `ctxBuild()` (bar with Color, Style, Transform, Actions panes; replaces the sheet while a shape is selected), `setPartColor()` / `setPartOn()` / `setPartMatch()` (Fill OFF + Stroke OFF refused), `liveEdit()` / `commitLive()` (sliders, one undo step per drag), `flipPart()` / `scalePart()` / pinch (`pinchStart/Move/End`), `buildPalette()` / `addRecent()` (12), `sampleImage()` (source pixel), `renamePart()` / `duplicatePart()` / `deletePart()` (shared with the long-press menu), `openGmenu()`; snapshot fields `palette`, part `match`. Worked? Yes, 0 JS errors; 5B 63/63, 5A 44/45 (the stale "Eyedropper disabled" check). *(Added by Claude: tabbed bar; Settings strip button hides on phones under 700 px tall while the bar is up; picking a color switches that fill/stroke on; stroke width saved in half steps.)*
+
+### 18. Stage 5C — Fine Edit: Point Edit and Simplify Path
+`index.html`: `pe` (point mode: per-ring state 0 / selected / removed, keyed to the identity of `p.rings` so edits and undo never leave a stale index), `peTap()` / `peRectApply()` / `peApplyTool()` / `peBulk()` / `peDelete()` (ring under 3 points dropped, empty part asks first), `drawPe()` (dots, 6000 cap), point pane in the context bar, `simplifyRing()` / `simplifyRings()` / `openSimp()` / `simpClose()` (live preview, one undo step). Worked? Yes, 0 JS errors; 5C 47/47. *(Added by Claude: default angle 5.0; Select re-includes a removed point; one-finger drag draws the rectangle in point mode, two fingers still zoom; no double-tap view reset in point mode.)* Note: real traces are already polygons, so on the hunter Simplify cuts only about 4% at 5 deg and 23% at 45 deg.
