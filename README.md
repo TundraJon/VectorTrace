@@ -3,6 +3,17 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### Load tab: image scale (independent of canvas size)
+**Status:** Not yet authorized. **Target version:** next build, before Stage 6.
+- **Why:** canvas size is already free (type any W x H), but the image is always drawn at 100%. A 1000x1000 image under a 100x100 canvas can only be cropped, not shrunk to fit.
+- **Image scale control** (Load tab, under Fine rotation): slider + number box in %, range 1 to 1000, step 1, default 100. Scales the image only; the canvas frame stays put. Scales about the point under the frame center (the slide offset scales with it, so what is centered stays centered) *(Added by Claude. Change before authorizing if wanted.)*
+- **Fit to canvas** button: scale so the whole image sits inside the frame, offset reset to 0 (one undo step). A 1000x1000 image in a 100x100 canvas gives 10%.
+- **Match Image** also resets the scale to 100% (with its existing undo).
+- **Pinch stays as it is** (zooms the view, image and frame together). Alternative if you prefer ShipBuilder's feel: on the Load tab, pinch scales the image and the view zoom moves to the other tabs only. *(Not built unless you say so.)*
+- **Plumbing:** `imgScale` joins `imgOff` in `render()`, `getRaster()` (smoothing quality high so a 10:1 shrink is not jagged), `screenToImage()` / `imageToScreen()` (so the 5B eyedropper still samples the right pixel), `clampImgOff()` (uses the scaled image size), snapshots (`imgScale`, old snapshots load at 100%), and `traceSig()` (only when not 100%, like the offset). One undo step per slider drag.
+- **Checks:** 50% halves the image on screen with the frame unchanged; Fit on 1000x1000 / 100x100 gives 10% and the whole image inside the frame; slider and number box stay in sync; screenToImage / imageToScreen round-trip at several scales with rotation, flip and slide; the raster pixel at the frame center equals the source pixel under it; trace shows Out of date after a scale change and not at 100%; Match Image resets and undoes; save/resume keeps it and an old snapshot loads at 100%; eyedropper pixel equals the source pixel at a non-100% scale; slide clamp keeps the image reachable at 10% and 1000%; Auto Pick and a trace still run on a scaled image; layout 360x640 (the Load panel gains a row, check it still fits or scrolls cleanly); P22, 4B, P19, 5A-5C regressions; 0 JS errors.
+- **Risk:** every place that maps screen, frame and image coordinates now has a third factor; a missed spot shows as the trace or eyedropper being off when the scale is not 100%.
+
 ### Stage 6 — Fine Edit Drawing (split into two builds)
 **Status:** Not yet authorized. **Target version:** 6A first, then 6B.
 **Why split:** drawing needs open paths and a new part type (touches the 5A/5B/5C code); symmetry and reference points sit on top of that, so 6A ships a working app alone.
@@ -74,6 +85,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Fine rotation slider + number input (Sec 6)
 - [x] Canvas width/height inputs and "Match Image" button, still editable after (Sec 6)
 - [x] Viewport acts as crop window; no built-in crop (Sec 6)
+- [ ] Image scale independent of the canvas size: slider + number, Fit to canvas button (not in the spec; Jon's request, like ShipBuilder). Queued as "Load tab: image scale".
 
 ### Stage 4 — Auto Trace Tab (split: 4A Colors sub-tab, 4B Lines + Trace sub-tabs)
 **Colors sub-tab (Sec 7A)**
