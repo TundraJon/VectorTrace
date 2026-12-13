@@ -3,7 +3,27 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-_Empty. Nothing is queued._
+### Stage 6 — Fine Edit Drawing (split into two builds)
+**Status:** Not yet authorized. **Target version:** 6A first, then 6B.
+**Why split:** drawing needs open paths and a new part type (touches the 5A/5B/5C code); symmetry and reference points sit on top of that, so 6A ships a working app alone.
+
+#### 6A. Drawing tools
+- **Tool strip:** a Draw button opens a small flyout with Polygon, Rectangle, Ellipse, Line (one tap picks the tool; tap Draw or Select again to leave). Keeps the strip at 8 buttons, which fits 360x640. *(Added by Claude. Change before authorizing if wanted.)*
+- **Polygon:** tap to place points, tap within 14 px of the first point (3+ points) to close. **Rectangle:** tap two corners, live preview while the second point moves, auto-closes (axis-aligned, 4 points). **Ellipse:** tap the center, then the width radius, then the height radius (axis-aligned, live preview); stored as a 64-point polygon until curve fitting exists *(Added by Claude)*. **Line:** two taps, open path, stroke only.
+- **Auto-commit, no confirm button.** Each placed point is one undo step (undo removes that point); finishing a shape is one undo step. Switching tool or tab with an unfinished polygon of 3+ points closes it; fewer than 3 discards it *(Added by Claude)*.
+- **New parts:** type `drawn`, named Polygon 1, Rectangle 1, Ellipse 1, Line 1, added to the front of the Manual group (created on first use, shown at the top of the Layers list). Fill and stroke come from the Settings defaults (fill color: the first Recently used color, else gray) *(Added by Claude)*.
+- **Open paths:** a ring gets an `open` flag. Drawn with no closing segment, never filled, hit-tested on the stroke only. Fill OFF + Stroke OFF stays blocked; for an open path the Fill controls are disabled. Point Edit, Delete and Simplify treat open rings as 2-point minimum and do not wrap the last point to the first.
+- **Save/resume:** part type and the `open` flag are saved and restored (today `restoreParts()` forces type `traced`).
+- **Checks:** each tool places the right geometry (Polygon close by tap near first, under 3 points cannot close; Rectangle 4 points; Ellipse radii match the taps; Line open); live previews; per-point undo walks back to an empty canvas; completion is one undo step; shapes land in Manual at the front; open path never fills and selects by its stroke; Point Edit, Simplify, flip, scale, pinch, duplicate work on drawn parts; Settings defaults applied; unfinished polygon on tool switch (3+ closes, fewer discards); save/resume keeps type and open flag; one-finger drag still pans while a tool is on; layouts 360x640 and 390x844 (flyout inside the screen, bar and strip uncovered); 0 JS errors.
+- **Risk:** open rings reach code written for closed polygons (drawing, hit-testing, point edit, simplify, flip/scale, serialize); a missed spot shows as a filled or wrapped open line.
+
+#### 6B. Symmetry and reference points
+- **Symmetry toggle** in the strip. Centerline visible when on, hidden when off, draggable, snaps to perfect vertical or horizontal with a visible indicator; position number input (frame px, X for a vertical axis, Y for a horizontal one). Axis mode comes from Settings (Vertical, Horizontal, Horizontal/Vertical with a fixed 44 degree snap, Sec 13). No free-angle mode (see Needs Decision, Sec 8 vs 13).
+- **Live mirror:** while drawing, the mirrored half appears at the same time. Polygon with symmetry on: the drawn points plus their mirror (in reverse order) form ONE outline, so a silhouette half becomes a whole shape with no overlap. Rectangle, Ellipse and Line with symmetry on: the mirror is committed as a second part named "... mirror". *(Added by Claude. Change before authorizing if wanted.)*
+- Moving the centerline between shapes works for several symmetric objects; the axis is saved in the project.
+- **Two reference points:** default names Point A and Point B, renamable, small labeled markers on the canvas, visibility toggle, draggable at any time, saved in the project (export comes with Stage 7). Opened from a Reference Points strip button.
+- **Checks:** centerline drag and both snaps (0 and 90) with the indicator, number input moves the line, all three axis modes, mirrored preview matches the final shape, polygon half-outline closes into one ring, mirror parts for Rectangle/Ellipse/Line, reference points rename/hide/drag, both saved and restored, undo for each, layouts, 0 JS errors.
+- **Risk:** a mirrored point on the wrong side of a snapped or dragged axis; test with the axis moved mid-shape and with the axis off the frame.
 
 ## Build Planner
 
@@ -135,6 +155,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Sec 5 says "rolling 10 slots" without saying per what. Resolved by user: 10 rolling slots per project; resume screen is one card per project, tap opens its snapshot list, no project cap
 - [x] Sec 13 leaves defaults open for canvas background, symmetry mode and stroke-width range, and says app theme default is "TBD when visual design is defined"; Queue 1B proposes values. Resolved: built in 1B with the proposed values (user authorized the build)
 - [x] Stats strip now counts Fine Edit parts and their points (Stage 5A). It still shows `[0 layers]` before the first trace, and the Auto Trace tab never shows the trace's own counts.
+- [ ] Symmetry angle: Sec 8 says the centerline can be set to a specific angle; Sec 13 says no free-angle mode, only Vertical / Horizontal / Horizontal-Vertical. Drafted 6B with Sec 13 (later and more specific). Confirm.
 - [ ] Minimum region size tops out at 500 px (my 4B choice). On a large canvas that is a small area; raise the limit or scale it with the canvas?
 - [ ] The 4B trace shows only on the Trace sub-tab. A way to see the image with and without the layers is in no spec line (see P16 in PROPOSALS).
 - [ ] Simplify Path barely reduces points on real traces (found in 5C). A traced outline is already a polygon with large turns at every point, so the angle rule removes about 0.1% on the hunter at 5° and about 23% at 45°; it only shines on dense runs like circles. Find the most efficient fix: a distance-based rule (drop a point if the outline moves less than N px), curve fitting (see P24 in PROPOSALS), or both. Not fixed; decide before changing.
