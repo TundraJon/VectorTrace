@@ -4,15 +4,8 @@ App to Trace images to Vectors
 ## Build Queue
 
 ### Stage 5 — Fine Edit core (split into three builds, like 4A/4B)
-**Status:** 5A is built (Build Log #16). 5B and 5C are not yet authorized, each on its own. **Target version:** 5B next, then 5C.
+**Status:** 5A and 5B are built (Build Log #16, #17). 5C is not yet authorized. **Target version:** 5C.
 **Why split:** the full list in Sec 8 is bigger than any build so far. Splitting keeps each one testable and keeps a working app between builds.
-
-#### 5B. Appearance, palette, transform, part actions
-- **Fill and stroke** per part: independent swatches with on/off toggles, match-stroke-to-fill checkbox. Fill OFF + Stroke OFF is blocked with a warning (the toggle that would cause it is refused).
-- **Context bar** (slides up when a shape is selected, down on deselect), shape mode. Appearance: fill swatch + toggle, stroke swatch + toggle, match checkbox, opacity slider + number, stroke width slider + number. Transform: Flip H, Flip V, Scale % number input, pinch to scale on canvas (about the shape's center). Actions: Name (inline rename), Duplicate, Simplify Path (button here, working in 5C), Move to Group, Delete. Every slider has its number box.
-- **Color palette** sheet: Tab 2 colors at the top (auto and manual, by name), HSL picker for custom colors, Eyedropper (tap any pixel of the background image; samples the image under the tap, not the frame crop), Recently used (last 12). All saved with the project. *(Recent count: Added by Claude. Change before authorizing if wanted.)*
-- **Checks:** every control changes the right part and renders; the four fill/stroke states (and the blocked one); match-stroke follows fill; opacity; flip and scale about the shape's center (rings with holes stay intact); pinch scales; duplicate/rename/delete/move to group update the Layers panel; eyedropper sample equals the image pixel under the tap; palette and recents survive save/resume; undo for each; layouts at 360x640 and 390x844 (the bar must not cover the selected shape's handles); 0 JS errors.
-- **Risk:** the context bar and the Layers panel both edit the same part, so a stale row or swatch after an edit is the likely bug.
 
 #### 5C. Point edit and Simplify Path
 - **Point Edit tool** shows a part's points as dots (a screen-size cap on dot count: very dense parts show points only inside the viewport). Context bar switches to point mode.
@@ -101,14 +94,14 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ### Stage 5 — Fine Edit Core
 - [x] Permanent side tool strip, flippable left/right (Sec 8)
-- [ ] Floating context bar, slides up on selection (Sec 8)
+- [x] Floating context bar, slides up on selection (Sec 8)
 - [x] Layers panel: slides from left, tap canvas to dismiss, two-way selection, drag-to-reorder within and across groups (Sec 8)
 - [x] Layer groups named from Tab 2 colors; "Manual" group for drawn shapes; expand/collapse (Sec 8)
 - [x] Part row: drag handle, visibility, lock, fill swatch, stroke swatch, name, type icon (Sec 8)
 - [x] Long-press quick actions: rename, duplicate, delete (Sec 8)
-- [ ] Fill and stroke: independent swatches with toggles, match-stroke-to-fill, defaults, Fill OFF + Stroke OFF warning (Sec 8)
-- [ ] Color palette: Tab 2 colors on top, HSL picker, eyedropper, recently used, persists in project (Sec 8)
-- [ ] Context bar, shape selected: appearance, transform (flip H/V, scale % plus pinch), actions (name, duplicate, simplify, move to group, delete) (Sec 8)
+- [x] Fill and stroke: independent swatches with toggles, match-stroke-to-fill, defaults, Fill OFF + Stroke OFF warning (Sec 8)
+- [x] Color palette: Tab 2 colors on top, HSL picker, eyedropper, recently used, persists in project (Sec 8)
+- [x] Context bar, shape selected: appearance, transform (flip H/V, scale % plus pinch), actions (name, duplicate, simplify, move to group, delete) (Sec 8)
 - [ ] Point edit mode: Select / Deselect / Remove, by drag rectangle and tap (Sec 8)
 - [ ] Selection actions: Select All, Deselect All, Invert, Delete, Delete Unselected (Sec 8)
 - [ ] Simplify Path: 0.1°-45.0° slider, live preview, confirm/cancel (Sec 8)
@@ -156,10 +149,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ## Build Log
 
-_Entries before #12 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 12. P19 — Auto Pick colors, Coverage view (Colors sub-tab)
-`index.html`: `pickCenters()` (seeded k-means over a 6-bit histogram of the unclaimed pixels), `ensureAutoMasks()` (nearest-center regions, follow the manual colors), `getCoverage()`, `getCoverageOverlay()`, `updateCoverageReadout()`, `autoPick()`, `isSampled()`, auto entries in `serializeColors()` / `restoreColors()`, trace signature and list rows (Auto tag). Changes from the Queue: k-means reads every remaining pixel through a histogram instead of a 256×256 sample; Auto Pick and Coverage sit on the Show All row as two collapsible panels. Worked? Yes, 0 JS errors; 48/48 new checks; hunter 16/32 colors in about 0.1 s, 100% covered; 4 MP × 32 colors picks in 0.5 s.
+_Entries before #13 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 13. Trace quality: stacking, speckle absorption, crossing guard
 `index.html`: `runTrace()` (largest-first order, each job mask = itself + all smaller layers above), `absorbSpecks()` (specks under Minimum region size go to the neighbour with the longest border, on private mask copies), `traceCore()` two phases with a grid segment index, `chordCrosses()`, and a retry with a finer tolerance when a ring would lose over 30% of its area. Layer `area` is now the stacked area. Worked? Yes, 0 JS errors; 15/15 new checks.
@@ -172,3 +162,6 @@ _Entries before #12 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 16. Stage 5A — Fine Edit: parts, selection, tool strip, Layers panel
 `index.html`: `model` (groups back-to-front, parts share ring arrays with the trace), `rebuildParts()` / `restoreParts()` / `serializeParts()`, `modelEdit()` (one undo step per change), `drawParts()`, `partAt()` / `fineTap()` (14 px tolerance, frontmost, skips hidden and locked), tool strip (side from Settings), Layers panel (groups, reorder by handle within and across groups, hide, lock, long-press Rename / Duplicate / Delete), confirm before a trace run or Clear Trace replaces edited parts, stats strip counts. Changes from the Queue: the panel hides the background-cycle button while open (they overlapped at 360 px). Worked? Yes, 0 JS errors; 45/45 new checks; 4B, P19, P21, P22, P15, 1B, 2 pass. Hit tests stay under 15 ms on 205k points. The Stage 3, 1A and 4A checks that expect a Load-tab drag to pan or placeholder text still fail by design.
+
+### 17. Stage 5B — Fine Edit: context bar, palette, eyedropper, transform, part actions
+`index.html`: `syncCtx()` / `ctxBuild()` (bar with Color, Style, Transform, Actions panes; replaces the sheet while a shape is selected), `setPartColor()` / `setPartOn()` / `setPartMatch()` (Fill OFF + Stroke OFF refused), `liveEdit()` / `commitLive()` (sliders, one undo step per drag), `flipPart()` / `scalePart()` / pinch (`pinchStart/Move/End`), `buildPalette()` / `addRecent()` (12), `sampleImage()` (source pixel), `renamePart()` / `duplicatePart()` / `deletePart()` (shared with the long-press menu), `openGmenu()`; snapshot fields `palette`, part `match`. Worked? Yes, 0 JS errors; 5B 63/63, 5A 44/45 (the stale "Eyedropper disabled" check). *(Added by Claude: tabbed bar; Settings strip button hides on phones under 700 px tall while the bar is up; picking a color switches that fill/stroke on; stroke width saved in half steps.)*

@@ -146,7 +146,39 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
   background:var(--vt-surface);border:1px solid var(--vt-border);border-radius:calc(var(--vt-radius) + 4px);
   transform:translateX(calc(-100% - 16px));visibility:hidden;transition:transform .22s ease,visibility 0s linear .22s}
 .lpanel.open{transform:none;visibility:visible;transition:transform .22s ease,visibility 0s}
-.lp-open .bgcycle{visibility:hidden} /* the panel's top-right corner is where the background-cycle button sits */
+.lp-open .bgcycle{visibility:hidden}
+/* Fine Edit (5B): context bar (slides up on selection, replaces the sheet), palette sheet, eyedropper note */
+.ctxbar{position:fixed;left:var(--vt-space-3);right:var(--vt-space-3);bottom:calc(var(--vt-space-3) + env(safe-area-inset-bottom));z-index:5;max-height:40%;max-height:40dvh;overflow:auto;
+  padding:var(--vt-space-3) var(--vt-space-4) var(--vt-space-4);background:var(--vt-surface);border:1px solid var(--vt-border);border-radius:calc(var(--vt-radius) + 4px);
+  transform:translateY(calc(100% + 24px));visibility:hidden;transition:transform .22s ease,visibility 0s linear .22s}
+.ctxbar.open{transform:none;visibility:visible;transition:transform .22s ease,visibility 0s}
+.ctxbar [hidden]{display:none!important}
+body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;transition:transform .22s ease,visibility 0s linear .22s}
+@media (max-height:700px){body.ctx-open #tool-settings{display:none}} /* the bar would cover the strip's last button on short phones; Settings stays in the top bar */
+.ctxbar fieldset{border:0;margin:0;padding:0;min-width:0}
+.ctx-cols{display:flex;gap:var(--vt-space-4);margin-bottom:var(--vt-space-3)}
+.ctx-col{flex:1;display:flex;flex-direction:column;gap:var(--vt-space-1)}
+.ctx-row{display:flex;align-items:center;gap:var(--vt-space-3)}
+.ctx-grid{display:grid;grid-template-columns:1fr 1fr;gap:var(--vt-space-2)}
+.swbtn{width:44px;height:44px;flex:none;padding:0;border:2px solid var(--vt-border);border-radius:var(--vt-radius);cursor:pointer}
+.swbtn:disabled{opacity:.45;cursor:default}
+.swbtn.off{background-image:repeating-linear-gradient(135deg,transparent 0 5px,var(--vt-border) 5px 7px)!important}
+.ctx-warn{margin:var(--vt-space-2) 0 0;color:var(--vt-danger,#c0392b);font-size:13px}
+.ctx-lock{margin:0 0 var(--vt-space-2)}
+.pal{position:fixed;left:var(--vt-space-3);right:var(--vt-space-3);bottom:calc(var(--vt-space-3) + env(safe-area-inset-bottom));z-index:9;max-height:62%;max-height:62dvh;overflow:auto;
+  display:flex;flex-direction:column;gap:var(--vt-space-3);padding:var(--vt-space-4);background:var(--vt-surface);border:1px solid var(--vt-border);border-radius:calc(var(--vt-radius) + 4px)}
+.pal[hidden]{display:none}
+.pal-head{display:flex;align-items:center;justify-content:space-between}
+.pal-head h3{margin:0;font:600 15px var(--vt-font-ui)}
+.pal-chips{display:flex;flex-wrap:wrap;gap:var(--vt-space-2)}
+.chip{display:inline-flex;align-items:center;gap:var(--vt-space-2);min-height:var(--vt-touch-target);padding:0 var(--vt-space-3);border:1px solid var(--vt-border);border-radius:var(--vt-radius);background:var(--vt-surface);color:var(--vt-ink);font:13px var(--vt-font-ui);cursor:pointer}
+.chip i{display:block;width:22px;height:22px;border:1px solid var(--vt-border);border-radius:4px}
+.chip.sq{width:44px;padding:0;justify-content:center}
+.pal-hsl{display:flex;flex-direction:column;gap:var(--vt-space-2)}
+.pal-prev{width:44px;height:44px;flex:none;border:2px solid var(--vt-border);border-radius:var(--vt-radius)}
+.pal-hex{width:110px;min-height:var(--vt-touch-target);padding:0 var(--vt-space-3);font:14px var(--vt-font-ui);border:1px solid var(--vt-border);border-radius:var(--vt-radius);background:var(--vt-surface);color:var(--vt-ink)}
+.dropnote{position:fixed;z-index:8;left:50%;transform:translateX(-50%);top:calc(var(--vt-topbars-h,108px) + var(--vt-space-2));padding:var(--vt-space-2) var(--vt-space-4);background:var(--vt-accent);color:var(--vt-accent-text);border-radius:999px;font:13px var(--vt-font-ui);pointer-events:none;max-width:calc(100% - 120px);text-align:center}
+.dropnote[hidden]{display:none} /* the panel's top-right corner is where the background-cycle button sits */
 .lp-top{display:flex;align-items:center;justify-content:space-between;padding:var(--vt-space-1) var(--vt-space-1) 0 var(--vt-space-4)}
 .lp-top h3{margin:0;font:600 15px var(--vt-font-ui)}
 .lp-list{overflow-y:auto;padding:var(--vt-space-1) var(--vt-space-2) var(--vt-space-2);overscroll-behavior:contain}
@@ -411,7 +443,7 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
   <button class="btn btn-icon hit" id="tool-select" aria-label="Select" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-select"/></svg></button>
   <button class="btn btn-icon hit" id="tool-point" aria-label="Point Edit (coming in 5C)" aria-pressed="false" disabled><svg class="icon" aria-hidden="true"><use href="#i-node"/></svg></button>
   <button class="btn btn-icon hit" id="tool-layers" aria-label="Layers" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></button>
-  <button class="btn btn-icon hit" id="tool-eyedrop" aria-label="Eyedropper (coming in 5B)" aria-pressed="false" disabled><svg class="icon" aria-hidden="true"><use href="#i-dropper"/></svg></button>
+  <button class="btn btn-icon hit" id="tool-eyedrop" aria-label="Eyedropper" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-dropper"/></svg></button>
   <button class="btn btn-icon hit" id="tool-settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
 </nav>
 <aside class="lpanel" id="lpanel" aria-label="Layers" inert>
@@ -424,6 +456,20 @@ body{background:var(--vt-bg);color:var(--vt-ink);font-family:var(--vt-font-ui);f
   <button class="btn hit" data-a="delete">Delete</button>
 </div>
 
+<div class="dropnote" id="dropnote" hidden role="status"></div>
+<section class="ctxbar" id="ctxbar" aria-label="Shape settings" inert>
+  <div class="subtabs" id="ctx-tabs" role="tablist">
+    <button class="subtab hit" role="tab" aria-selected="true" data-p="0">Color</button>
+    <button class="subtab hit" role="tab" aria-selected="false" data-p="1">Style</button>
+    <button class="subtab hit" role="tab" aria-selected="false" data-p="2">Transform</button>
+    <button class="subtab hit" role="tab" aria-selected="false" data-p="3">Actions</button>
+  </div>
+  <p class="sub ctx-lock" id="ctx-lock" hidden>Locked. Unlock it in Layers to edit.</p>
+  <fieldset id="ctx-body"></fieldset>
+  <p class="ctx-warn" id="ctx-warn" role="status" aria-live="polite" hidden></p>
+</section>
+<section class="pal" id="palette" aria-label="Color palette" hidden></section>
+<section class="pal" id="gmenu" aria-label="Move to group" hidden></section>
 <section class="sheet" id="sheet" aria-live="polite">
   <div class="sheet-head">
     <h3 id="sheet-title"></h3>
@@ -702,7 +748,8 @@ function fitView() {
 function measureWorkspace() {
   const w = canvasEl.clientWidth, h = canvasEl.clientHeight;
   const top = topbars.getBoundingClientRect().bottom;
-  const bottom = h - sheet.getBoundingClientRect().top;
+  const cb = document.getElementById('ctxbar'); /* 5B: while a shape is selected the context bar replaces the sheet (its box is steady, the slide is a transform) */
+  const bottom = document.body.classList.contains('ctx-open') ? parseFloat(getComputedStyle(cb).bottom) + cb.offsetHeight : h - sheet.getBoundingClientRect().top;
   workspace.w = w;
   workspace.h = Math.max(1, h - top - bottom);
   workspace.cx = Math.floor(w / 2);
@@ -831,6 +878,7 @@ function onTouchStart(e) {
     lastTouch.dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
     lastTouch.midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
     lastTouch.midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    pinchStart(lastTouch.midX, lastTouch.midY, lastTouch.dist); /* 5B: on the selected shape the pinch scales it */
   }
 }
 
@@ -852,6 +900,7 @@ function onTouchMove(e) {
     const dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
     const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
     const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
+    if (pinch) { pinchMove(dist); render(); return; }
     const sf = dist / lastTouch.dist;
     /* Zoom about the midpoint so the image point under the fingers stays put, then follow the midpoint's drift. */
     view.tx = midX - (midX - view.tx) * sf;
@@ -867,6 +916,7 @@ function onTouchMove(e) {
 }
 
 function onTouchEnd(e) {
+  if (pinch && e.touches.length < 2) pinchEnd();
   if (e.touches.length === 0 && offDrag) { /* end of a slide: one undo step, and the saved project changed */
     const prev = offDrag; offDrag = null;
     if (prev.x !== imgOff.x || prev.y !== imgOff.y) {
@@ -927,11 +977,12 @@ function selectTab(i) {
   document.getElementById('trace-controls').hidden = i !== 1;
   currentTab = i;
   toolstrip.classList.toggle('show', i === 2);
-  if (i !== 2) { setLayersPanel(false); hideQmenu(); }
+  if (i !== 2) { setLayersPanel(false); hideQmenu(); armEyedrop(false); closePalette(); closeGmenu(); }
   else updateFineText();
   refreshTraceUi();
   updateCoverageReadout();
   sheet.classList.toggle('focusing', i === 1 && colors.focus);
+  syncCtx(); /* 5B: the context bar follows the selection on tab 2 */
   measureWorkspace(); /* the panel's height differs per tab, which moves the workspace center */
   render(); /* the color overlay shows on Auto Trace only */
 }
@@ -1508,6 +1559,7 @@ function beginProject(file) {
   resetColors();
   resetTrace();
   resetParts();
+  resetPalette();
   clearUndo();
 }
 
@@ -1556,7 +1608,7 @@ function doSave(kind) {
   if (!srcImg || !session.imageBlob) return Promise.reject(new Error('nothing to save'));
   const wasStored = session.stored;
   const snap = { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
-    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap }, trace: serializeTrace(), parts: serializeParts(), schema: 1 };
+    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap }, trace: serializeTrace(), parts: serializeParts(), schema: 1 };
   session.dirty = false; /* anything changing from here on counts for the next save */
   return openDb().then(function (db) {
     return new Promise(function (resolve, reject) {
@@ -1780,6 +1832,7 @@ function resumeSnapshot(en, sn) {
     centerBtn.disabled = false;
     restoreColors(sn.colors);
     restoreTrace(sn.lines, sn.trace);
+    restorePalette(sn.palette);
     restoreParts(sn.parts); /* snapshots saved before Stage 5A have none: parts rebuild from the saved trace */
     syncSizeInputs();
     updateStats();
@@ -2894,7 +2947,7 @@ const MAX_PARTS_PER_GROUP = 500;
 
 function newPartId() { return 'p' + (++model.seq).toString(36) + Math.random().toString(36).slice(2, 6); }
 function mkPart(name, rings, color, src) {
-  return { id: newPartId(), name: name, type: 'traced', rings: rings, fill: { on: true, color: color }, stroke: { on: false, color: '#000000', width: 2 }, opacity: 100, visible: true, locked: false, path: null, box: null, pts: 0, src: src || null };
+  return { id: newPartId(), name: name, type: 'traced', rings: rings, fill: { on: true, color: color }, stroke: { on: false, color: '#000000', width: 2 }, match: false, opacity: 100, visible: true, locked: false, path: null, box: null, pts: 0, src: src || null };
 }
 function partPath(p) {
   if (p.path) return p.path;
@@ -2935,7 +2988,7 @@ function rebuildParts() {
   model.sel = null; model.dirty = false;
   afterModel();
 }
-function resetParts() { model.groups = []; model.sel = null; model.dirty = false; setLayersPanel(false); afterModel(); }
+function resetParts() { model.groups = []; model.sel = null; model.dirty = false; setLayersPanel(false); armEyedrop(false); closePalette(); closeGmenu(); afterModel(); }
 function partsHaveEdits() { return model.dirty && model.groups.some(function (g) { return g.id !== 'manual'; }); }
 
 /* Undo: a structural copy (rings are shared, they never change in 5A). */
@@ -2963,7 +3016,7 @@ function afterModel() {
   model.groups.forEach(function (g) { g.parts.forEach(function (p) { total += partPoints(p); count++; }); });
   const sp = selPart();
   appState.layers = count; appState.ptsTotal = total; appState.ptsSelected = sp ? partPoints(sp) : null;
-  updateStats(); updateFineText(); renderLayers(); render();
+  updateStats(); updateFineText(); renderLayers(); syncCtx(); render();
 }
 function updateFineText() {
   if (currentTab !== 2) return;
@@ -3016,6 +3069,7 @@ function partAt(sx, sy) {
 }
 function fineTap(sx, sy) {
   hideQmenu();
+  if (eyedrop.armed) { sampleImage(sx, sy); return; } /* 5B: an armed eyedropper takes the tap, nothing is selected */
   if (model.panelOpen) { setLayersPanel(false); return; } /* tap canvas dismisses the Layers panel */
   const p = partAt(sx, sy);
   setSel(p ? p.id : null);
@@ -3155,24 +3209,345 @@ function showQmenu(id, x, y) {
 }
 function hideQmenu() { qmenu.hidden = true; qmId = null; }
 document.addEventListener('pointerdown', function (e) { if (!qmenu.hidden && !qmenu.contains(e.target)) hideQmenu(); }, true);
+/* Part actions shared by the long-press menu and the context bar. */
+function renamePart(id) {
+  const f = findPart(id);
+  if (!f) return;
+  showNameModal('Rename part', f.p.name, function (v) { const nm = v.slice(0, 60); const g = findPart(id); if (!nm || !g || nm === g.p.name) return; modelEdit('Rename part', function () { findPart(id).p.name = nm; }); });
+}
+function duplicatePart(id) {
+  if (!findPart(id)) return;
+  modelEdit('Duplicate part', function () {
+    const s = findPart(id), c = mkPart(s.p.name + ' copy', s.p.rings, s.p.fill.color, null);
+    c.fill = Object.assign({}, s.p.fill); c.stroke = Object.assign({}, s.p.stroke); c.match = s.p.match; c.opacity = s.p.opacity; c.visible = s.p.visible; c.locked = s.p.locked; c.path = s.p.path; c.box = s.p.box; c.pts = s.p.pts;
+    s.g.parts.splice(s.pi + 1, 0, c); model.sel = c.id;
+  });
+}
+function deletePart(id) {
+  if (!findPart(id)) return;
+  modelEdit('Delete part', function () { const s = findPart(id); s.g.parts.splice(s.pi, 1); if (model.sel === id) model.sel = null; dropEmptyGroups(); });
+}
 qmenu.addEventListener('click', function (e) {
   const b = e.target.closest('button'), id = qmId;
   if (!b || !id) return;
   hideQmenu();
-  const f = findPart(id);
-  if (!f) return;
-  if (b.dataset.a === 'rename') showNameModal('Rename part', f.p.name, function (v) { const nm = v.slice(0, 60); if (!nm || nm === f.p.name) return; modelEdit('Rename part', function () { findPart(id).p.name = nm; }); });
-  else if (b.dataset.a === 'duplicate') modelEdit('Duplicate part', function () {
-    const s = findPart(id), c = mkPart(s.p.name + ' copy', s.p.rings, s.p.fill.color, null);
-    c.fill = Object.assign({}, s.p.fill); c.stroke = Object.assign({}, s.p.stroke); c.opacity = s.p.opacity; c.visible = s.p.visible; c.locked = s.p.locked; c.path = s.p.path; c.box = s.p.box; c.pts = s.p.pts;
-    s.g.parts.splice(s.pi + 1, 0, c); model.sel = c.id;
-  });
-  else if (b.dataset.a === 'delete') modelEdit('Delete part', function () { const s = findPart(id); s.g.parts.splice(s.pi, 1); if (model.sel === id) model.sel = null; dropEmptyGroups(); });
+  if (!findPart(id)) return;
+  if (b.dataset.a === 'rename') renamePart(id);
+  else if (b.dataset.a === 'duplicate') duplicatePart(id);
+  else if (b.dataset.a === 'delete') deletePart(id);
 });
+
+/* =====================================================================================
+   Fine Edit appearance (Stage 5B, Sec 8): context bar, palette, eyedropper, flip / scale / pinch
+   ===================================================================================== */
+const ctxbar = document.getElementById('ctxbar'), ctxBody = document.getElementById('ctx-body'), ctxWarn = document.getElementById('ctx-warn'), ctxLock = document.getElementById('ctx-lock');
+const palEl = document.getElementById('palette'), gmenuEl = document.getElementById('gmenu'), dropNote = document.getElementById('dropnote');
+const ctxUi = { panes: [], pane: 0, built: false };
+const palette = { recent: [], target: null, hsl: null };
+const eyedrop = { armed: false, target: null };
+const MAX_RECENT = 12; /* Added by Claude: change before authorizing if wanted. */
+let ctxLive = null, ctxWarnTimer = 0, ctxWasOpen = false;
+
+/* ----- colour helpers (reusable) ----- */
+function hslToHex(h, s, l) {
+  s /= 100; l /= 100;
+  const k = function (n) { return (n + h / 30) % 12; }, a = s * Math.min(l, 1 - l);
+  const f = function (n) { return Math.round(255 * (l - a * Math.max(-1, Math.min(k(n) - 3, Math.min(9 - k(n), 1))))); };
+  return rgbHex([f(0), f(8), f(4)]);
+}
+function hexToHsl(hex) {
+  const c = hexToRgb(hex).map(function (v) { return v / 255; }), mx = Math.max(c[0], c[1], c[2]), mn = Math.min(c[0], c[1], c[2]), l = (mx + mn) / 2, d = mx - mn;
+  let h = 0, s = 0;
+  if (d) {
+    s = d / (1 - Math.abs(2 * l - 1));
+    h = mx === c[0] ? ((c[1] - c[2]) / d + 6) % 6 : mx === c[1] ? (c[2] - c[0]) / d + 2 : (c[0] - c[1]) / d + 4;
+    h *= 60;
+  }
+  return { h: Math.round(h) % 360, s: Math.round(s * 100), l: Math.round(l * 100) };
+}
+function addRecent(hex) {
+  hex = hex.toLowerCase();
+  palette.recent = [hex].concat(palette.recent.filter(function (c) { return c !== hex; })).slice(0, MAX_RECENT);
+  markDirty();
+}
+function resetPalette() { palette.recent = []; palette.target = null; }
+function restorePalette(o) {
+  palette.recent = (o && Array.isArray(o.recent) ? o.recent : []).filter(function (c) { return typeof c === 'string' && /^#[0-9a-fA-F]{6}$/.test(c); }).map(function (c) { return c.toLowerCase(); }).slice(0, MAX_RECENT);
+}
+
+/* ----- fill / stroke rules ----- */
+function ctxMsg(t) {
+  ctxWarn.textContent = t; ctxWarn.hidden = false;
+  clearTimeout(ctxWarnTimer); ctxWarnTimer = setTimeout(function () { ctxWarn.hidden = true; }, 2500);
+}
+function setPartColor(which, hex) { /* one undo step; choosing a color for an OFF fill/stroke switches it on; with match on, stroke follows fill */
+  const sp = selPart();
+  if (!sp || sp.locked) return;
+  if (which === 'stroke' && sp.match) return;
+  modelEdit(which === 'fill' ? 'Fill color' : 'Stroke color', function () {
+    sp[which].color = hex; sp[which].on = true;
+    if (which === 'fill' && sp.match) sp.stroke.color = hex;
+  });
+}
+function setPartOn(which, on) {
+  const sp = selPart();
+  if (!sp || sp.locked) return;
+  const other = which === 'fill' ? sp.stroke : sp.fill;
+  if (!on && !other.on) { ctxMsg('Fill and stroke can\'t both be off. Turn the other one on first.'); syncCtx(); return; }
+  modelEdit(which === 'fill' ? (on ? 'Fill on' : 'Fill off') : (on ? 'Stroke on' : 'Stroke off'), function () { sp[which].on = on; });
+}
+function setPartMatch(on) {
+  const sp = selPart();
+  if (!sp || sp.locked) return;
+  modelEdit(on ? 'Match stroke to fill' : 'Unmatch stroke', function () { sp.match = on; if (on) { sp.stroke.color = sp.fill.color; sp.stroke.on = true; } });
+}
+
+/* ----- live sliders: the first change snapshots, the release pushes one undo step ----- */
+function liveEdit(apply) {
+  const sp = selPart();
+  if (!sp || sp.locked) return;
+  if (!ctxLive) ctxLive = { before: snapModel() };
+  apply(sp);
+  model.dirty = true; markDirty(); requestRender();
+}
+function commitLive(label) {
+  if (!ctxLive) return;
+  const b = ctxLive.before; ctxLive = null;
+  pushUndo(label, function () { restoreModel(b); });
+  afterModel();
+}
+
+/* ----- geometry edits: new ring arrays every time (the old ones are shared with the trace and with undo) ----- */
+function mapRings(p, fn) {
+  p.rings = p.rings.map(function (r) { const q = new Float32Array(r.p.length); fn(r.p, q); return { h: r.h, p: q }; });
+  p.path = null; p.box = null; p.pts = 0; p.src = null;
+}
+function flipPart(axis) {
+  const sp = selPart();
+  if (!sp || sp.locked) return;
+  const b = partBox(sp), c = axis === 'h' ? b[0] + b[2] : b[1] + b[3], o = axis === 'h' ? 0 : 1;
+  modelEdit(axis === 'h' ? 'Flip horizontally' : 'Flip vertically', function () {
+    mapRings(sp, function (a, q) { for (let i = 0; i < a.length; i += 2) { q[i] = a[i]; q[i + 1] = a[i + 1]; q[i + o] = c - a[i + o]; } });
+  });
+}
+function scalePart(pct) {
+  const sp = selPart();
+  if (!sp || sp.locked || !(pct > 0)) return;
+  const k = pct / 100;
+  if (k === 1) return;
+  const b = partBox(sp), cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2;
+  modelEdit('Scale part', function () {
+    mapRings(sp, function (a, q) { for (let i = 0; i < a.length; i += 2) { q[i] = cx + (a[i] - cx) * k; q[i + 1] = cy + (a[i + 1] - cy) * k; } });
+  });
+}
+
+/* ----- pinch on the selected shape scales it about its center; anywhere else the pinch zooms the view as before ----- */
+let pinch = null;
+function partHitsPoint(p, sx, sy) {
+  const dpr = canvasEl.width / canvasEl.clientWidth, k = dpr * view.scale, tol = TAP_TOLERANCE_PX / view.scale;
+  ctx.setTransform(k, 0, 0, k, view.tx * dpr, view.ty * dpr);
+  ctx.lineWidth = tol * 2; ctx.lineJoin = 'round';
+  const path = partPath(p), hit = (p.fill.on && ctx.isPointInPath(path, sx * dpr, sy * dpr, 'evenodd')) || ctx.isPointInStroke(path, sx * dpr, sy * dpr);
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  return hit;
+}
+function pinchStart(mx, my, dist) {
+  const sp = currentTab === 2 ? selPart() : null;
+  pinch = null;
+  if (!sp || sp.locked || !sp.visible || eyedrop.armed || !partHitsPoint(sp, mx, my)) return;
+  const b = partBox(sp);
+  pinch = { id: sp.id, before: snapModel(), rings0: sp.rings, cx: (b[0] + b[2]) / 2, cy: (b[1] + b[3]) / 2, dist0: dist, k: 1 };
+}
+function pinchMove(dist) {
+  const f = findPart(pinch.id);
+  if (!f) return;
+  const k = pinch.k = Math.min(50, Math.max(0.02, dist / pinch.dist0)), cx = pinch.cx, cy = pinch.cy, p = f.p;
+  p.rings = pinch.rings0.map(function (r) { const a = r.p, q = new Float32Array(a.length); for (let i = 0; i < a.length; i += 2) { q[i] = cx + (a[i] - cx) * k; q[i + 1] = cy + (a[i + 1] - cy) * k; } return { h: r.h, p: q }; });
+  p.path = null; p.box = null; p.src = null;
+}
+function pinchEnd() {
+  const pc = pinch; pinch = null;
+  if (!pc || pc.k === 1) return;
+  const b = pc.before;
+  model.dirty = true;
+  pushUndo('Scale part', function () { restoreModel(b); });
+  markDirty(); afterModel();
+}
+
+/* ----- palette sheet ----- */
+function buildPalette() {
+  const tgt = palette.target, cur = selPart() ? selPart()[tgt].color : '#808080', h = hexToHsl(cur);
+  palette.hsl = h;
+  palEl.textContent = '';
+  const head = document.createElement('div'); head.className = 'pal-head';
+  const t = document.createElement('h3'); t.textContent = tgt === 'fill' ? 'Fill color' : 'Stroke color'; head.appendChild(t);
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'btn btn-icon btn-ghost hit'; x.setAttribute('aria-label', 'Close palette'); x.innerHTML = svgIcon('i-close');
+  x.addEventListener('click', closePalette); head.appendChild(x); palEl.appendChild(head);
+  function section(title) { const d = document.createElement('div'); const sub = document.createElement('div'); sub.className = 'sub'; sub.textContent = title; d.appendChild(sub); palEl.appendChild(d); return d; }
+  function use(hex) { setPartColor(tgt, hex); addRecent(hex); closePalette(); }
+  const tc = section('From your trace'), tw = document.createElement('div'); tw.className = 'pal-chips'; tc.appendChild(tw);
+  const seen = {};
+  colors.entries.forEach(function (e) {
+    if (!e.base || seen[e.id]) return; seen[e.id] = 1;
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.hex = e.base; b.dataset.src = 'trace';
+    b.innerHTML = '<i style="background:' + e.base + '"></i>'; const nm = document.createElement('span'); nm.textContent = e.name; b.appendChild(nm);
+    b.addEventListener('click', function () { use(e.base); }); tw.appendChild(b);
+  });
+  if (!tw.children.length) { const n = document.createElement('span'); n.className = 'sub'; n.textContent = 'No trace colors yet.'; tw.appendChild(n); }
+  const rc = section('Recently used'), rw = document.createElement('div'); rw.className = 'pal-chips'; rc.appendChild(rw);
+  palette.recent.forEach(function (hex) {
+    const b = document.createElement('button'); b.type = 'button'; b.className = 'chip sq'; b.dataset.hex = hex; b.dataset.src = 'recent'; b.setAttribute('aria-label', hex);
+    b.innerHTML = '<i style="background:' + hex + '"></i>'; b.addEventListener('click', function () { use(hex); }); rw.appendChild(b);
+  });
+  if (!palette.recent.length) { const n = document.createElement('span'); n.className = 'sub'; n.textContent = 'Nothing yet.'; rw.appendChild(n); }
+  const cc = section('Custom'), hs = document.createElement('div'); hs.className = 'pal-hsl'; cc.appendChild(hs);
+  const row = document.createElement('div'); row.className = 'ctx-row';
+  const prev = document.createElement('div'); prev.className = 'pal-prev'; prev.id = 'pal-prev';
+  const hex = document.createElement('input'); hex.className = 'pal-hex'; hex.id = 'pal-hex'; hex.type = 'text'; hex.maxLength = 7; hex.setAttribute('aria-label', 'Hex color'); hex.autocapitalize = 'off'; hex.spellcheck = false;
+  row.appendChild(prev); row.appendChild(hex); hs.appendChild(row);
+  function curHex() { return hslToHex(palette.hsl.h, palette.hsl.s, palette.hsl.l); }
+  function paint() { const v = curHex(); prev.style.background = v; hex.value = v; }
+  const sl = {};
+  [['h', 'Hue', 360], ['s', 'Saturation', 100], ['l', 'Lightness', 100]].forEach(function (d) {
+    sl[d[0]] = createSliderPair({ label: d[1], min: 0, max: d[2], step: 1, value: h[d[0]], onChange: function (v) { palette.hsl[d[0]] = v; paint(); } });
+    hs.appendChild(sl[d[0]].el);
+  });
+  hex.addEventListener('change', function () {
+    const m = /^#?([0-9a-fA-F]{6})$/.exec(hex.value.trim());
+    if (!m) { paint(); return; }
+    palette.hsl = hexToHsl('#' + m[1].toLowerCase()); ['h', 's', 'l'].forEach(function (k) { sl[k].set(palette.hsl[k]); }); paint();
+  });
+  paint();
+  const act = document.createElement('div'); act.className = 'ctx-grid';
+  const useB = document.createElement('button'); useB.type = 'button'; useB.className = 'btn btn-primary hit'; useB.id = 'pal-use'; useB.textContent = 'Use this color';
+  useB.addEventListener('click', function () { use(curHex()); });
+  const eyeB = document.createElement('button'); eyeB.type = 'button'; eyeB.className = 'btn hit'; eyeB.id = 'pal-eye'; eyeB.innerHTML = svgIcon('i-dropper') + 'Eyedropper';
+  eyeB.addEventListener('click', function () { const tg = palette.target; closePalette(); armEyedrop(true, tg); });
+  act.appendChild(useB); act.appendChild(eyeB); palEl.appendChild(act);
+}
+function openPalette(target) {
+  if (!selPart()) return;
+  closeGmenu(); palette.target = target; buildPalette(); palEl.hidden = false;
+}
+function closePalette() { palEl.hidden = true; palette.target = null; }
+
+/* ----- eyedropper: samples the SOURCE image under the tap (not the frame crop, not the trace) ----- */
+let dropCv = null, dropTimer = 0;
+function armEyedrop(on, target) {
+  eyedrop.armed = !!on; eyedrop.target = on ? (target || (selPart() ? 'fill' : null)) : null;
+  document.getElementById('tool-eyedrop').setAttribute('aria-pressed', on ? 'true' : 'false');
+  if (on) { dropNote.textContent = 'Tap the image to pick a color'; dropNote.hidden = false; } else dropNote.hidden = true;
+}
+function sampleImage(sx, sy) {
+  if (!srcImg) return;
+  const q = screenToImage(sx, sy), px = Math.floor(q.x + srcImg.naturalWidth / 2), py = Math.floor(q.y + srcImg.naturalHeight / 2);
+  if (px < 0 || py < 0 || px >= srcImg.naturalWidth || py >= srcImg.naturalHeight) { dropNote.textContent = 'That spot is outside the image. Tap the image.'; return; }
+  if (!dropCv) { dropCv = document.createElement('canvas'); dropCv.width = dropCv.height = 1; }
+  const c = dropCv.getContext('2d', { willReadFrequently: true });
+  c.clearRect(0, 0, 1, 1); c.drawImage(srcImg, px, py, 1, 1, 0, 0, 1, 1);
+  const d = c.getImageData(0, 0, 1, 1).data;
+  if (d[3] < 8) { dropNote.textContent = 'That pixel is transparent. Tap another.'; return; }
+  const hex = rgbHex([d[0], d[1], d[2]]), tg = eyedrop.target;
+  armEyedrop(false);
+  addRecent(hex);
+  if (tg && selPart()) setPartColor(tg, hex);
+  else { dropNote.textContent = 'Added ' + hex + ' to Recently used'; dropNote.hidden = false; clearTimeout(dropTimer); dropTimer = setTimeout(function () { if (!eyedrop.armed) dropNote.hidden = true; }, 2000); }
+}
+document.getElementById('tool-eyedrop').addEventListener('click', function () { hideQmenu(); closePalette(); closeGmenu(); armEyedrop(!eyedrop.armed); });
+
+/* ----- Move to Group ----- */
+function closeGmenu() { gmenuEl.hidden = true; }
+function openGmenu() {
+  const sp = selPart(), f = sp && findPart(sp.id);
+  if (!f) return;
+  closePalette();
+  gmenuEl.textContent = '';
+  const head = document.createElement('div'); head.className = 'pal-head';
+  const t = document.createElement('h3'); t.textContent = 'Move to group'; head.appendChild(t);
+  const x = document.createElement('button'); x.type = 'button'; x.className = 'btn btn-icon btn-ghost hit'; x.setAttribute('aria-label', 'Close'); x.innerHTML = svgIcon('i-close'); x.addEventListener('click', closeGmenu);
+  head.appendChild(x); gmenuEl.appendChild(head);
+  const id = sp.id, w = document.createElement('div'); w.className = 'pal-chips';
+  for (let gi = model.groups.length - 1; gi >= 0; gi--) {
+    const g = model.groups[gi], b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.g = g.id; b.textContent = groupName(g) + (g === f.g ? ' (current)' : '');
+    b.addEventListener('click', function () { closeGmenu(); movePartToGroup(id, g.id); }); w.appendChild(b);
+  }
+  const nb = document.createElement('button'); nb.type = 'button'; nb.className = 'chip'; nb.dataset.g = 'new'; nb.textContent = 'New group…';
+  nb.addEventListener('click', function () {
+    closeGmenu();
+    showNameModal('New group', '', function (v) {
+      const nm = v.slice(0, 60); if (!nm || !findPart(id)) return;
+      modelEdit('Move part to new group', function () { const g = { id: newPartId(), name: nm, collapsed: false, parts: [] }; model.groups.push(g); const s = findPart(id); s.g.parts.splice(s.pi, 1); g.parts.push(s.p); dropEmptyGroups(); });
+    });
+  });
+  w.appendChild(nb); gmenuEl.appendChild(w); gmenuEl.hidden = false;
+}
+
+/* ----- the context bar ----- */
+function ctxBuild() {
+  ctxUi.built = true;
+  function el(html) { const d = document.createElement('div'); d.innerHTML = html; return d.firstElementChild; }
+  const p0 = el('<div><div class="ctx-cols">' +
+    '<div class="ctx-col"><div class="sub">Fill</div><div class="ctx-row"><button type="button" class="swbtn hit" id="ctx-fill-sw" aria-label="Fill color"></button><label class="chk hit-pad"><input type="checkbox" id="ctx-fill-on">On</label></div></div>' +
+    '<div class="ctx-col"><div class="sub">Stroke</div><div class="ctx-row"><button type="button" class="swbtn hit" id="ctx-stroke-sw" aria-label="Stroke color"></button><label class="chk hit-pad"><input type="checkbox" id="ctx-stroke-on">On</label></div></div>' +
+    '</div><label class="chk hit-pad"><input type="checkbox" id="ctx-match">Match stroke to fill</label></div>');
+  const p1 = el('<div></div>');
+  ctxUi.opacity = createSliderPair({ label: 'Opacity', min: 0, max: 100, step: 1, value: 100, onChange: function (v) { liveEdit(function (sp) { sp.opacity = v; }); } });
+  ctxUi.width = createSliderPair({ label: 'Stroke width', min: 0.5, max: 50, step: 0.5, value: 2, onChange: function (v) { liveEdit(function (sp) { sp.stroke.width = v; }); } });
+  p1.appendChild(ctxUi.opacity.el); p1.appendChild(ctxUi.width.el);
+  const p2 = el('<div><div class="ctx-grid"><button type="button" class="btn hit" id="ctx-flip-h">' + svgIcon('i-flip-h') + 'Flip H</button><button type="button" class="btn hit" id="ctx-flip-v">' + svgIcon('i-flip-v') + 'Flip V</button></div>' +
+    '<div class="ctx-row" style="margin-top:var(--vt-space-3)"><label class="sub" for="ctx-scale">Scale %</label><input class="num" id="ctx-scale" type="number" inputmode="decimal" min="1" max="1000" step="1" value="100" aria-label="Scale percent"></div>' +
+    '<p class="sub">Type a percent and press Enter, or pinch on the shape.</p></div>');
+  const p3 = el('<div class="ctx-grid"><button type="button" class="btn hit" id="ctx-name">Name</button><button type="button" class="btn hit" id="ctx-dup">Duplicate</button>' +
+    '<button type="button" class="btn hit" id="ctx-simplify" disabled title="Arrives in 5C">Simplify Path</button><button type="button" class="btn hit" id="ctx-group">Move to Group</button>' +
+    '<button type="button" class="btn hit" id="ctx-del">Delete</button></div>');
+  ctxUi.panes = [p0, p1, p2, p3];
+  ctxUi.panes.forEach(function (p) { ctxBody.appendChild(p); });
+  const $ = function (id) { return document.getElementById(id); };
+  $('ctx-fill-sw').addEventListener('click', function () { openPalette('fill'); });
+  $('ctx-stroke-sw').addEventListener('click', function () { openPalette('stroke'); });
+  $('ctx-fill-on').addEventListener('change', function (e) { setPartOn('fill', e.target.checked); });
+  $('ctx-stroke-on').addEventListener('change', function (e) { setPartOn('stroke', e.target.checked); });
+  $('ctx-match').addEventListener('change', function (e) { setPartMatch(e.target.checked); });
+  ctxBody.addEventListener('change', function (e) {
+    if (ctxUi.opacity.el.contains(e.target)) commitLive('Opacity');
+    else if (ctxUi.width.el.contains(e.target)) commitLive('Stroke width');
+  });
+  $('ctx-flip-h').addEventListener('click', function () { flipPart('h'); });
+  $('ctx-flip-v').addEventListener('click', function () { flipPart('v'); });
+  $('ctx-scale').addEventListener('change', function (e) { const v = parseFloat(e.target.value); e.target.value = '100'; if (isFinite(v)) scalePart(Math.min(1000, Math.max(1, v))); });
+  $('ctx-name').addEventListener('click', function () { const sp = selPart(); if (sp) renamePart(sp.id); });
+  $('ctx-dup').addEventListener('click', function () { const sp = selPart(); if (sp) duplicatePart(sp.id); });
+  $('ctx-del').addEventListener('click', function () { const sp = selPart(); if (sp) deletePart(sp.id); });
+  $('ctx-group').addEventListener('click', openGmenu);
+  document.getElementById('ctx-tabs').addEventListener('click', function (e) {
+    const b = e.target.closest('.subtab'); if (!b) return;
+    ctxUi.pane = +b.dataset.p; ctxShowPane();
+  });
+}
+function ctxShowPane() {
+  document.querySelectorAll('#ctx-tabs .subtab').forEach(function (b) { b.setAttribute('aria-selected', +b.dataset.p === ctxUi.pane ? 'true' : 'false'); });
+  ctxUi.panes.forEach(function (p, i) { p.hidden = i !== ctxUi.pane; });
+}
+function syncCtx() {
+  if (!ctxUi.built) { ctxBuild(); ctxShowPane(); }
+  const sp = currentTab === 2 ? selPart() : null, open = !!sp;
+  ctxbar.classList.toggle('open', open); ctxbar.inert = !open;
+  document.body.classList.toggle('ctx-open', open);
+  if (open) {
+    const $ = function (id) { return document.getElementById(id); };
+    $('ctx-fill-sw').style.background = sp.fill.color; $('ctx-fill-sw').classList.toggle('off', !sp.fill.on);
+    $('ctx-stroke-sw').style.background = sp.stroke.color; $('ctx-stroke-sw').classList.toggle('off', !sp.stroke.on);
+    $('ctx-stroke-sw').disabled = sp.match;
+    $('ctx-fill-on').checked = sp.fill.on; $('ctx-stroke-on').checked = sp.stroke.on; $('ctx-match').checked = sp.match;
+    ctxUi.opacity.set(sp.opacity); ctxUi.width.set(sp.stroke.width);
+    ctxBody.disabled = sp.locked; ctxLock.hidden = !sp.locked;
+  } else { closePalette(); closeGmenu(); ctxWarn.hidden = true; }
+  if (open !== ctxWasOpen) { ctxWasOpen = open; measureWorkspace(); }
+}
 
 /* ---------- Saved with the project (snapshot.parts) ---------- */
 function serializeParts() {
-  return { dirty: model.dirty, groups: model.groups.map(function (g) { return { id: g.id, name: g.name, collapsed: g.collapsed, parts: g.parts.map(function (p) { return { id: p.id, name: p.name, type: p.type, fill: p.fill, stroke: p.stroke, opacity: p.opacity, visible: p.visible, locked: p.locked, rings: p.rings.map(function (r) { return { h: r.h, p: r.p }; }) }; }) }; }) };
+  return { dirty: model.dirty, groups: model.groups.map(function (g) { return { id: g.id, name: g.name, collapsed: g.collapsed, parts: g.parts.map(function (p) { return { id: p.id, name: p.name, type: p.type, fill: p.fill, stroke: p.stroke, match: p.match, opacity: p.opacity, visible: p.visible, locked: p.locked, rings: p.rings.map(function (r) { return { h: r.h, p: r.p }; }) }; }) }; }) };
 }
 function hexOr(v, d) { return (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) ? v.toLowerCase() : d; }
 function restoreParts(o) {
@@ -3198,7 +3573,8 @@ function restoreParts(o) {
         p.fill.on = !(sp.fill && sp.fill.on === false);
         p.stroke.on = !!(sp.stroke && sp.stroke.on === true);
         p.stroke.color = hexOr(sp.stroke && sp.stroke.color, '#000000');
-        p.stroke.width = clampInt(sp.stroke && sp.stroke.width, 1, 100, 2);
+        p.stroke.width = (sp.stroke && typeof sp.stroke.width === 'number' && isFinite(sp.stroke.width)) ? Math.min(50, Math.max(0.5, Math.round(sp.stroke.width * 2) / 2)) : 2; /* 5B: half steps, like the Settings default */
+        p.match = sp.match === true;
         p.opacity = clampInt(sp.opacity, 0, 100, 100);
         p.visible = sp.visible !== false; p.locked = sp.locked === true;
         parts.push(p);
