@@ -94,6 +94,9 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 
 ---
 
+### P24. Shape fitting: circles, ellipses, lines, curves
+- Proposed in: Stage 5C. Detect when a ring is a circle or ellipse (or a straight run, or a smooth curve) and offer to replace its hundreds of points with a few exact ones. Options: (A) "Fit shape" button in the context bar, per part, with a preview and Confirm; (B) Simplify Path gains a "curves" mode that refits runs of points with Bezier segments; (C) detection at trace time. Pick A first, B later. Needs a curve-capable part model, which the 5A parts model (polygon rings only) does not have yet, so Output (Stage 7) decides how exact shapes export.
+
 ## Done
 
 ### D3. Flip image H / V (was P15)
