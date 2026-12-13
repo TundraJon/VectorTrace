@@ -50,3 +50,4 @@ Copy this into a new project's `CLAUDE.md` and add project-specific facts at the
 
 # Project facts: VectorTrace
 - Extras I propose go in `PROPOSALS.md` (Open / Done / Set aside; numbered; keep the "Proposed in" line). Add new ones when proposed. Never build them unasked.
+- Every build bumps `APP_VERSION` in `index.html` by one (v0.16 now, next v0.17). It shows on the splash, the Projects screen and in the Settings header.

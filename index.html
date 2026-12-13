@@ -298,6 +298,11 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
   opacity:1;transition:opacity .25s ease}
 .splash.gone,.landing.gone{opacity:0;visibility:hidden;pointer-events:none;transition:opacity .25s ease,visibility 0s linear .25s}
 .wordmark{font:600 30px var(--vt-font-ui);letter-spacing:.02em;color:var(--vt-ink)}
+/* App version, filled from APP_VERSION into every [data-ver] element */
+.ver{font:400 12px var(--vt-font-ui);color:var(--vt-ink-muted);white-space:nowrap}
+.splash .ver{position:absolute;top:calc(var(--vt-space-3) + env(safe-area-inset-top));right:var(--vt-space-4)}
+.landing-head .ver{flex:none}
+.settings-head h3 .ver{font-size:inherit;font-weight:400}
 .landing{position:fixed;inset:0;z-index:30;display:flex;flex-direction:column;padding-top:env(safe-area-inset-top);
   background:var(--vt-surface);color:var(--vt-ink);opacity:1;transition:opacity .25s ease}
 .landing-head{display:flex;align-items:center;gap:var(--vt-space-3);min-height:56px;padding:var(--vt-space-2) var(--vt-space-4);border-bottom:1px solid var(--vt-border)}
@@ -436,7 +441,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
   </nav>
   <section class="settings" id="settings" aria-label="Settings">
     <div class="settings-head">
-      <h3>Settings</h3>
+      <h3>Settings <span class="ver" data-ver></span></h3>
       <button class="btn btn-icon btn-ghost hit" id="btn-settings-close" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
     <div class="settings-body" id="settings-body"></div>
@@ -570,11 +575,12 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
   <div class="landing-head">
     <button class="btn btn-icon btn-ghost hit" id="landing-back" aria-label="Back to projects" hidden><svg class="icon" aria-hidden="true"><use href="#i-back"/></svg></button>
     <h2 id="landing-title">VectorTrace</h2>
+    <span class="ver" data-ver></span>
   </div>
   <div class="landing-scroll" id="landing-scroll"></div>
   <div class="landing-foot" id="landing-foot"><button class="btn btn-primary hit" id="btn-start-new">Start New Project</button></div>
 </section>
-<div class="splash" id="splash" role="status" aria-label="Loading"><div class="wordmark">VectorTrace</div></div>
+<div class="splash" id="splash" role="status" aria-label="Loading"><div class="wordmark">VectorTrace</div><span class="ver" data-ver></span></div>
 
 <input type="file" id="file-input" accept="image/*" hidden>
 
@@ -592,6 +598,10 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 <script>
 'use strict';
+
+/* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
+   Settings header all read it. */
+const APP_VERSION = 'v0.16';
 
 /* =====================================================================================
    State
@@ -3869,6 +3879,7 @@ function restoreParts(o) {
 /* =====================================================================================
    Init
    ===================================================================================== */
+document.querySelectorAll('[data-ver]').forEach(function (n) { n.textContent = '(' + APP_VERSION + ')'; });
 settings = loadSettings();
 applyUrlOverride();
 applyToolSide();
