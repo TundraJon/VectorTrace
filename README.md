@@ -4,18 +4,8 @@ App to Trace images to Vectors
 ## Build Queue
 
 ### Stage 6 — Fine Edit Drawing (split into two builds)
-**Status:** Not yet authorized. **Target version:** 6A first, then 6B.
+**Status:** 6A built (v0.17). 6B not yet authorized. **Target version:** 6B next (v0.18).
 **Why split:** drawing needs open paths and a new part type (touches the 5A/5B/5C code); symmetry and reference points sit on top of that, so 6A ships a working app alone.
-
-#### 6A. Drawing tools
-- **Tool strip:** a Draw button opens a small flyout with Polygon, Rectangle, Ellipse, Line (one tap picks the tool; tap Draw or Select again to leave). Keeps the strip at 8 buttons, which fits 360x640. *(Added by Claude. Change before authorizing if wanted.)*
-- **Polygon:** tap to place points, tap within 14 px of the first point (3+ points) to close. **Rectangle:** tap two corners, live preview while the second point moves, auto-closes (axis-aligned, 4 points). **Ellipse:** tap the center, then the width radius, then the height radius (axis-aligned, live preview); stored as a 64-point polygon until curve fitting exists *(Added by Claude)*. **Line:** two taps, open path, stroke only.
-- **Auto-commit, no confirm button.** Each placed point is one undo step (undo removes that point); finishing a shape is one undo step. Switching tool or tab with an unfinished polygon of 3+ points closes it; fewer than 3 discards it *(Added by Claude)*.
-- **New parts:** type `drawn`, named Polygon 1, Rectangle 1, Ellipse 1, Line 1, added to the front of the Manual group (created on first use, shown at the top of the Layers list). Fill and stroke come from the Settings defaults (fill color: the first Recently used color, else gray) *(Added by Claude)*.
-- **Open paths:** a ring gets an `open` flag. Drawn with no closing segment, never filled, hit-tested on the stroke only. Fill OFF + Stroke OFF stays blocked; for an open path the Fill controls are disabled. Point Edit, Delete and Simplify treat open rings as 2-point minimum and do not wrap the last point to the first.
-- **Save/resume:** part type and the `open` flag are saved and restored (today `restoreParts()` forces type `traced`).
-- **Checks:** each tool places the right geometry (Polygon close by tap near first, under 3 points cannot close; Rectangle 4 points; Ellipse radii match the taps; Line open); live previews; per-point undo walks back to an empty canvas; completion is one undo step; shapes land in Manual at the front; open path never fills and selects by its stroke; Point Edit, Simplify, flip, scale, pinch, duplicate work on drawn parts; Settings defaults applied; unfinished polygon on tool switch (3+ closes, fewer discards); save/resume keeps type and open flag; one-finger drag still pans while a tool is on; layouts 360x640 and 390x844 (flyout inside the screen, bar and strip uncovered); 0 JS errors.
-- **Risk:** open rings reach code written for closed polygons (drawing, hit-testing, point edit, simplify, flip/scale, serialize); a missed spot shows as a filled or wrapped open line.
 
 #### 6B. Symmetry and reference points
 - **Symmetry toggle** in the strip. Centerline visible when on, hidden when off, draggable, snaps to perfect vertical or horizontal with a visible indicator; position number input (frame px, X for a vertical axis, Y for a horizontal one). Axis mode comes from Settings (Vertical, Horizontal, Horizontal/Vertical with a fixed 44 degree snap, Sec 13). No free-angle mode (see Needs Decision, Sec 8 vs 13).
@@ -119,11 +109,11 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [ ] Curve fitting (not in the spec; see P24 and the Needs Decision note on Simplify Path). Idea, modeled on how VTracer works: remove pixel staircases, detect corners by a turn threshold, fit cubic Beziers over the smooth runs between corners, splice neighbors that fit together, so a circle becomes a handful of curve segments instead of hundreds of points. Needs: parts that can hold curve segments (today rings are polygons only), drawing and hit-testing for curves, point edit on curve nodes, and a decision on how Output (Stage 7) exports curves. Controls to decide: corner threshold, segment length, splice angle. Not designed yet.
 
 ### Stage 6 — Fine Edit Drawing
-- [ ] Polygon tool: tap points, tap near first to close (Sec 8)
-- [ ] Rectangle tool: two corners, live preview (Sec 8)
-- [ ] Ellipse tool: center, width radius, height radius (Sec 8)
-- [ ] Line tool: two points, open path (Sec 8)
-- [ ] Auto-commit shapes; each point and each completion is one undo step (Sec 8)
+- [x] Polygon tool: tap points, tap near first to close (Sec 8)
+- [x] Rectangle tool: two corners, live preview (Sec 8)
+- [x] Ellipse tool: center, width radius, height radius (Sec 8)
+- [x] Line tool: two points, open path (Sec 8)
+- [x] Auto-commit shapes; each point and each completion is one undo step (Sec 8)
 - [ ] Symmetry toggle: visible, draggable centerline, snap indicator, number input for position, live mirrored half (Sec 8)
 - [ ] Symmetry angle mode (deferred): a number box 0-180 degrees in Settings for a non-orthogonal centerline (Sec 8, line 381). Does not change the file format.
 - [ ] Two named reference points: default Point A / Point B, renamable, visibility toggle, draggable, saved in project and all exports (Sec 8)
@@ -164,10 +154,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ## Build Log
 
-_Entries before #16 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 16. Stage 5A — Fine Edit: parts, selection, tool strip, Layers panel
-`index.html`: `model` (groups back-to-front, parts share ring arrays with the trace), `rebuildParts()` / `restoreParts()` / `serializeParts()`, `modelEdit()` (one undo step per change), `drawParts()`, `partAt()` / `fineTap()` (14 px tolerance, frontmost, skips hidden and locked), tool strip (side from Settings), Layers panel (groups, reorder by handle within and across groups, hide, lock, long-press Rename / Duplicate / Delete), confirm before a trace run or Clear Trace replaces edited parts, stats strip counts. Changes from the Queue: the panel hides the background-cycle button while open (they overlapped at 360 px). Worked? Yes, 0 JS errors; 45/45 new checks; 4B, P19, P21, P22, P15, 1B, 2 pass. Hit tests stay under 15 ms on 205k points. The Stage 3, 1A and 4A checks that expect a Load-tab drag to pan or placeholder text still fail by design.
+_Entries before #17 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 17. Stage 5B — Fine Edit: context bar, palette, eyedropper, transform, part actions
 `index.html`: `syncCtx()` / `ctxBuild()` (bar with Color, Style, Transform, Actions panes; replaces the sheet while a shape is selected), `setPartColor()` / `setPartOn()` / `setPartMatch()` (Fill OFF + Stroke OFF refused), `liveEdit()` / `commitLive()` (sliders, one undo step per drag), `flipPart()` / `scalePart()` / pinch (`pinchStart/Move/End`), `buildPalette()` / `addRecent()` (12), `sampleImage()` (source pixel), `renamePart()` / `duplicatePart()` / `deletePart()` (shared with the long-press menu), `openGmenu()`; snapshot fields `palette`, part `match`. Worked? Yes, 0 JS errors; 5B 63/63, 5A 44/45 (the stale "Eyedropper disabled" check). *(Added by Claude: tabbed bar; Settings strip button hides on phones under 700 px tall while the bar is up; picking a color switches that fill/stroke on; stroke width saved in half steps.)*
@@ -180,3 +167,6 @@ _Entries before #16 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 20. App version on screen (v0.16)
 `index.html`: `APP_VERSION` (the one place it is written), filled into every `[data-ver]`: splash top right, Projects screen top right, Settings header "Settings (v0.16)" in normal weight. Worked? Yes, 0 JS errors; checked at 360x640 and 390x844. Rule from now on: bump `APP_VERSION` by one every build (next: v0.17).
+
+### 21. Stage 6A — Fine Edit: drawing tools (v0.17)
+`index.html`: `draw` / `drawTool` with `drawPlace()` / `drawComplete()` / `drawPreview()` / `drawStop()`, Draw flyout (Polygon, Rectangle, Ellipse, Line), open rings (`ring.open`) through `partPath`, `mapRings`, `peDelete`, `simplifyRing`, `serializeParts` / `restoreParts` (type and `open` now saved), drawn parts land in the Manual group. Worked? Yes, 0 JS errors; 6A 48/48; 5C, scale, 4B, P19, P21, trace pass; 5A, 5B, P22 fail only their old-behavior checks (strip now has Draw).

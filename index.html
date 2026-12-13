@@ -179,6 +179,11 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 .pal-hex{width:110px;min-height:var(--vt-touch-target);padding:0 var(--vt-space-3);font:14px var(--vt-font-ui);border:1px solid var(--vt-border);border-radius:var(--vt-radius);background:var(--vt-surface);color:var(--vt-ink)}
 .dropnote{position:fixed;z-index:8;left:50%;transform:translateX(-50%);top:calc(var(--vt-topbars-h,108px) + var(--vt-space-2));padding:var(--vt-space-2) var(--vt-space-4);background:var(--vt-accent);color:var(--vt-accent-text);border-radius:999px;font:13px var(--vt-font-ui);pointer-events:none;max-width:calc(100% - 120px);text-align:center}
 .dropnote[hidden]{display:none}
+/* Fine Edit (6A): drawing tools flyout */
+.dfly{position:fixed;z-index:9;display:flex;flex-direction:column;gap:var(--vt-space-1);padding:var(--vt-space-2);background:var(--vt-surface);border:1px solid var(--vt-border);border-radius:calc(var(--vt-radius) + 4px)}
+.dfly[hidden]{display:none}
+.dfly .btn{justify-content:flex-start;min-width:140px}
+@media (max-height:700px){body.ctx-open #tool-eyedrop{display:none}} /* short phones: the bar would cover it; the palette has its own Eyedropper button */
 /* Fine Edit (5C): point mode pane + Simplify panel */
 .ctx-grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--vt-space-2);margin-bottom:var(--vt-space-2)}
 .ctx-grid3 .btn{padding:0 var(--vt-space-1);font-size:12px;text-align:center;line-height:1.15}
@@ -418,6 +423,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
   <symbol id="i-unlock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 7-2"/></symbol>
   <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
   <symbol id="i-tri" viewBox="0 0 24 24"><path d="M9 6l7 6-7 6z"/></symbol>
+  <symbol id="i-draw" viewBox="0 0 24 24"><path d="M5 19l2-10 9-4 3 9-8 7z"/><circle cx="5" cy="19" r="1.6"/><circle cx="7" cy="9" r="1.6"/><circle cx="16" cy="5" r="1.6"/></symbol>
   <symbol id="i-shape" viewBox="0 0 24 24"><path d="M4 18l4-12 6 4 6-2-3 10z"/></symbol>
 </svg>
 
@@ -452,6 +458,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 <nav class="toolstrip right" id="toolstrip" aria-label="Fine Edit tools">
   <button class="btn btn-icon hit" id="tool-select" aria-label="Select" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-select"/></svg></button>
   <button class="btn btn-icon hit" id="tool-point" aria-label="Point Edit" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-node"/></svg></button>
+  <button class="btn btn-icon hit" id="tool-draw" aria-label="Draw" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-draw"/></svg></button>
   <button class="btn btn-icon hit" id="tool-layers" aria-label="Layers" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></button>
   <button class="btn btn-icon hit" id="tool-eyedrop" aria-label="Eyedropper" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-dropper"/></svg></button>
   <button class="btn btn-icon hit" id="tool-settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
@@ -460,6 +467,12 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
   <div class="lp-top"><h3>Layers</h3><button class="btn btn-icon btn-ghost hit" id="btn-lp-close" aria-label="Close layers"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button></div>
   <div class="lp-list" id="lp-list"></div>
 </aside>
+<div class="dfly" id="drawfly" hidden role="menu" aria-label="Drawing tools">
+  <button class="btn hit" data-k="polygon" role="menuitem">Polygon</button>
+  <button class="btn hit" data-k="rect" role="menuitem">Rectangle</button>
+  <button class="btn hit" data-k="ellipse" role="menuitem">Ellipse</button>
+  <button class="btn hit" data-k="line" role="menuitem">Line</button>
+</div>
 <div class="qmenu" id="qmenu" hidden>
   <button class="btn hit" data-a="rename">Rename</button>
   <button class="btn hit" data-a="duplicate">Duplicate</button>
@@ -601,7 +614,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.16';
+const APP_VERSION = 'v0.17';
 
 /* =====================================================================================
    State
@@ -895,11 +908,13 @@ function onTouchStart(e) {
     lastTouch.y = touchStartY = e.touches[0].clientY;
     touchMoved = false;
     twoFingerUsed = false;
+    draw.cur = (currentTab === 2 && drawTool && draw.pts.length) ? scrToFrame(lastTouch.x, lastTouch.y) : null; /* 6A: with a shape under way, a one-finger drag steers the preview instead of panning */
+    if (draw.cur) render();
     pe.rect = (currentTab === 2 && pe.on) ? { x0: lastTouch.x, y0: lastTouch.y, x1: lastTouch.x, y1: lastTouch.y } : null; /* 5C: one finger drags a selection rectangle in point mode */
     offDrag = (currentTab === 0 && srcImg) ? { x: imgOff.x, y: imgOff.y, s: imgScale } : null;
   } else if (e.touches.length === 2) {
     twoFingerUsed = true;
-    pe.rect = null;
+    pe.rect = null; draw.cur = null;
     lastTouch.dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
     lastTouch.midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
     lastTouch.midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
@@ -913,6 +928,7 @@ function onTouchMove(e) {
   if (e.touches.length === 1) {
     if (Math.hypot(e.touches[0].clientX - touchStartX, e.touches[0].clientY - touchStartY) > 8) touchMoved = true;
     if (pe.rect) { pe.rect.x1 = e.touches[0].clientX; pe.rect.y1 = e.touches[0].clientY; }
+    else if (draw.cur) draw.cur = scrToFrame(e.touches[0].clientX, e.touches[0].clientY);
     else if (currentTab === 0 && srcImg) { /* Load tab: the drag slides the image under the frame (P22) */
       imgOff.x += (e.touches[0].clientX - lastTouch.x) / view.scale;
       imgOff.y += (e.touches[0].clientY - lastTouch.y) / view.scale;
@@ -954,6 +970,7 @@ function onTouchMove(e) {
 
 function onTouchEnd(e) {
   if (pinch && e.touches.length < 2) pinchEnd();
+  if (draw.cur && e.touches.length === 0) { const dc = draw.cur; draw.cur = null; if (e.type === 'touchend' && touchMoved && !twoFingerUsed) drawPlace(dc); else render(); } /* drag then release places the point where the finger lifted */
   if (pe.rect && e.touches.length === 0) { const rc = pe.rect; pe.rect = null; if (e.type === 'touchend' && touchMoved) peRectApply(rc); else render(); }
   if (e.touches.length === 0 && offDrag) { /* end of a slide: one undo step, and the saved project changed */
     const prev = offDrag; offDrag = null;
@@ -974,7 +991,7 @@ function onTouchEnd(e) {
       sampleTap(t.clientX, t.clientY);
       return;
     }
-    if (currentTab === 2 && pe.on) { lastTapTime = 0; fineTap(t.clientX, t.clientY); return; } /* point taps come fast and close together: no double-tap reset here */
+    if (currentTab === 2 && (pe.on || drawTool)) { lastTapTime = 0; fineTap(t.clientX, t.clientY); return; } /* point taps come fast and close together: no double-tap reset here */
     if (now - lastTapTime <= DOUBLE_TAP_MS && Math.hypot(t.clientX - lastTapX, t.clientY - lastTapY) <= TAP_TOLERANCE_PX) {
       lastTapTime = 0;
       fitView();
@@ -1016,7 +1033,7 @@ function selectTab(i) {
   document.getElementById('trace-controls').hidden = i !== 1;
   currentTab = i;
   toolstrip.classList.toggle('show', i === 2);
-  if (i !== 2) { setLayersPanel(false); hideQmenu(); armEyedrop(false); closePalette(); closeGmenu(); }
+  if (i !== 2) { setLayersPanel(false); hideQmenu(); armEyedrop(false); closePalette(); closeGmenu(); drawStop(); }
   else updateFineText();
   refreshTraceUi();
   updateCoverageReadout();
@@ -3030,7 +3047,7 @@ function partPath(p) {
     const q = r.p;
     path.moveTo(q[0], q[1]);
     for (let i = 2; i < q.length; i += 2) path.lineTo(q[i], q[i + 1]);
-    path.closePath();
+    if (!r.open) path.closePath(); /* 6A: open paths (Line) stay open */
   });
   p.path = path;
   if (p.src) p.src.path = path;
@@ -3047,6 +3064,7 @@ function partPoints(p) {
   if (!p.pts) p.pts = p.rings.reduce(function (a, r) { return a + r.p.length / 2; }, 0);
   return p.pts;
 }
+function partOpen(p) { return p.rings.length > 0 && p.rings.every(function (r) { return r.open; }); } /* 6A: every ring is an open path (a Line) */
 function findPart(id) {
   for (let gi = 0; gi < model.groups.length; gi++) { const g = model.groups[gi]; for (let pi = 0; pi < g.parts.length; pi++) if (g.parts[pi].id === id) return { g: g, gi: gi, p: g.parts[pi], pi: pi }; }
   return null;
@@ -3061,7 +3079,7 @@ function rebuildParts() {
   model.sel = null; model.dirty = false;
   afterModel();
 }
-function resetParts() { model.groups = []; model.sel = null; model.dirty = false; setLayersPanel(false); armEyedrop(false); closePalette(); closeGmenu(); afterModel(); }
+function resetParts() { drawStop(true); model.groups = []; model.sel = null; model.dirty = false; setLayersPanel(false); armEyedrop(false); closePalette(); closeGmenu(); afterModel(); }
 function partsHaveEdits() { return model.dirty && model.groups.some(function (g) { return g.id !== 'manual'; }); }
 
 /* Undo: a structural copy (rings are shared, they never change in 5A). */
@@ -3099,7 +3117,7 @@ function updateFineText() {
     : sp ? 'Selected: ' + sp.name + ' (' + partPoints(sp).toLocaleString() + ' pts). Tap outside the shapes to deselect.' : 'Tap a shape to select it, or open Layers.';
   st.hidden = false;
 }
-function setSel(id) { model.sel = id; afterModel(); const row = lpList.querySelector('.lp-row.sel'); if (row && model.panelOpen) row.scrollIntoView({ block: 'nearest' }); }
+function setSel(id) { if (id && drawTool) drawStop(); model.sel = id; afterModel(); const row = lpList.querySelector('.lp-row.sel'); if (row && model.panelOpen) row.scrollIntoView({ block: 'nearest' }); }
 
 /* ---------- Drawing ---------- */
 function drawParts() {
@@ -3120,6 +3138,7 @@ function drawParts() {
     ctx.stroke(partPath(sp));
     if (pe.on) drawPe(sp);
   }
+  if (drawTool) drawPreview();
 }
 
 /* ---------- Tap selection: frontmost visible, unlocked part whose fill holds the tap, or whose edge is within TAP_TOLERANCE_PX ---------- */
@@ -3148,6 +3167,7 @@ function fineTap(sx, sy) {
   if (model.panelOpen) { setLayersPanel(false); return; } /* tap canvas dismisses the Layers panel */
   if (simp.open) return; /* the Simplify panel owns the screen until Confirm or Cancel */
   if (pe.on) { peTap(sx, sy); return; } /* 5C: point mode taps points, not shapes */
+  if (drawTool) { drawTap(sx, sy); return; } /* 6A: a drawing tool places points */
   const p = partAt(sx, sy);
   setSel(p ? p.id : null);
 }
@@ -3195,7 +3215,7 @@ function partRow(p) {
     '<button type="button" class="lp-b lp-eye" aria-label="' + (p.visible ? 'Hide' : 'Show') + '" aria-pressed="' + (p.visible ? 'true' : 'false') + '">' + svgIcon(p.visible ? 'i-eye' : 'i-eye-off') + '</button>' +
     '<button type="button" class="lp-b lp-lock" aria-label="' + (p.locked ? 'Unlock' : 'Lock') + '" aria-pressed="' + (p.locked ? 'true' : 'false') + '">' + svgIcon(p.locked ? 'i-lock' : 'i-unlock') + '</button>' +
     '<span class="lp-sw" aria-hidden="true"><i class="' + (p.fill.on ? '' : 'off') + '" style="background:' + p.fill.color + '"></i><i class="' + (p.stroke.on ? '' : 'off') + '" style="background:' + p.stroke.color + '"></i></span>' +
-    '<span class="lp-name"></span><span class="lp-t" aria-hidden="true">' + svgIcon('i-shape') + '</span>';
+    '<span class="lp-name"></span><span class="lp-t" aria-hidden="true">' + svgIcon(p.type === 'drawn' ? 'i-draw' : 'i-shape') + '</span>';
   r.querySelector('.lp-name').textContent = p.name;
   return r;
 }
@@ -3296,7 +3316,7 @@ function duplicatePart(id) {
   if (!findPart(id)) return;
   modelEdit('Duplicate part', function () {
     const s = findPart(id), c = mkPart(s.p.name + ' copy', s.p.rings, s.p.fill.color, null);
-    c.fill = Object.assign({}, s.p.fill); c.stroke = Object.assign({}, s.p.stroke); c.match = s.p.match; c.opacity = s.p.opacity; c.visible = s.p.visible; c.locked = s.p.locked; c.path = s.p.path; c.box = s.p.box; c.pts = s.p.pts;
+    c.type = s.p.type; c.fill = Object.assign({}, s.p.fill); c.stroke = Object.assign({}, s.p.stroke); c.match = s.p.match; c.opacity = s.p.opacity; c.visible = s.p.visible; c.locked = s.p.locked; c.path = s.p.path; c.box = s.p.box; c.pts = s.p.pts;
     s.g.parts.splice(s.pi + 1, 0, c); model.sel = c.id;
   });
 }
@@ -3361,6 +3381,7 @@ function setPartColor(which, hex) { /* one undo step; choosing a color for an OF
   const sp = selPart();
   if (!sp || sp.locked) return;
   if (which === 'stroke' && sp.match) return;
+  if (which === 'fill' && partOpen(sp)) return; /* an open path has no fill */
   modelEdit(which === 'fill' ? 'Fill color' : 'Stroke color', function () {
     sp[which].color = hex; sp[which].on = true;
     if (which === 'fill' && sp.match) sp.stroke.color = hex;
@@ -3369,13 +3390,14 @@ function setPartColor(which, hex) { /* one undo step; choosing a color for an OF
 function setPartOn(which, on) {
   const sp = selPart();
   if (!sp || sp.locked) return;
+  if (which === 'fill' && on && partOpen(sp)) { syncCtx(); return; }
   const other = which === 'fill' ? sp.stroke : sp.fill;
   if (!on && !other.on) { ctxMsg('Fill and stroke can\'t both be off. Turn the other one on first.'); syncCtx(); return; }
   modelEdit(which === 'fill' ? (on ? 'Fill on' : 'Fill off') : (on ? 'Stroke on' : 'Stroke off'), function () { sp[which].on = on; });
 }
 function setPartMatch(on) {
   const sp = selPart();
-  if (!sp || sp.locked) return;
+  if (!sp || sp.locked || partOpen(sp)) return;
   modelEdit(on ? 'Match stroke to fill' : 'Unmatch stroke', function () { sp.match = on; if (on) { sp.stroke.color = sp.fill.color; sp.stroke.on = true; } });
 }
 
@@ -3396,7 +3418,7 @@ function commitLive(label) {
 
 /* ----- geometry edits: new ring arrays every time (the old ones are shared with the trace and with undo) ----- */
 function mapRings(p, fn) {
-  p.rings = p.rings.map(function (r) { const q = new Float32Array(r.p.length); fn(r.p, q); return { h: r.h, p: q }; });
+  p.rings = p.rings.map(function (r) { const q = new Float32Array(r.p.length); fn(r.p, q); return { h: r.h, open: r.open, p: q }; });
   p.path = null; p.box = null; p.pts = 0; p.src = null;
 }
 function flipPart(axis) {
@@ -3439,7 +3461,7 @@ function pinchMove(dist) {
   const f = findPart(pinch.id);
   if (!f) return;
   const k = pinch.k = Math.min(50, Math.max(0.02, dist / pinch.dist0)), cx = pinch.cx, cy = pinch.cy, p = f.p;
-  p.rings = pinch.rings0.map(function (r) { const a = r.p, q = new Float32Array(a.length); for (let i = 0; i < a.length; i += 2) { q[i] = cx + (a[i] - cx) * k; q[i + 1] = cy + (a[i + 1] - cy) * k; } return { h: r.h, p: q }; });
+  p.rings = pinch.rings0.map(function (r) { const a = r.p, q = new Float32Array(a.length); for (let i = 0; i < a.length; i += 2) { q[i] = cx + (a[i] - cx) * k; q[i + 1] = cy + (a[i + 1] - cy) * k; } return { h: r.h, open: r.open, p: q }; });
   p.path = null; p.box = null; p.src = null;
 }
 function pinchEnd() {
@@ -3512,6 +3534,7 @@ function closePalette() { palEl.hidden = true; palette.target = null; }
 let dropCv = null, dropTimer = 0;
 function armEyedrop(on, target) {
   if (on && pe.on) peSet(false);
+  if (on) drawStop();
   eyedrop.armed = !!on; eyedrop.target = on ? (target || (selPart() ? 'fill' : null)) : null;
   document.getElementById('tool-eyedrop').setAttribute('aria-pressed', on ? 'true' : 'false');
   if (on) { dropNote.textContent = 'Tap the image to pick a color'; dropNote.hidden = false; } else dropNote.hidden = true;
@@ -3637,6 +3660,8 @@ function syncCtx() {
     $('ctx-fill-on').checked = sp.fill.on; $('ctx-stroke-on').checked = sp.stroke.on; $('ctx-match').checked = sp.match;
     ctxUi.opacity.set(sp.opacity); ctxUi.width.set(sp.stroke.width);
     ctxBody.disabled = sp.locked; ctxLock.hidden = !sp.locked;
+    const op = partOpen(sp); /* an open path: the Fill controls and Match are off */
+    $('ctx-fill-sw').disabled = op; $('ctx-fill-on').disabled = op; $('ctx-match').disabled = op;
     ctxShowPane(); peSync();
   } else { closePalette(); closeGmenu(); ctxWarn.hidden = true; peSync(); }
   if (open !== ctxWasOpen) { ctxWasOpen = open; measureWorkspace(); }
@@ -3650,7 +3675,7 @@ function syncCtx() {
    ===================================================================================== */
 const pe = { on: false, id: null, tool: 'select', rings: null, state: null, nsel: 0, rect: null };
 const PE_DOT_CAP = 6000; /* dots drawn per frame; beyond this only every Nth in-view point is drawn (selection still covers all) */
-function flashNote(t) { dropNote.textContent = t; dropNote.hidden = false; clearTimeout(dropTimer); dropTimer = setTimeout(function () { if (!eyedrop.armed) dropNote.hidden = true; }, 2000); }
+function flashNote(t) { dropNote.textContent = t; dropNote.hidden = false; clearTimeout(dropTimer); dropTimer = setTimeout(function () { if (drawTool) drawHint(); else if (!eyedrop.armed) dropNote.hidden = true; }, 2000); }
 function setRings(p, rings) { p.rings = rings; p.path = null; p.box = null; p.pts = 0; p.src = null; }
 function peEnsure(p) {
   if (pe.rings === p.rings && pe.state) return;
@@ -3661,7 +3686,7 @@ function peSet(on) {
   if (on) {
     const sp = selPart();
     if (!sp || sp.locked || !sp.visible) { flashNote('Select an unlocked shape first'); return; }
-    armEyedrop(false); closePalette(); closeGmenu(); if (simp.open) simpClose(false);
+    armEyedrop(false); closePalette(); closeGmenu(); drawStop(); if (simp.open) simpClose(false);
     pe.on = true; pe.id = sp.id; pe.rings = null; pe.rect = null; peEnsure(sp);
   } else { pe.on = false; pe.id = null; pe.rect = null; }
   afterModel();
@@ -3675,7 +3700,7 @@ function peSync() {
   if (pe.on && sp) { peEnsure(sp); document.getElementById('pe-count').textContent = pe.nsel + ' selected of ' + partPoints(sp).toLocaleString() + ' points'; }
 }
 document.getElementById('tool-point').addEventListener('click', function () { hideQmenu(); peSet(!pe.on); });
-document.getElementById('tool-select').addEventListener('click', function () { if (pe.on) peSet(false); });
+document.getElementById('tool-select').addEventListener('click', function () { if (pe.on) peSet(false); drawStop(); });
 
 function peApplyTool(hit) {
   const sp = selPart();
@@ -3725,10 +3750,10 @@ function peDelete(which) {
   sp.rings.forEach(function (r, ri) {
     const st = pe.state[ri], keep = [];
     for (let i = 0; i < st.length; i++) if (st[i] !== which) keep.push(i);
-    if (keep.length < 3) return;
+    if (keep.length < (r.open ? 2 : 3)) return; /* a closed ring needs 3 points, an open path 2 */
     const q = new Float32Array(keep.length * 2);
     keep.forEach(function (k, j) { q[2 * j] = r.p[2 * k]; q[2 * j + 1] = r.p[2 * k + 1]; });
-    rings.push({ h: r.h, p: q });
+    rings.push({ h: r.h, open: r.open, p: q });
   });
   const id = sp.id;
   if (!rings.length) showConfirmModal('That removes every point. Delete the whole part?', 'Delete', function () { peSet(false); deletePart(id); });
@@ -3768,27 +3793,28 @@ function drawPe(sp) {
    Slow curves collapse (the measured turn is small), sharp corners stay. With selected points only those can go. ----- */
 const simp = { open: false, id: null, before: null, rings0: null, st0: null, deg: 5, ui: null, text: null }; /* 5 deg default: Added by Claude. */
 const simpEl = document.getElementById('simp');
-function simplifyRing(q, st, deg) {
+function simplifyRing(q, st, deg, open) {
   const n = q.length / 2, th = deg * Math.PI / 180, keep = new Uint8Array(n);
   keep[0] = 1;
   let last = 0, kept = 1;
-  for (let i = 1; i < n; i++) {
+  if (open) { keep[n - 1] = 1; kept++; } /* an open path keeps both ends and does not wrap */
+  for (let i = 1; i < (open ? n - 1 : n); i++) {
     if (st && st[i] !== 1) { keep[i] = 1; last = i; kept++; continue; }
     const j = (i + 1) % n, ax = q[2 * i] - q[2 * last], ay = q[2 * i + 1] - q[2 * last + 1], bx = q[2 * j] - q[2 * i], by = q[2 * j + 1] - q[2 * i + 1], la = Math.hypot(ax, ay), lb = Math.hypot(bx, by);
     const drop = !la || !lb || Math.acos(Math.max(-1, Math.min(1, (ax * bx + ay * by) / (la * lb)))) < th;
     if (!drop) { keep[i] = 1; last = i; kept++; }
   }
-  return kept < 3 ? null : { keep: keep, kept: kept };
+  return kept < (open ? 2 : 3) ? null : { keep: keep, kept: kept };
 }
 function simplifyRings(rings0, st0, deg) {
   let total = 0;
   const rings = rings0.map(function (r, ri) {
-    const res = simplifyRing(r.p, st0 ? st0[ri] : null, deg), n = r.p.length / 2;
+    const res = simplifyRing(r.p, st0 ? st0[ri] : null, deg, r.open), n = r.p.length / 2;
     if (!res || res.kept === n) { total += n; return r; }
     const q = new Float32Array(res.kept * 2);
     for (let i = 0, j = 0; i < n; i++) if (res.keep[i]) { q[2 * j] = r.p[2 * i]; q[2 * j + 1] = r.p[2 * i + 1]; j++; }
     total += res.kept;
-    return { h: r.h, p: q };
+    return { h: r.h, open: r.open, p: q };
   });
   return { rings: rings, total: total };
 }
@@ -3835,9 +3861,137 @@ function simpClose(commit) {
 }
 function simpDrop() { simp.open = false; simpEl.hidden = true; } /* the shape it belonged to is no longer selected */
 
+/* =====================================================================================
+   Fine Edit drawing (Stage 6A, Sec 8): Polygon, Rectangle, Ellipse, Line
+   Each placed point is one undo step; finishing a shape is one undo step (undoing it puts the points back). Shapes become `drawn` parts
+   in the front of the Manual group. A Line is an open path (ring.open): never filled, hit-tested on its stroke only.
+   ===================================================================================== */
+const draw = { pts: [], cur: null }; /* pts and cur are in frame units; cur is the finger while a shape is under way */
+let drawTool = null; /* null | 'polygon' | 'rect' | 'ellipse' | 'line' */
+const DRAW_LABEL = { polygon: 'Polygon', rect: 'Rectangle', ellipse: 'Ellipse', line: 'Line' };
+const ELLIPSE_POINTS = 64; /* Added by Claude: a polygon stand-in until curve fitting exists */
+const drawFly = document.getElementById('drawfly'), drawBtn = document.getElementById('tool-draw');
+function scrToFrame(sx, sy) { return { x: (sx - view.tx) / view.scale, y: (sy - view.ty) / view.scale }; }
+function drawHint() {
+  if (!drawTool) { if (!eyedrop.armed) dropNote.hidden = true; return; }
+  const n = draw.pts.length;
+  const t = { polygon: ['Polygon: tap to place points', 'Polygon: keep tapping (3 or more points)', 'Tap the first point to close, or keep adding'],
+    rect: ['Rectangle: tap the first corner', 'Tap the opposite corner'], ellipse: ['Ellipse: tap the center', 'Tap the width radius', 'Tap the height radius'], line: ['Line: tap the start', 'Tap the end'] }[drawTool];
+  dropNote.textContent = t[Math.min(n, drawTool === 'polygon' ? (n >= 3 ? 2 : (n ? 1 : 0)) : t.length - 1)]; dropNote.hidden = false;
+}
+function drawSyncUi() {
+  drawBtn.setAttribute('aria-pressed', drawTool ? 'true' : 'false');
+  drawFly.querySelectorAll('button').forEach(function (b) { b.setAttribute('aria-pressed', b.dataset.k === drawTool ? 'true' : 'false'); });
+}
+function drawStart(kind) {
+  drawFly.hidden = true;
+  if (pe.on) peSet(false);
+  armEyedrop(false); closePalette(); closeGmenu(); hideQmenu();
+  drawTool = kind; draw.pts = []; draw.cur = null;
+  if (model.sel) { model.sel = null; afterModel(); } /* nothing selected, so the context bar is out of the way */
+  drawSyncUi(); drawHint(); render();
+}
+/* Leaving the tool (Select, Draw again, another mode, another tab): an unfinished polygon of 3+ points closes, anything else is dropped. */
+function drawStop(discard) {
+  drawFly.hidden = true;
+  if (!drawTool) return;
+  if (!discard && drawTool === 'polygon' && draw.pts.length >= 3) drawComplete([{ h: 0, p: ptsToArray(draw.pts) }], 'polygon');
+  drawTool = null; draw.pts = []; draw.cur = null;
+  drawSyncUi(); drawHint(); render();
+}
+function ptsToArray(pts) { const q = new Float32Array(pts.length * 2); pts.forEach(function (p, i) { q[2 * i] = p.x; q[2 * i + 1] = p.y; }); return q; }
+function drawTap(sx, sy) { drawPlace(scrToFrame(sx, sy)); }
+function drawPlace(f) {
+  const k = drawTool, pts = draw.pts, last = pts[pts.length - 1];
+  if (!k) return;
+  if (last && Math.hypot(f.x - last.x, f.y - last.y) * view.scale < 2) return; /* a double bounce is not a second point */
+  if (k === 'polygon') {
+    if (pts.length >= 3 && Math.hypot(f.x - pts[0].x, f.y - pts[0].y) * view.scale <= TAP_TOLERANCE_PX) { drawComplete([{ h: 0, p: ptsToArray(pts) }], 'polygon'); return; }
+    drawAdd(f);
+  } else if (k === 'rect') {
+    if (!pts.length) { drawAdd(f); return; }
+    const a = pts[0];
+    if (Math.abs(f.x - a.x) < 1 || Math.abs(f.y - a.y) < 1) { flashNote('The corners are too close'); return; }
+    drawComplete([{ h: 0, p: new Float32Array([a.x, a.y, f.x, a.y, f.x, f.y, a.x, f.y]) }], 'rect');
+  } else if (k === 'ellipse') {
+    if (!pts.length) { drawAdd(f); return; }
+    const c = pts[0];
+    if (pts.length === 1) { if (Math.abs(f.x - c.x) < 1) { flashNote('The width radius is too small'); return; } drawAdd(f); return; }
+    const rx = Math.abs(pts[1].x - c.x), ry = Math.abs(f.y - c.y);
+    if (ry < 1) { flashNote('The height radius is too small'); return; }
+    drawComplete([{ h: 0, p: ellipsePoints(c.x, c.y, rx, ry) }], 'ellipse');
+  } else if (k === 'line') {
+    if (!pts.length) { drawAdd(f); return; }
+    const a = pts[0];
+    if (Math.hypot(f.x - a.x, f.y - a.y) < 1) { flashNote('The ends are too close'); return; }
+    drawComplete([{ h: 0, open: 1, p: new Float32Array([a.x, a.y, f.x, f.y]) }], 'line');
+  }
+}
+function ellipsePoints(cx, cy, rx, ry) {
+  const q = new Float32Array(ELLIPSE_POINTS * 2);
+  for (let i = 0; i < ELLIPSE_POINTS; i++) { const a = i / ELLIPSE_POINTS * 2 * Math.PI; q[2 * i] = cx + rx * Math.cos(a); q[2 * i + 1] = cy + ry * Math.sin(a); }
+  return q;
+}
+function drawAdd(f) {
+  draw.pts.push(f);
+  pushUndo('Place point', function () { draw.pts.pop(); drawHint(); render(); });
+  drawHint(); render();
+}
+function nextDrawName(label) {
+  let mx = 0;
+  model.groups.forEach(function (g) { g.parts.forEach(function (p) { const m = new RegExp('^' + label + ' (\\d+)$').exec(p.name); if (m) mx = Math.max(mx, +m[1]); }); });
+  return label + ' ' + (mx + 1);
+}
+function drawComplete(rings, kind) {
+  let g = model.groups.filter(function (x) { return x.id === 'manual'; })[0];
+  if (g && g.parts.length >= MAX_PARTS_PER_GROUP) { flashNote('The Manual group is full'); return; }
+  const prevPts = draw.pts.slice(), before = snapModel(), open = rings[0].open ? true : false;
+  if (!g) { g = { id: 'manual', name: 'Manual', collapsed: false, parts: [] }; model.groups.push(g); }
+  const fillColor = palette.recent.length ? palette.recent[0] : '#808080', p = mkPart(nextDrawName(DRAW_LABEL[kind]), rings.map(function (r) { return { h: r.h, open: r.open, p: r.p }; }), fillColor, null);
+  p.type = 'drawn';
+  p.fill.on = open ? false : settings.fillOn; p.stroke.on = open ? true : settings.strokeOn;
+  if (!p.fill.on && !p.stroke.on) p.fill.on = true; /* Fill OFF + Stroke OFF is never allowed */
+  p.stroke.color = settings.strokeColor; p.stroke.width = settings.strokeWidth;
+  g.parts.push(p);
+  draw.pts = []; model.dirty = true;
+  pushUndo('Add ' + DRAW_LABEL[kind].toLowerCase(), function () { restoreModel(before); if (drawTool === kind) draw.pts = prevPts; drawHint(); render(); });
+  markDirty(); afterModel(); drawHint();
+}
+function drawPreview() {
+  if (!frameColor) frameColor = getComputedStyle(root).getPropertyValue('--vt-canvas-path-stroke').trim() || '#0055D4';
+  const s = view.scale, k = 1 / s, pts = draw.pts, cur = draw.cur, acc = frameColor;
+  ctx.save();
+  ctx.strokeStyle = acc; ctx.fillStyle = acc; ctx.lineWidth = 2 * k; ctx.lineJoin = 'round'; ctx.setLineDash([6 * k, 4 * k]);
+  const a = pts[0];
+  if (drawTool === 'polygon' && pts.length) {
+    ctx.setLineDash([]); ctx.beginPath(); ctx.moveTo(a.x, a.y); for (let i = 1; i < pts.length; i++) ctx.lineTo(pts[i].x, pts[i].y); ctx.stroke();
+    if (cur) { ctx.setLineDash([6 * k, 4 * k]); ctx.beginPath(); ctx.moveTo(pts[pts.length - 1].x, pts[pts.length - 1].y); ctx.lineTo(cur.x, cur.y); ctx.stroke(); }
+    if (pts.length >= 3) { ctx.setLineDash([]); ctx.beginPath(); ctx.arc(a.x, a.y, TAP_TOLERANCE_PX * k, 0, 6.2832); ctx.stroke(); } /* the close target */
+  } else if (drawTool === 'rect' && pts.length === 1 && cur) { ctx.strokeRect(Math.min(a.x, cur.x), Math.min(a.y, cur.y), Math.abs(cur.x - a.x), Math.abs(cur.y - a.y));
+  } else if (drawTool === 'ellipse' && pts.length) {
+    const rx = pts.length === 1 ? (cur ? Math.abs(cur.x - a.x) : 0) : Math.abs(pts[1].x - a.x), ry = pts.length === 1 ? rx : (cur ? Math.abs(cur.y - a.y) : rx);
+    if (rx > 0.5 && ry > 0.5) { ctx.beginPath(); ctx.ellipse(a.x, a.y, rx, ry, 0, 0, 6.2832); ctx.stroke(); }
+  } else if (drawTool === 'line' && pts.length === 1 && cur) { ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(cur.x, cur.y); ctx.stroke(); }
+  ctx.setLineDash([]);
+  pts.forEach(function (q) { ctx.fillStyle = '#fff'; ctx.fillRect(q.x - 6 * k, q.y - 6 * k, 12 * k, 12 * k); ctx.fillStyle = acc; ctx.fillRect(q.x - 4 * k, q.y - 4 * k, 8 * k, 8 * k); });
+  ctx.restore();
+}
+drawBtn.addEventListener('click', function () {
+  hideQmenu();
+  if (drawTool) { drawStop(); return; } /* Draw again leaves the tool */
+  if (!drawFly.hidden) { drawFly.hidden = true; return; }
+  if (pe.on) peSet(false);
+  drawFly.hidden = false;
+  const b = drawBtn.getBoundingClientRect(), w = drawFly.offsetWidth, h = drawFly.offsetHeight, onRight = toolstrip.classList.contains('right');
+  drawFly.style.left = Math.max(8, Math.min(innerWidth - w - 8, onRight ? b.left - w - 8 : b.right + 8)) + 'px';
+  drawFly.style.top = Math.max(8, Math.min(innerHeight - h - 8, b.top)) + 'px';
+});
+drawFly.addEventListener('click', function (e) { const b = e.target.closest('button'); if (b) drawStart(b.dataset.k); });
+document.addEventListener('pointerdown', function (e) { if (!drawFly.hidden && !drawFly.contains(e.target) && !drawBtn.contains(e.target)) drawFly.hidden = true; }, true);
+
 /* ---------- Saved with the project (snapshot.parts) ---------- */
 function serializeParts() {
-  return { dirty: model.dirty, groups: model.groups.map(function (g) { return { id: g.id, name: g.name, collapsed: g.collapsed, parts: g.parts.map(function (p) { return { id: p.id, name: p.name, type: p.type, fill: p.fill, stroke: p.stroke, match: p.match, opacity: p.opacity, visible: p.visible, locked: p.locked, rings: p.rings.map(function (r) { return { h: r.h, p: r.p }; }) }; }) }; }) };
+  return { dirty: model.dirty, groups: model.groups.map(function (g) { return { id: g.id, name: g.name, collapsed: g.collapsed, parts: g.parts.map(function (p) { return { id: p.id, name: p.name, type: p.type, fill: p.fill, stroke: p.stroke, match: p.match, opacity: p.opacity, visible: p.visible, locked: p.locked, rings: p.rings.map(function (r) { return { h: r.h, open: r.open ? 1 : 0, p: r.p }; }) }; }) }; }) };
 }
 function hexOr(v, d) { return (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) ? v.toLowerCase() : d; }
 function restoreParts(o) {
@@ -3851,11 +4005,11 @@ function restoreParts(o) {
         if (!sp || !Array.isArray(sp.rings)) return;
         const rings = [];
         sp.rings.slice(0, 20000).forEach(function (r) {
-          if (!r || !r.p || !(r.p.length >= 6) || r.p.length % 2 || total + r.p.length / 2 > MAX_TRACE_POINTS) return;
+          if (!r || !r.p || !(r.p.length >= (r.open ? 4 : 6)) || r.p.length % 2 || total + r.p.length / 2 > MAX_TRACE_POINTS) return;
           const f = new Float32Array(r.p);
           for (let i = 0; i < f.length; i++) if (!isFinite(f[i])) return;
           total += f.length / 2;
-          rings.push({ h: r.h ? 1 : 0, p: f });
+          rings.push({ h: r.h ? 1 : 0, open: r.open ? 1 : 0, p: f });
         });
         if (!rings.length) return;
         const p = mkPart(typeof sp.name === 'string' && sp.name.trim() ? sp.name.slice(0, 60) : 'Part', rings, hexOr(sp.fill && sp.fill.color, '#808080'), null);
@@ -3867,6 +4021,8 @@ function restoreParts(o) {
         p.match = sp.match === true;
         p.opacity = clampInt(sp.opacity, 0, 100, 100);
         p.visible = sp.visible !== false; p.locked = sp.locked === true;
+        p.type = sp.type === 'drawn' ? 'drawn' : 'traced'; /* 6A: drawn parts keep their type */
+        if (partOpen(p)) p.fill.on = false; /* an open path is never filled */
         parts.push(p);
       });
       if (parts.length) model.groups.push({ id: typeof g.id === 'string' && g.id.length < 40 && g.id ? g.id : newPartId(), name: typeof g.name === 'string' && g.name ? g.name.slice(0, 60) : 'Group', collapsed: g.collapsed === true, parts: parts });
