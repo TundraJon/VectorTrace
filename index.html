@@ -489,10 +489,13 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
       <button class="btn btn-icon hit" id="btn-flip-v" aria-label="Flip vertically"><svg class="icon" aria-hidden="true"><use href="#i-flip-v"/></svg></button>
     </div>
     <div id="fine-rot-host"></div>
+    <div id="img-scale-host"></div>
     <div class="load-row">
       <button class="btn btn-fixed hit" id="btn-center-image" disabled>Center image</button>
-      <span class="sub" id="slide-hint">Drag to slide the image under the frame.</span>
+      <button class="btn btn-fixed hit" id="btn-fit-image" disabled>Fit to canvas</button>
     </div>
+    <label class="chk hit-pad"><input type="checkbox" id="chk-zoomboth">Zoom canvas with image</label>
+    <span class="sub" id="slide-hint">Drag to slide the image under the frame.</span>
     <div class="sub">Canvas size (px)</div>
     <div class="size-row">
       <label class="size-field hit-pad"><input class="num" id="canvas-w" type="number" inputmode="numeric" min="1" max="10000" step="1" aria-label="Canvas width"></label>
@@ -612,6 +615,9 @@ const workspace = { cx: 0, cy: 0, w: 0, h: 0 };
 /* P22: where the image center sits relative to the canvas frame center, in level frame pixels (the frame never rotates). 0,0 = centered.
    Dragging on the Load tab changes it; pan/zoom on every other tab moves the frame and image together as before. */
 const imgOff = { x: 0, y: 0 };
+/* Image scale (independent of the canvas size): the image is drawn at imgScale x its natural size under the fixed frame. 1 = 100%.
+   zoomBoth (Load tab checkbox, never saved, off at every start): when on, a pinch zooms image and frame together as before; when off it scales only the image. */
+let imgScale = 1, zoomBoth = false;
 const lastTouch = { x: 0, y: 0, dist: 0, midX: 0, midY: 0 };
 
 /* Values behind the stats strip. Later stages update these as points, colors and layers appear. */
@@ -665,11 +671,11 @@ function screenToImage(sx, sy) {
   const dx = (sx - view.tx) / view.scale - imgOff.x;
   const dy = (sy - view.ty) / view.scale - imgOff.y;
   /* Undo the rotation, then the flip (a flip is its own inverse). */
-  return { x: (dx * view.cos + dy * view.sin) * view.fx, y: (-dx * view.sin + dy * view.cos) * view.fy };
+  return { x: (dx * view.cos + dy * view.sin) * view.fx / imgScale, y: (-dx * view.sin + dy * view.cos) * view.fy / imgScale };
 }
 
 function imageToScreen(ix, iy) {
-  ix *= view.fx; iy *= view.fy; /* flip first, then rotate */
+  ix *= view.fx * imgScale; iy *= view.fy * imgScale; /* scale and flip first, then rotate */
   const rx = ix * view.cos - iy * view.sin;
   const ry = ix * view.sin + iy * view.cos;
   return { x: (rx + imgOff.x) * view.scale + view.tx, y: (ry + imgOff.y) * view.scale + view.ty };
@@ -730,7 +736,7 @@ function resetRotation() {
    only a sliver of its box is still under the frame. */
 function clampImgOff() {
   if (!srcImg) { imgOff.x = 0; imgOff.y = 0; return; }
-  const a = (rot.quarters * 90 + rot.fine) * Math.PI / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), iw = srcImg.naturalWidth, ih = srcImg.naturalHeight;
+  const a = (rot.quarters * 90 + rot.fine) * Math.PI / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), iw = srcImg.naturalWidth * imgScale, ih = srcImg.naturalHeight * imgScale;
   const lx = ((iw * c + ih * sn) + appState.canvasW) / 2 - 1, ly = ((iw * sn + ih * c) + appState.canvasH) / 2 - 1;
   imgOff.x = Math.min(lx, Math.max(-lx, imgOff.x));
   imgOff.y = Math.min(ly, Math.max(-ly, imgOff.y));
@@ -803,6 +809,7 @@ function render() {
   const k = dpr * view.scale;
   ctx.setTransform(k * view.cos, k * view.sin, -k * view.sin, k * view.cos, (view.tx + imgOff.x * view.scale) * dpr, (view.ty + imgOff.y * view.scale) * dpr); /* image center = frame center + offset */
   ctx.scale(view.fx, view.fy); /* flip about the image center (the frame below is symmetric, so unaffected) */
+  ctx.scale(imgScale, imgScale); /* image scale: the frame below is drawn after setTransform again, so it never scales */
   ctx.imageSmoothingQuality = 'high';
   ctx.drawImage(srcImg, -srcImg.naturalWidth / 2, -srcImg.naturalHeight / 2);
   /* Canvas frame (corrected in 4A): the output canvas rectangle, centered on the image center. It pans and zooms with the
@@ -851,8 +858,8 @@ fileInput.addEventListener('change', function (e) {
       srcImg = im;
       beginProject(file); /* a new image is a new project; the old one stays as saved */
       resetRotation();
-      imgOff.x = 0; imgOff.y = 0;
-      centerBtn.disabled = false;
+      imgOff.x = 0; imgOff.y = 0; imgScale = 1; syncScaleUi();
+      centerBtn.disabled = false; fitBtn.disabled = false;
       matchBtn.disabled = false;
       saveBtn.disabled = false;
       fitView();
@@ -879,7 +886,7 @@ function onTouchStart(e) {
     touchMoved = false;
     twoFingerUsed = false;
     pe.rect = (currentTab === 2 && pe.on) ? { x0: lastTouch.x, y0: lastTouch.y, x1: lastTouch.x, y1: lastTouch.y } : null; /* 5C: one finger drags a selection rectangle in point mode */
-    offDrag = (currentTab === 0 && srcImg) ? { x: imgOff.x, y: imgOff.y } : null;
+    offDrag = (currentTab === 0 && srcImg) ? { x: imgOff.x, y: imgOff.y, s: imgScale } : null;
   } else if (e.touches.length === 2) {
     twoFingerUsed = true;
     pe.rect = null;
@@ -887,6 +894,7 @@ function onTouchStart(e) {
     lastTouch.midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
     lastTouch.midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
     pinchStart(lastTouch.midX, lastTouch.midY, lastTouch.dist); /* 5B: on the selected shape the pinch scales it */
+    if (currentTab === 0 && srcImg && !offDrag) offDrag = { x: imgOff.x, y: imgOff.y, s: imgScale }; /* one undo step for a pinch that began with both fingers */
   }
 }
 
@@ -910,6 +918,16 @@ function onTouchMove(e) {
     const midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
     const midY = (e.touches[0].clientY + e.touches[1].clientY) / 2;
     if (pinch) { pinchMove(dist); render(); return; }
+    if (currentTab === 0 && srcImg && !zoomBoth) { /* Load tab, "Zoom canvas with image" off: the pinch scales only the image, about the point between the fingers, and the finger drift slides it */
+      const pmx = (lastTouch.midX - view.tx) / view.scale, pmy = (lastTouch.midY - view.ty) / view.scale, old = imgScale;
+      imgScale = Math.min(IMG_SCALE_MAX, Math.max(IMG_SCALE_MIN, imgScale * dist / lastTouch.dist));
+      const k = imgScale / old;
+      imgOff.x = pmx + (imgOff.x - pmx) * k + (midX - lastTouch.midX) / view.scale;
+      imgOff.y = pmy + (imgOff.y - pmy) * k + (midY - lastTouch.midY) / view.scale;
+      clampImgOff(); syncScaleUi();
+      lastTouch.dist = dist; lastTouch.midX = midX; lastTouch.midY = midY;
+      render(); return;
+    }
     const sf = dist / lastTouch.dist;
     /* Zoom about the midpoint so the image point under the fingers stays put, then follow the midpoint's drift. */
     view.tx = midX - (midX - view.tx) * sf;
@@ -929,9 +947,9 @@ function onTouchEnd(e) {
   if (pe.rect && e.touches.length === 0) { const rc = pe.rect; pe.rect = null; if (e.type === 'touchend' && touchMoved) peRectApply(rc); else render(); }
   if (e.touches.length === 0 && offDrag) { /* end of a slide: one undo step, and the saved project changed */
     const prev = offDrag; offDrag = null;
-    if (prev.x !== imgOff.x || prev.y !== imgOff.y) {
+    if (prev.x !== imgOff.x || prev.y !== imgOff.y || prev.s !== imgScale) {
       markDirty();
-      pushUndo('Slide image', function () { imgOff.x = prev.x; imgOff.y = prev.y; markDirty(); refreshTraceUi(); render(); });
+      pushUndo(prev.s !== imgScale ? 'Scale image' : 'Slide image', function () { imgOff.x = prev.x; imgOff.y = prev.y; imgScale = prev.s; syncScaleUi(); markDirty(); refreshTraceUi(); render(); });
     }
   }
   /* A finger lifting mid-pinch: resync to the remaining finger so the pan handler doesn't see a stale delta. */
@@ -1074,12 +1092,12 @@ function syncSizeInputs() {
 /* Match Image: the image's natural size (not its rotated footprint). Inputs stay editable afterwards. */
 matchBtn.addEventListener('click', function () {
   if (!srcImg) return;
-  const before = { w: appState.canvasW, h: appState.canvasH }, offBefore = { x: imgOff.x, y: imgOff.y };
-  imgOff.x = 0; imgOff.y = 0; /* P22: the full image is the frame again, so it is centered too */
+  const before = { w: appState.canvasW, h: appState.canvasH }, offBefore = { x: imgOff.x, y: imgOff.y, s: imgScale };
+  imgOff.x = 0; imgOff.y = 0; imgScale = 1; syncScaleUi(); /* P22: the full image is the frame again, so it is centered too */
   setCanvasSize(clampSize(srcImg.naturalWidth, appState.canvasW), clampSize(srcImg.naturalHeight, appState.canvasH));
   syncSizeInputs();
-  if (offBefore.x === 0 && offBefore.y === 0) pushSizeUndo(before);
-  else pushUndo('Match image', function () { imgOff.x = offBefore.x; imgOff.y = offBefore.y; setCanvasSize(before.w, before.h); syncSizeInputs(); refreshTraceUi(); });
+  if (offBefore.x === 0 && offBefore.y === 0 && offBefore.s === 1) pushSizeUndo(before);
+  else pushUndo('Match image', function () { imgOff.x = offBefore.x; imgOff.y = offBefore.y; imgScale = offBefore.s; syncScaleUi(); setCanvasSize(before.w, before.h); syncSizeInputs(); refreshTraceUi(); });
 });
 /* P22: back to centered (one undo step). */
 centerBtn.addEventListener('click', function () {
@@ -1089,6 +1107,36 @@ centerBtn.addEventListener('click', function () {
   markDirty(); refreshTraceUi(); render();
   pushUndo('Center image', function () { imgOff.x = prev.x; imgOff.y = prev.y; markDirty(); refreshTraceUi(); render(); });
 });
+/* ---- Image scale: slider + number (one undo step per drag or typed commit), Fit to canvas, the pinch checkbox ---- */
+const IMG_SCALE_MIN = 0.01, IMG_SCALE_MAX = 10; /* 1% to 1000% */
+const fitBtn = document.getElementById('btn-fit-image');
+function syncScaleUi() { if (loadUi.scale) loadUi.scale.set(Math.round(imgScale * 100)); }
+let scaleStart = null;
+loadUi.scale = createSliderPair({ label: 'Image scale (%)', min: 1, max: 1000, step: 1, value: 100, onChange: function (v) {
+  if (scaleStart === null) scaleStart = { s: imgScale, x: imgOff.x, y: imgOff.y };
+  const ns = v / 100, k = ns / scaleStart.s;
+  imgScale = ns; imgOff.x = scaleStart.x * k; imgOff.y = scaleStart.y * k; /* scales about the point under the frame center; always computed from the start so a drag cannot drift */
+  clampImgOff(); markDirty(); render();
+} });
+document.getElementById('img-scale-host').appendChild(loadUi.scale.el);
+document.getElementById('img-scale-host').addEventListener('change', function () {
+  const prev = scaleStart; scaleStart = null;
+  if (prev && (prev.s !== imgScale || prev.x !== imgOff.x || prev.y !== imgOff.y)) {
+    refreshTraceUi();
+    pushUndo('Image scale', function () { imgScale = prev.s; imgOff.x = prev.x; imgOff.y = prev.y; syncScaleUi(); markDirty(); refreshTraceUi(); render(); });
+  }
+});
+fitBtn.addEventListener('click', function () {
+  if (!srcImg) return;
+  const a = (rot.quarters * 90 + rot.fine) * Math.PI / 180, c = Math.abs(Math.cos(a)), sn = Math.abs(Math.sin(a)), iw = srcImg.naturalWidth, ih = srcImg.naturalHeight;
+  const ns = Math.min(IMG_SCALE_MAX, Math.max(IMG_SCALE_MIN, Math.min(appState.canvasW / (iw * c + ih * sn), appState.canvasH / (iw * sn + ih * c)))); /* the rotated image's whole footprint inside the frame */
+  const prev = { s: imgScale, x: imgOff.x, y: imgOff.y };
+  if (prev.s === ns && !prev.x && !prev.y) return;
+  imgScale = ns; imgOff.x = 0; imgOff.y = 0;
+  syncScaleUi(); markDirty(); refreshTraceUi(); render();
+  pushUndo('Fit image', function () { imgScale = prev.s; imgOff.x = prev.x; imgOff.y = prev.y; syncScaleUi(); markDirty(); refreshTraceUi(); render(); });
+});
+document.getElementById('chk-zoomboth').addEventListener('change', function (e) { zoomBoth = e.target.checked; });
 syncSizeInputs();
 
 /* =====================================================================================
@@ -1619,7 +1667,7 @@ function doSave(kind) {
   if (!srcImg || !session.imageBlob) return Promise.reject(new Error('nothing to save'));
   const wasStored = session.stored;
   const snap = { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
-    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap }, trace: serializeTrace(), parts: serializeParts(), schema: 1 };
+    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, imgScale: imgScale, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap }, trace: serializeTrace(), parts: serializeParts(), schema: 1 };
   session.dirty = false; /* anything changing from here on counts for the next save */
   return openDb().then(function (db) {
     return new Promise(function (resolve, reject) {
@@ -1839,8 +1887,10 @@ function resumeSnapshot(en, sn) {
     appState.canvasH = clampSize(sn.canvasH, 300);
     imgOff.x = isFinite(sn.imgOffX) ? +sn.imgOffX : 0; /* snapshots saved before P22 load centered */
     imgOff.y = isFinite(sn.imgOffY) ? +sn.imgOffY : 0;
+    imgScale = (isFinite(sn.imgScale) && sn.imgScale > 0) ? Math.min(IMG_SCALE_MAX, Math.max(IMG_SCALE_MIN, +sn.imgScale)) : 1; /* snapshots saved before image scale load at 100% */
+    syncScaleUi();
     clampImgOff();
-    centerBtn.disabled = false;
+    centerBtn.disabled = false; fitBtn.disabled = false;
     restoreColors(sn.colors);
     restoreTrace(sn.lines, sn.trace);
     restorePalette(sn.palette);
@@ -1909,7 +1959,7 @@ let raster = null, rasterGen = 0;
 function getRaster() {
   if (!srcImg) return null;
   const W = appState.canvasW, H = appState.canvasH;
-  if (raster && raster.src === srcImg && raster.W === W && raster.H === H && raster.q === rot.quarters && raster.f === rot.fine && raster.fx === flip.x && raster.fy === flip.y && raster.ox === imgOff.x && raster.oy === imgOff.y) return raster;
+  if (raster && raster.src === srcImg && raster.W === W && raster.H === H && raster.q === rot.quarters && raster.f === rot.fine && raster.fx === flip.x && raster.fy === flip.y && raster.ox === imgOff.x && raster.oy === imgOff.y && raster.is === imgScale) return raster;
   const s = Math.min(1, Math.sqrt(SAMPLE_MAX_PIXELS / (W * H)));
   const w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
   const c = document.createElement('canvas');
@@ -1921,9 +1971,10 @@ function getRaster() {
   g.translate(imgOff.x, imgOff.y); /* P22: the image center sits off the frame center */
   g.rotate((rot.quarters * 90 + rot.fine) * Math.PI / 180);
   g.scale(flip.x ? -1 : 1, flip.y ? -1 : 1);
+  g.scale(imgScale, imgScale);
   g.imageSmoothingQuality = 'high';
   g.drawImage(srcImg, -srcImg.naturalWidth / 2, -srcImg.naturalHeight / 2);
-  raster = { src: srcImg, W: W, H: H, q: rot.quarters, f: rot.fine, fx: flip.x, fy: flip.y, ox: imgOff.x, oy: imgOff.y, s: s, w: w, h: h, data: g.getImageData(0, 0, w, h).data, gen: ++rasterGen };
+  raster = { src: srcImg, W: W, H: H, q: rot.quarters, f: rot.fine, fx: flip.x, fy: flip.y, ox: imgOff.x, oy: imgOff.y, is: imgScale, s: s, w: w, h: h, data: g.getImageData(0, 0, w, h).data, gen: ++rasterGen };
   return raster;
 }
 function rasterIndex(r, fx, fy) {
@@ -2774,6 +2825,7 @@ function hash32(str) { let hh = 2166136261; for (let i = 0; i < str.length; i++)
 function traceSig() {
   const parts = [appState.canvasW, appState.canvasH, rot.quarters, rot.fine, flip.x ? 1 : 0, flip.y ? 1 : 0, lines.density, lines.smoothing, lines.minRegion, lines.gap ? 1 : 0];
   if (imgOff.x || imgOff.y) parts.push('off' + imgOff.x.toFixed(1) + ',' + imgOff.y.toFixed(1));
+  if (imgScale !== 1) parts.push('sc' + imgScale.toFixed(4)); /* only when not 100%, so old traces stay current */
   colors.entries.forEach(function (e) {
     if (e.auto) parts.push(e.id + ':auto:' + e.center.join(','));
     else if (e.taps.length) parts.push(e.id + ':' + e.tolerance + ':' + e.scope + ':' + e.taps.map(function (t) { return Math.round(t.x * 100) + ',' + Math.round(t.y * 100) + t.mode[0]; }).join(';'));

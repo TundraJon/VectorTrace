@@ -3,17 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Load tab: image scale (independent of canvas size)
-**Status:** Not yet authorized. **Target version:** next build, before Stage 6.
-- **Why:** canvas size is already free (type any W x H), but the image is always drawn at 100%. A 1000x1000 image under a 100x100 canvas can only be cropped, not shrunk to fit.
-- **Image scale control** (Load tab, under Fine rotation): slider + number box in %, range 1 to 1000, step 1, default 100. Scales the image only; the canvas frame stays put. Scales about the point under the frame center (the slide offset scales with it, so what is centered stays centered) *(Added by Claude. Change before authorizing if wanted.)*
-- **Fit to canvas** button: scale so the whole image sits inside the frame, offset reset to 0 (one undo step). A 1000x1000 image in a 100x100 canvas gives 10%.
-- **Match Image** also resets the scale to 100% (with its existing undo).
-- **Pinch on the Load tab follows a checkbox, "Zoom canvas with image", default UNCHECKED.** Unchecked: pinch scales only the image behind the fixed frame (about the point between the fingers, and the finger drift slides the image, like the one-finger drag), and it updates the scale slider and number. Checked: pinch zooms image and frame together, exactly as today. Double-tap still resets the view. Other tabs pinch-zoom as today. The checkbox is not saved: it is unchecked on every app start. *(Added by Claude. Change before authorizing if wanted.)*
-- **Plumbing:** `imgScale` joins `imgOff` in `render()`, `getRaster()` (smoothing quality high so a 10:1 shrink is not jagged), `screenToImage()` / `imageToScreen()` (so the 5B eyedropper still samples the right pixel), `clampImgOff()` (uses the scaled image size), snapshots (`imgScale`, old snapshots load at 100%), and `traceSig()` (only when not 100%, like the offset). One undo step per slider drag.
-- **Checks:** (pinch) unchecked: a pinch changes the image scale and number box, not the frame or the view zoom; checked: view zoom changes and the image scale does not; the point between the fingers stays put when scaling; one undo step per pinch; checkbox resets to unchecked on restart; other tabs unaffected; 50% halves the image on screen with the frame unchanged; Fit on 1000x1000 / 100x100 gives 10% and the whole image inside the frame; slider and number box stay in sync; screenToImage / imageToScreen round-trip at several scales with rotation, flip and slide; the raster pixel at the frame center equals the source pixel under it; trace shows Out of date after a scale change and not at 100%; Match Image resets and undoes; save/resume keeps it and an old snapshot loads at 100%; eyedropper pixel equals the source pixel at a non-100% scale; slide clamp keeps the image reachable at 10% and 1000%; Auto Pick and a trace still run on a scaled image; layout 360x640 (the Load panel gains a row, check it still fits or scrolls cleanly); P22, 4B, P19, 5A-5C regressions; 0 JS errors.
-- **Risk:** every place that maps screen, frame and image coordinates now has a third factor; a missed spot shows as the trace or eyedropper being off when the scale is not 100%.
-
 ### Stage 6 — Fine Edit Drawing (split into two builds)
 **Status:** Not yet authorized. **Target version:** 6A first, then 6B.
 **Why split:** drawing needs open paths and a new part type (touches the 5A/5B/5C code); symmetry and reference points sit on top of that, so 6A ships a working app alone.
@@ -85,7 +74,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Fine rotation slider + number input (Sec 6)
 - [x] Canvas width/height inputs and "Match Image" button, still editable after (Sec 6)
 - [x] Viewport acts as crop window; no built-in crop (Sec 6)
-- [ ] Image scale independent of the canvas size: slider + number, Fit to canvas button (not in the spec; Jon's request, like ShipBuilder). Queued as "Load tab: image scale".
+- [x] Image scale independent of the canvas size: slider + number, Fit to canvas button (not in the spec; Jon's request, like ShipBuilder). Queued as "Load tab: image scale".
 
 ### Stage 4 — Auto Trace Tab (split: 4A Colors sub-tab, 4B Lines + Trace sub-tabs)
 **Colors sub-tab (Sec 7A)**
@@ -175,10 +164,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ## Build Log
 
-_Entries before #14 are in `BUILD_LOG_ARCHIVE.md`._
-
-### 14. P23 (option A) — Auto Pick in CIELAB
-`index.html`: `rgbToLab()`, `labDist2()` (replace `rmDist2`), `pickCenters()` (Lab distance, square-root pixel weights for seeding and center updates), `ensureAutoMasks()` (nearest center in Lab). Worked? Yes, 0 JS errors; P19 48/48, 4B 52/52, P21 24/24. Hunter at 16 colors: the face now gets its own skin tones (#9a7b63, #cbb499) where it used to share grays with the hat and coat. Pick time unchanged (0.1 s).
+_Entries before #15 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 15. P22 — Slide the image under the canvas frame (Load tab)
 `index.html`: `imgOff` (image center vs frame center, level frame px), `clampImgOff()`, `screenToImage()` / `imageToScreen()` / `render()` / `getRaster()` use it, Load-tab one-finger drag in `onTouchMove()` / `onTouchEnd()` (one undo step per drag), "Center image" button and hint, Match Image resets it, `imgOffX/imgOffY` in snapshots (older ones load centered), added to `traceSig()` only when non-zero. `.sheet.tall` 44dvh to 50dvh for the extra row. Worked? Yes, 0 JS errors; 25/25 new checks; P15, 1B, 2, 4B, P19, P21 pass. Two Stage 3 and 1A checks that expected a Load-tab drag to pan now fail by design.
@@ -191,3 +177,6 @@ _Entries before #14 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 18. Stage 5C — Fine Edit: Point Edit and Simplify Path
 `index.html`: `pe` (point mode: per-ring state 0 / selected / removed, keyed to the identity of `p.rings` so edits and undo never leave a stale index), `peTap()` / `peRectApply()` / `peApplyTool()` / `peBulk()` / `peDelete()` (ring under 3 points dropped, empty part asks first), `drawPe()` (dots, 6000 cap), point pane in the context bar, `simplifyRing()` / `simplifyRings()` / `openSimp()` / `simpClose()` (live preview, one undo step). Worked? Yes, 0 JS errors; 5C 47/47. *(Added by Claude: default angle 5.0; Select re-includes a removed point; one-finger drag draws the rectangle in point mode, two fingers still zoom; no double-tap view reset in point mode.)* Note: real traces are already polygons, so on the hunter Simplify cuts only about 4% at 5 deg and 23% at 45 deg.
+
+### 19. Load tab: image scale, independent of the canvas size
+`index.html`: `imgScale` (with `zoomBoth`), used by `render()`, `getRaster()` (cache key too), `screenToImage()` / `imageToScreen()`, `clampImgOff()`, `traceSig()` (only when not 100%), snapshots (`imgScale`, old ones load at 100%); slider + number (`loadUi.scale`, one undo step per drag), `fitBtn` (Fit to canvas), Match Image resets it, Load-tab pinch in `onTouchMove()` scales the image unless "Zoom canvas with image" is checked. Worked? Yes, 0 JS errors; scale 32/32; 4B 52/52, P19 48/48, P21 24/24, 5C 47/47, trace 15/15; 5A, 5B and P22 fail only their old-behavior checks (Eyedropper/Simplify were "disabled"; Load pinch zooms the view; Load panel fits without scrolling). *(Added by Claude: the Load panel now scrolls at 360x640; Fit clamps at 1%.)*
