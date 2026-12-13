@@ -95,6 +95,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Point edit mode: Select / Deselect / Remove, by drag rectangle and tap (Sec 8)
 - [x] Selection actions: Select All, Deselect All, Invert, Delete, Delete Unselected (Sec 8)
 - [x] Simplify Path: 0.1°-45.0° slider, live preview, confirm/cancel (Sec 8)
+- [ ] Curve fitting (not in the spec; see P24 and the Needs Decision note on Simplify Path). Idea, modeled on how VTracer works: remove pixel staircases, detect corners by a turn threshold, fit cubic Beziers over the smooth runs between corners, splice neighbors that fit together, so a circle becomes a handful of curve segments instead of hundreds of points. Needs: parts that can hold curve segments (today rings are polygons only), drawing and hit-testing for curves, point edit on curve nodes, and a decision on how Output (Stage 7) exports curves. Controls to decide: corner threshold, segment length, splice angle. Not designed yet.
 
 ### Stage 6 — Fine Edit Drawing
 - [ ] Polygon tool: tap points, tap near first to close (Sec 8)
