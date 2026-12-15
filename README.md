@@ -82,6 +82,9 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Result shown as stacked polygon layers over the image
 - [x] Clear Trace button
 - [x] Traced parts available in Fine Edit with no Accept step; Output reachable directly (stored in the project; Fine Edit and Output read it in Stages 5 and 7)
+- [ ] Background removal by border flood fill (not in the spec; idea from a VTracer-based workflow). Flood-fill near-white pixels connected to the image border and drop only those, so interior whites (teeth, cut-outs) survive; a global white threshold would punch holes. Today flood fill exists only for color sampling, nothing removes a background. Open choices: Load tab or Auto Trace tab, tolerance control, whether the removed area is excluded from the trace or made transparent.
+- [ ] Edge erosion against JPEG halo (not in the spec; same source). Shave 1-2 px off the edge of the foreground mask before tracing so the pale fringe where the art met the white background is not traced as a speckled outline. Pairs with the item above.
+
 
 ### Stage 5 — Fine Edit Core
 - [x] Permanent side tool strip, flippable left/right (Sec 8)
@@ -96,7 +99,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Point edit mode: Select / Deselect / Remove, by drag rectangle and tap (Sec 8)
 - [x] Selection actions: Select All, Deselect All, Invert, Delete, Delete Unselected (Sec 8)
 - [x] Simplify Path: 0.1°-45.0° slider, live preview, confirm/cancel (Sec 8)
-- [ ] Curve fitting (not in the spec; see P24 and the Needs Decision note on Simplify Path). Idea, modeled on how VTracer works: remove pixel staircases, detect corners by a turn threshold, fit cubic Beziers over the smooth runs between corners, splice neighbors that fit together, so a circle becomes a handful of curve segments instead of hundreds of points. Needs: parts that can hold curve segments (today rings are polygons only), drawing and hit-testing for curves, point edit on curve nodes, and a decision on how Output (Stage 7) exports curves. Controls to decide: corner threshold, segment length, splice angle. Not designed yet.
+- [ ] Curve fitting (not in the spec; see P24 and the Needs Decision note on Simplify Path). Idea, modeled on how VTracer works: remove pixel staircases, detect corners by a turn threshold, fit cubic Beziers over the smooth runs between corners, splice neighbors that fit together, so a circle becomes a handful of curve segments instead of hundreds of points. Needs: parts that can hold curve segments (today rings are polygons only), drawing and hit-testing for curves, point edit on curve nodes, and a decision on how Output (Stage 7) exports curves. Controls to decide: corner threshold, segment length, splice angle. Not designed yet. Tuning reference from a VTracer run that worked well on a detailed illustration: color precision 7, layer difference 10, speckle filter 3, length threshold 4 (finer shading kept, bigger file); a lighter icon version used 5 / 20 / 8; color precision 3-4 merged dark hair into a blue dress and lost legs, so there is a floor per image. Compare against our Colors count, Lines and minRegion defaults when tuning.
 
 ### Stage 6 — Fine Edit Drawing
 - [x] Polygon tool: tap points, tap near first to close (Sec 8)
