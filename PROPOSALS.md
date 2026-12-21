@@ -106,6 +106,21 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 ### P27. Axis through the reference points
 - Proposed in: Stage 6B. A button that puts the centerline through the middle of Point A and Point B (nose to tail), or exactly through one of them.
 
+### P28. History panel
+- Proposed in: Boxy SVG review. A list of undo steps (the labels already exist, e.g. "Add rectangle", "Move axis") where a tap jumps back to that point. Boxy has this as a clock button.
+
+### P29. Snap toggle
+- Proposed in: Boxy SVG review. A magnet button that snaps placed and dragged points to the axis, other points and the canvas edges. Overlaps P26 (snap onto the axis); build them together.
+
+### P30. Align and flip bar
+- Proposed in: Boxy SVG review. Align the selected part to the canvas or to another part (left, center, right, top, middle, bottom), plus distribute. Flip H/V already exists in the Transform pane.
+
+### P31. View SVG code
+- Proposed in: Boxy SVG review. A read-only code view of the SVG that would be exported, for checking and copying. Fits Stage 7.
+
+### P32. Procedural shapes: star, gear, cross
+- Proposed in: Boxy SVG review. More entries in the Draw flyout (Boxy has cogwheels and crosses). Suits RPG and dice icons; each is a polygon generator on top of the 6A drawing code.
+
 ## Done
 
 ### D3. Flip image H / V (was P15)
@@ -123,6 +138,9 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 
 ### S1. Optional online "AI assist" for tracing
 - Proposed as an option in the Gemini / AI-tracing discussion. You said you are not looking for an online AI API call, so it is set aside. AI-only tracing was also advised against (offline use, cost, image privacy).
+
+### S2. Gradient fills (linear, radial)
+- Proposed in: Boxy SVG review. Set aside: the JONV format stores flat 3-byte colors, so gradients would need a spec change first (and every exporter). Reopen only if the format is revised.
 
 ---
 
