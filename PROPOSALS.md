@@ -34,6 +34,7 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - Proposed in: auto-trace research discussion
 - What: a cheap local clean-up step before the tracer runs, so photos behave more like flat art.
 - Why it might be gold: VTracer-style tracing is great on flat art and messy on photos; this narrows the gap without any online service.
+- Also seen in: Boxy SVG review. Its Vectorize panel has a blur pre-pass (blur radius 0, blur delta 20, an edge-preserving threshold) and a "line filter for noise reduction" checkbox. A model for the blur half of this idea.
 - Note: you answered "No" when I offered to add it to the Planner at the time. Kept here so the idea isn't lost.
 - Suggested home: Stage 4 (Auto Trace).
 
