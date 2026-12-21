@@ -121,6 +121,18 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 ### P32. Procedural shapes: star, gear, cross
 - Proposed in: Boxy SVG review. More entries in the Draw flyout (Boxy has cogwheels and crosses). Suits RPG and dice icons; each is a polygon generator on top of the 6A drawing code.
 
+### P33. Preset palette libraries
+- Proposed in: Boxy SVG review (its Libraries panel lists Color Hunt palettes). A few built-in palettes (for example RPG, board game, pastel, earth tones) in the color picker, offline and bundled. Today the palette is the trace colors, recent colors and the HSL picker.
+
+### P34. Stroke cap, join and miter limit
+- Proposed in: Boxy SVG review. Butt / round / square caps (useful for the Line tool) and miter / round / bevel joins. Needs a spec change first: the JONV opcode table (Sec 10) has line width and stroke color but nothing for cap or join, so it would need new opcodes, and every exporter would carry them.
+
+### P35. Search box in the Layers panel
+- Proposed in: Boxy SVG review. Type to filter parts by name. Traces can produce hundreds of parts, so finding "Color 12" or "Wing" by scrolling gets slow.
+
+### P36. Corner drag handles on the selected shape
+- Proposed in: Boxy SVG review. A selection box with corner and edge handles for drag-scaling, alongside the existing pinch and Scale % field. Overlaps the one-finger-versus-pinch rules from 5B, so design the touch handling first.
+
 ## Done
 
 ### D3. Flip image H / V (was P15)
@@ -141,6 +153,9 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 
 ### S2. Gradient fills (linear, radial)
 - Proposed in: Boxy SVG review. Set aside: the JONV format stores flat 3-byte colors, so gradients would need a spec change first (and every exporter). Reopen only if the format is revised.
+
+### S3. Text tool (font, weight, size)
+- Proposed in: Boxy SVG review. Set aside: VectorTrace traces images into shapes; text editing is a different product. JONV does have a `drawText` opcode (0x0B), so the format could carry text, but SVG export would need either system-font text or font outlines (embedding fonts breaks the single-file, offline rule). Reopen only if a real use case appears.
 
 ---
 
