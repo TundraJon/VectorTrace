@@ -3,6 +3,17 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### Stage 7C3: JONP hybrid body (parts as draw codes)
+**Status:** Not yet authorized. **Target version:** v0.28. Spec: Sec 10 (JONP structure). Replaces the JSON `parts` in the 7C2 file; Jon chose the hybrid (option 3).
+**Why:** Sec 10 puts the shapes in the project file as binary opcodes. 7C2 wrote everything as JSON plus one array block. This moves the shapes to the spec's form and keeps JSON only for settings and trace data.
+- **Binary, per Sec 10:** header and image as today (7C2), then palette (count, 3-byte RGB, null-terminated names), group names, reference points (position and name), then **parts as draw codes**: per group `beginGroup`, per part a record (name, id, visible, locked, opacity, fill and stroke on/off, colors, stroke width, trace-layer link) followed by its rings with the JONV opcodes (`moveTo`/`moveToSmooth`, `lineTo`/`smoothTo`, `closePath`, open rings left open), `endGroup`, `0xFF`. The part writer is the one JONV already uses (`jonWriter()`), extended with the extra part record.
+- **Still JSON (small, nested, changes often):** color entries and taps, trace settings, the trace result (its rings stay in the array block), app state (view, rotation, flips, offset, scale), Remove background, symmetry. All of it lives in one JSON body with the array block, as in 7C2.
+- **Coordinates in JONP: Float32, not Int16 x10.** *(Added by Claude. Change before authorizing if wanted.)* JONV rounds to 0.1 and clamps at +-3276.7, which is right for a lean export but would change shapes on every save and clip a 10,000 px canvas. JONP must resume exactly, so the same opcodes carry 4-byte floats. The file version byte moves to 2.
+- **Shared rings:** a part that still shares its rings with the trace layer keeps that link (stored once in the array block, referenced from the part record), so memory and undo behave exactly as before a save.
+- **Check list:** save then load equals the saved state (the 7C2 fingerprint test, now with parts compared point by point and kinds); a part edited at fractional coordinates comes back exact; 10,000 px canvas; open Line and smooth ring; hidden, locked, opacity, colors, stroke width, names with non-ASCII; shared-ring link survives; file smaller than the 7C2 file for the hunter; version byte 2, and a version 1 file shows "not a VectorTrace project file"; wrong and cut-off files change nothing; all earlier checks pass; 0 JS errors.
+- **Risk:** the part record is hand-written, so a property added later has to be added there too. The fingerprint round-trip test catches a missed field.
+
+
 
 
 ## Build Planner
@@ -134,7 +145,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [ ] Open-path guard: force fill off on any part whose rings are all open, in `afterModel` / `restoreParts`, so a missed code path can never show a fill. Plus a scratch regression test that runs every operation on an open part. (Overrides a deliberate filled arc; needs an explicit exception if that is ever wanted.)
 
 ### Needs Decision (logged inconsistencies, not fixed)
-- [ ] JONP as built (7C2) keeps the Sec 10 header (magic, version, canvas size, image flag, image) but stores the working state as a JSON body plus one binary block of typed arrays, not as draw-code opcodes. Raw image bytes, not base64. Decide: update Sec 10 to match, or rebuild the body as opcodes (only needed if the game engine must read JONP; JONV is its file).
+- [ ] JONP as built (7C2) keeps the Sec 10 header (magic, version, canvas size, image flag, image) but stores the working state as a JSON body plus one binary block of typed arrays, not as draw-code opcodes. Raw image bytes, not base64. Decided: hybrid, queued as 7C3.
 - [ ] JONV canvas size is a plain Int16 (not x10) as of 7C2; Sec 10 says "Int16, canvas width", so no spec change needed, but the 7C1 build wrote it x10 (v0.26, never shipped).
 - [ ] Doc has no Section 11 (numbering jumps 10 to 12)
 - [ ] Header says v1.6; Sec 16 says locked as of v1.5
