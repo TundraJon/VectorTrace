@@ -239,6 +239,9 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 .load-row .btn{flex:1;min-width:0}
 .load-row .btn-icon{flex:none}
 .load-row .btn.btn-fixed{flex:none}
+.bg-box{display:flex;flex-direction:column;gap:var(--vt-space-2)}
+.bg-box[hidden]{display:none}
+.bg-sw{flex:none;width:32px;height:32px;border:1px solid var(--vt-border);border-radius:calc(var(--vt-radius) / 2)}
 .load-row .sub{flex:1;min-width:0;margin:0}
 
 /* ---------- Auto Trace > Colors (Stage 4A) ---------- */
@@ -533,6 +536,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
     </div>
     <div id="fine-rot-host"></div>
     <div id="img-scale-host"></div>
+    <div id="bg-host"></div>
     <div class="load-row">
       <button class="btn btn-fixed hit" id="btn-center-image" disabled>Center image</button>
       <button class="btn btn-fixed hit" id="btn-fit-image" disabled>Fit to canvas</button>
@@ -647,7 +651,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.23';
+const APP_VERSION = 'v0.24';
 
 /* =====================================================================================
    State
@@ -872,6 +876,14 @@ function render() {
      image but stays LEVEL on screen while the image rotates or flips beneath it, so straightening a crooked scan changes
      what the frame holds (Stage 4A samples exactly the frame). The line stays 2 screen px wide. */
   ctx.setTransform(k, 0, 0, k, view.tx * dpr, view.ty * dpr);
+  if (bgRem.on && (currentTab === 0 || currentTab === 1) && !bgBusy()) { /* Remove background: pink tint on what the trace will skip */
+    const br = getRaster(), bt = br && bgTint(br);
+    if (bt) {
+      ctx.globalAlpha = 0.5; ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(bt, -bt.width / (2 * br.s), -bt.height / (2 * br.s), bt.width / br.s, bt.height / br.s);
+      ctx.imageSmoothingEnabled = true; ctx.globalAlpha = 1;
+    }
+  }
   if (currentTab === 1 && subTab === 0) {
     const cv = getCoverageOverlay(getRaster());
     if (cv) {
@@ -1028,6 +1040,7 @@ function onTouchEnd(e) {
   }
   if (e.type === 'touchend' && e.touches.length === 0 && e.changedTouches.length === 1 && !touchMoved && !twoFingerUsed) {
     const t = e.changedTouches[0], now = performance.now();
+    if (bgPick.armed && currentTab === 0 && srcImg) { lastTapTime = 0; bgPickTap(t.clientX, t.clientY); return; } /* Remove background: Pick background */
     if (colorsSampling()) { /* focus mode: a tap samples immediately, so double-tap reset view is off here */
       lastTapTime = 0;
       sampleTap(t.clientX, t.clientY);
@@ -1072,6 +1085,7 @@ function selectTab(i) {
   sheet.classList.toggle('xtall', i === 1 && subTab === 1);
   document.getElementById('btn-load-image').hidden = i !== 0;
   document.getElementById('output-controls').hidden = i !== 3;
+  if (i !== 0 && typeof bgPickOff === 'function') bgPickOff();
   if (i === 3 && typeof syncExportUi === 'function') syncExportUi();
   document.getElementById('trace-controls').hidden = i !== 1;
   currentTab = i;
@@ -1692,6 +1706,7 @@ function beginProject(file) {
   resetParts();
   resetPalette();
   resetSym();
+  resetBg();
   clearUndo();
 }
 
@@ -1740,7 +1755,7 @@ function doSave(kind) {
   if (!srcImg || !session.imageBlob) return Promise.reject(new Error('nothing to save'));
   const wasStored = session.stored;
   const snap = { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
-    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, imgScale: imgScale, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap, curves: lines.curves, curveSmooth: lines.curveSmooth, cornerAngle: lines.cornerAngle }, trace: serializeTrace(), parts: serializeParts(), sym: symSnap(), refs: refSnap(), schema: 1 };
+    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, imgScale: imgScale, bg: bgSnap(), viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap, curves: lines.curves, curveSmooth: lines.curveSmooth, cornerAngle: lines.cornerAngle }, trace: serializeTrace(), parts: serializeParts(), sym: symSnap(), refs: refSnap(), schema: 1 };
   session.dirty = false; /* anything changing from here on counts for the next save */
   return openDb().then(function (db) {
     return new Promise(function (resolve, reject) {
@@ -1962,6 +1977,7 @@ function resumeSnapshot(en, sn) {
     imgOff.y = isFinite(sn.imgOffY) ? +sn.imgOffY : 0;
     imgScale = (isFinite(sn.imgScale) && sn.imgScale > 0) ? Math.min(IMG_SCALE_MAX, Math.max(IMG_SCALE_MIN, +sn.imgScale)) : 1; /* snapshots saved before image scale load at 100% */
     syncScaleUi();
+    Object.assign(bgRem, sn.bg); bgSyncUi();
     clampImgOff();
     centerBtn.disabled = false; fitBtn.disabled = false;
     restoreColors(sn.colors);
@@ -2033,7 +2049,7 @@ let raster = null, rasterGen = 0;
 function getRaster() {
   if (!srcImg) return null;
   const W = appState.canvasW, H = appState.canvasH;
-  if (raster && raster.src === srcImg && raster.W === W && raster.H === H && raster.q === rot.quarters && raster.f === rot.fine && raster.fx === flip.x && raster.fy === flip.y && raster.ox === imgOff.x && raster.oy === imgOff.y && raster.is === imgScale) return raster;
+  if (raster && raster.src === srcImg && raster.W === W && raster.H === H && raster.q === rot.quarters && raster.f === rot.fine && raster.fx === flip.x && raster.fy === flip.y && raster.ox === imgOff.x && raster.oy === imgOff.y && raster.is === imgScale && raster.bk === bgKey()) return raster;
   const s = Math.min(1, Math.sqrt(SAMPLE_MAX_PIXELS / (W * H)));
   const w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
   const c = document.createElement('canvas');
@@ -2048,13 +2064,143 @@ function getRaster() {
   g.scale(imgScale, imgScale);
   g.imageSmoothingQuality = 'high';
   g.drawImage(srcImg, -srcImg.naturalWidth / 2, -srcImg.naturalHeight / 2);
-  raster = { src: srcImg, W: W, H: H, q: rot.quarters, f: rot.fine, fx: flip.x, fy: flip.y, ox: imgOff.x, oy: imgOff.y, is: imgScale, s: s, w: w, h: h, data: g.getImageData(0, 0, w, h).data, gen: ++rasterGen };
+  raster = { src: srcImg, W: W, H: H, q: rot.quarters, f: rot.fine, fx: flip.x, fy: flip.y, ox: imgOff.x, oy: imgOff.y, is: imgScale, s: s, w: w, h: h, data: g.getImageData(0, 0, w, h).data, gen: ++rasterGen, bk: bgKey() };
+  if (bgRem.on) bgApply(raster); /* Remove background: alpha 0 on the background, so every reader of the raster skips it */
   return raster;
 }
 function rasterIndex(r, fx, fy) {
   const i = Math.floor(fx * r.s + r.w / 2), j = Math.floor(fy * r.s + r.h / 2);
   return (i < 0 || j < 0 || i >= r.w || j >= r.h) ? -1 : j * r.w + i;
 }
+
+/* ---------- Remove background (Load tab). The trace and every sampler ignore pixels with alpha < 128, so the mask just sets alpha 0 in
+   the raster: background connected to the frame border goes, interior look-alikes (teeth, cut-outs) stay. ---------- */
+const BG_TRIM_LOOSE = 25; /* Edge trim reaches pale fringe pixels with Tolerance + this, so dark outlines are not thinned */
+const bgRem = { on: false, auto: true, color: '#ffffff', tol: DEFAULT_TOLERANCE, trim: 1, hint: '' };
+const bgPick = { armed: false };
+function bgKey() { return bgRem.on ? (bgRem.auto ? 'a' : bgRem.color) + '|' + bgRem.tol + '|' + bgRem.trim : ''; }
+function bgMatcher(d, rgb, thr2) { /* same redmean distance as makeMatcher, but against a color instead of a seed pixel; takes a byte offset */
+  const sr = rgb[0], sg = rgb[1], sb = rgb[2];
+  return function (q) {
+    if (d[q + 3] < 128) return false;
+    const dr = d[q] - sr, dg = d[q + 1] - sg, db = d[q + 2] - sb, rm = (d[q] + sr) / 2;
+    return (2 + rm / 256) * dr * dr + 4 * dg * dg + (2 + (255 - rm) / 256) * db * db <= thr2;
+  };
+}
+/* Most common color (5 bits per channel) on the image's outer rim: opaque pixels touching the frame edge or a transparent pixel. */
+function bgAutoColor(d, w, h) {
+  const cnt = new Uint32Array(32768), sr = new Uint32Array(32768), sg = new Uint32Array(32768), sb = new Uint32Array(32768);
+  let total = 0;
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const p = y * w + x, q = p * 4;
+    if (d[q + 3] < 128) continue;
+    if (!(x === 0 || y === 0 || x === w - 1 || y === h - 1 || d[q - w * 4 + 3] < 128 || d[q + w * 4 + 3] < 128 || d[q - 4 + 3] < 128 || d[q + 4 + 3] < 128)) continue;
+    const k = ((d[q] >> 3) << 10) | ((d[q + 1] >> 3) << 5) | (d[q + 2] >> 3);
+    cnt[k]++; sr[k] += d[q]; sg[k] += d[q + 1]; sb[k] += d[q + 2]; total++;
+  }
+  let best = -1;
+  for (let k = 0; k < 32768; k++) if (cnt[k] && (best < 0 || cnt[k] > cnt[best])) best = k;
+  if (best < 0) return { rgb: [255, 255, 255], cover: 0 };
+  return { rgb: [Math.round(sr[best] / cnt[best]), Math.round(sg[best] / cnt[best]), Math.round(sb[best] / cnt[best])], cover: cnt[best] / total };
+}
+function bgApply(r) {
+  const d = r.data, w = r.w, h = r.h, n = w * h;
+  let rgb;
+  if (bgRem.auto) { const a = bgAutoColor(d, w, h); rgb = a.rgb; bgRem.color = rgbHex(rgb); bgRem.hint = a.cover < 0.3 ? 'Pick the background' : ''; }
+  else rgb = hexToRgb(bgRem.color);
+  const thr = bgRem.tol * TOL_SCALE, match = bgMatcher(d, rgb, thr * thr), rem = new Uint8Array(n), stack = new Int32Array(n);
+  let sp = 0;
+  function push(p) { if (!rem[p] && (d[p * 4 + 3] < 128 || match(p * 4))) { rem[p] = 1; stack[sp++] = p; } }
+  for (let x = 0; x < w; x++) { push(x); push((h - 1) * w + x); }
+  for (let y = 0; y < h; y++) { push(y * w); push(y * w + w - 1); }
+  while (sp) { /* 4-connected flood from the whole frame border; passes through transparent pixels so an inset image still works */
+    const p = stack[--sp], x = p % w;
+    if (p >= w) push(p - w);
+    if (p < n - w) push(p + w);
+    if (x > 0) push(p - 1);
+    if (x < w - 1) push(p + 1);
+  }
+  const lt = Math.min(100, bgRem.tol + BG_TRIM_LOOSE) * TOL_SCALE, loose = bgMatcher(d, rgb, lt * lt);
+  for (let i = 0; i < bgRem.trim; i++) { /* grow the removed area one pixel per pass into pale neighbours of it */
+    const add = [];
+    for (let p = 0; p < n; p++) {
+      if (rem[p]) continue;
+      const x = p % w;
+      if (((p >= w && rem[p - w]) || (p < n - w && rem[p + w]) || (x > 0 && rem[p - 1]) || (x < w - 1 && rem[p + 1])) && loose(p * 4)) add.push(p);
+    }
+    if (!add.length) break;
+    for (let j = 0; j < add.length; j++) rem[add[j]] = 1;
+  }
+  for (let p = 0; p < n; p++) if (rem[p]) d[p * 4 + 3] = 0;
+  r.removed = rem; r.tint = null;
+  bgSyncSwatch();
+}
+function bgTint(r) { /* the removed pixels as a canvas, cached on the raster */
+  if (!r.removed) return null;
+  if (!r.tint) {
+    const c = document.createElement('canvas'); c.width = r.w; c.height = r.h;
+    const g = c.getContext('2d'), img = g.createImageData(r.w, r.h), u = new Uint32Array(img.data.buffer), px = ((255 << 24) | (160 << 16) | (64 << 8) | 255) >>> 0;
+    for (let p = 0; p < r.removed.length; p++) if (r.removed[p]) u[p] = px;
+    g.putImageData(img, 0, 0); r.tint = c;
+  }
+  return r.tint;
+}
+function bgBusy() { return offDrag !== null || scaleStart !== null || fineStart !== null; } /* the raster changes every frame during these, so no tint */
+const bgUi = {};
+let bgStart = null, bgCv = null;
+function bgSnap() { return { on: bgRem.on, auto: bgRem.auto, color: bgRem.color, tol: bgRem.tol, trim: bgRem.trim }; }
+function bgSyncSwatch() {
+  if (!bgUi.sw) return;
+  bgUi.chip.style.background = bgRem.color; bgUi.hex.textContent = bgRem.color + (bgRem.auto ? ' (auto)' : '');
+  if (!bgPick.armed) bgUi.hint.textContent = bgRem.on && bgRem.auto ? bgRem.hint : '';
+}
+function bgSyncUi() {
+  if (!bgUi.sw) return;
+  bgUi.sw.set(bgRem.on); bgUi.box.hidden = !bgRem.on; bgUi.tol.set(bgRem.tol); bgUi.trim.set(bgRem.trim);
+  bgUi.pick.setAttribute('aria-pressed', bgPick.armed ? 'true' : 'false'); bgUi.auto.disabled = bgRem.auto;
+  bgUi.hint.textContent = bgPick.armed ? 'Tap the background on the image.' : (bgRem.on && bgRem.auto ? bgRem.hint : '');
+  bgUi.chip.style.background = bgRem.color; bgUi.hex.textContent = bgRem.color + (bgRem.auto ? ' (auto)' : '');
+}
+function bgChanged() { markDirty(); refreshTraceUi(); render(); }
+function bgPut(o) { Object.assign(bgRem, o); bgSyncUi(); bgChanged(); }
+function bgEdit(label, fn) { const prev = bgSnap(); fn(); bgSyncUi(); bgChanged(); pushUndo(label, function () { bgPut(prev); }); }
+function bgPickSet(on) { bgPick.armed = !!on; bgSyncUi(); }
+function bgPickOff() { if (bgPick.armed) bgPickSet(false); }
+function resetBg() { bgPick.armed = false; Object.assign(bgRem, { on: false, auto: true, color: '#ffffff', tol: DEFAULT_TOLERANCE, trim: 1, hint: '' }); bgSyncUi(); }
+function bgPickTap(sx, sy) {
+  const q = screenToImage(sx, sy), px = Math.floor(q.x + srcImg.naturalWidth / 2), py = Math.floor(q.y + srcImg.naturalHeight / 2);
+  if (px < 0 || py < 0 || px >= srcImg.naturalWidth || py >= srcImg.naturalHeight) { bgUi.hint.textContent = 'That spot is outside the image. Tap the image.'; return; }
+  if (!bgCv) { bgCv = document.createElement('canvas'); bgCv.width = bgCv.height = 1; }
+  const c = bgCv.getContext('2d', { willReadFrequently: true });
+  c.clearRect(0, 0, 1, 1); c.drawImage(srcImg, px, py, 1, 1, 0, 0, 1, 1);
+  const d = c.getImageData(0, 0, 1, 1).data;
+  if (d[3] < 8) { bgUi.hint.textContent = 'That pixel is transparent. Tap another.'; return; }
+  bgPick.armed = false;
+  bgEdit('Pick background', function () { bgRem.auto = false; bgRem.color = rgbHex([d[0], d[1], d[2]]); });
+}
+(function buildBgUi() {
+  const host = document.getElementById('bg-host');
+  bgUi.sw = createSwitch({ label: 'Remove background', value: false, onChange: function (v) { bgPickOff(); bgEdit('Remove background', function () { bgRem.on = v; }); } });
+  host.appendChild(bgUi.sw.el);
+  bgUi.box = document.createElement('div'); bgUi.box.className = 'bg-box'; bgUi.box.hidden = true; host.appendChild(bgUi.box);
+  bgUi.tol = createSliderPair({ label: 'Tolerance', min: 0, max: 100, step: 1, value: DEFAULT_TOLERANCE, onChange: function (v) { if (!bgStart) bgStart = bgSnap(); bgRem.tol = v; bgChanged(); } });
+  bgUi.trim = createSliderPair({ label: 'Edge trim (px)', min: 0, max: 5, step: 1, value: 1, onChange: function (v) { if (!bgStart) bgStart = bgSnap(); bgRem.trim = v; bgChanged(); } });
+  bgUi.box.appendChild(bgUi.tol.el); bgUi.box.appendChild(bgUi.trim.el);
+  bgUi.box.addEventListener('change', function () { /* one undo step per slider drag */
+    const prev = bgStart; bgStart = null;
+    if (prev && (prev.tol !== bgRem.tol || prev.trim !== bgRem.trim)) pushUndo('Background removal', function () { bgPut(prev); });
+  });
+  const row = document.createElement('div'); row.className = 'load-row'; bgUi.box.appendChild(row);
+  bgUi.chip = document.createElement('span'); bgUi.chip.className = 'bg-sw';
+  bgUi.hex = document.createElement('span'); bgUi.hex.className = 'sub';
+  bgUi.pick = document.createElement('button'); bgUi.pick.type = 'button'; bgUi.pick.className = 'btn btn-fixed hit'; bgUi.pick.textContent = 'Pick background'; bgUi.pick.setAttribute('aria-pressed', 'false');
+  bgUi.auto = document.createElement('button'); bgUi.auto.type = 'button'; bgUi.auto.className = 'btn btn-fixed hit'; bgUi.auto.textContent = 'Auto'; bgUi.auto.disabled = true;
+  row.appendChild(bgUi.chip); row.appendChild(bgUi.hex); row.appendChild(bgUi.pick); row.appendChild(bgUi.auto);
+  bgUi.hint = document.createElement('span'); bgUi.hint.className = 'sub'; bgUi.box.appendChild(bgUi.hint);
+  bgUi.pick.addEventListener('click', function () { bgPickSet(!bgPick.armed); });
+  bgUi.auto.addEventListener('click', function () { bgPickOff(); bgEdit('Auto background', function () { bgRem.auto = true; }); });
+  document.addEventListener('keydown', function (e) { if (e.key === 'Escape') bgPickOff(); });
+})();
 
 /* ---------- Flood fill (4-connected scanline). Similarity: redmean-weighted RGB distance to the SEED pixel's color,
    tolerance 0-100 scaled by TOL_SCALE. Pixels with alpha < 128 (outside the image) never match. ---------- */
@@ -3001,6 +3147,7 @@ function traceSig() {
   if (lines.curves) parts.push('cv' + lines.curveSmooth + ',' + lines.cornerAngle); /* only when on, so straight traces stay current */
   if (imgOff.x || imgOff.y) parts.push('off' + imgOff.x.toFixed(1) + ',' + imgOff.y.toFixed(1));
   if (imgScale !== 1) parts.push('sc' + imgScale.toFixed(4)); /* only when not 100%, so old traces stay current */
+  if (bgRem.on) parts.push('bg' + (bgRem.auto ? 'a' : bgRem.color) + ',' + bgRem.tol + ',' + bgRem.trim); /* only when on */
   colors.entries.forEach(function (e) {
     if (e.auto) parts.push(e.id + ':auto:' + e.center.join(','));
     else if (e.taps.length) parts.push(e.id + ':' + e.tolerance + ':' + e.scope + ':' + e.taps.map(function (t) { return Math.round(t.x * 100) + ',' + Math.round(t.y * 100) + t.mode[0]; }).join(';'));
