@@ -29,3 +29,6 @@
 
 ### 24. Curves C1 cleanup: restore copies node kinds plainly (v0.20)
 `index.html`: `restoreParts()` copies `k` with no validation (Jon: nothing is released, no old or damaged saves to guard against). Worked? Yes, 0 JS errors.
+
+### 25. Curves C2 — curve fitter and Auto Trace controls (v0.21)
+`index.html`: `curveRing()` / `selectNodes()` / `segErr()` / `segSamples()` inside `traceCore()` (corner finder by turn angle, pinned corners, light smoothing between them, farthest-point node insertion against the Catmull-Rom curve; runs in the trace worker), `lines.curves / curveSmooth / cornerAngle` with a Curves switch and two sliders on the Lines tab, `drawTrace()` uses `ringToPath()`, `traceSig()` adds a curve part only when on, trace save and restore carry `k`. Rings under 4x Min region stay straight. Hunter, default sliders: 16,608 nodes = 68% of 24,300 (53-55% only at smoothness 100 with corner angle 80); mean 0.8 px, 95% within 2 px of the raw outline; 0.33 s. Curves off = identical to before. Worked? Yes, 0 JS errors.

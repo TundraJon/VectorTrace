@@ -3,16 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Stage 7C1: JONV export (lean vector file)
-**Status:** Not yet authorized. **Target version:** v0.26. Spec: Sec 10 (JONV, opcode table, coordinate encoding, v1.7 smooth nodes), Sec 9 Zone 2. 7C2 (JONP) follows.
-**Why first:** JONV is the file the game engine reads, and writing it needs only the model we already export for SVG. A scratch decoder in the test proves the format before JONP builds on the same pieces.
-- **Button:** **Export JONV** under Export PNG in the Export zone. Same disabled rule and hint as SVG. Filename `VectorTrace-YYYYMMDD-HHMM.jonv`, status line "name, size, N parts". Download through the existing helper (Blob of bytes).
-- **Encoder (`buildJonv()`), reusable by JONP:** a small byte writer (`u8`, `i16`, `str`) and one function per record. Header: `JONV`, version byte, canvasW, canvasH (Int16), refPointA and refPointB (2 x Int16 + null-terminated name), then draw codes, then `0xFF`. Coordinates are x10, rounded, Int16 (frame coordinates, origin at the frame center, same as SVG). A coordinate outside -3276.8 to 3276.7 is clamped and the status line says "N points clamped".
-- **Draw codes:** per group `beginGroup(name)` ... `endGroup`; per visible part in model order: `setFillColor` / `setStrokeColor` (3 bytes), `setLineWidth` (1 byte, rounded, 0-255), `setOpacity` (0-255), `setFillOff` / `setStrokeOff` when off; then `beginPath`, per ring `moveTo` or `moveToSmooth`, `lineTo` or `smoothTo` for each node, `closePath` unless the ring is open, then `fill` and/or `stroke`. Open rings never get `fill` or `closePath`. Smooth nodes read through `ring.k`; the version byte is 1, and 2 only when a file has a smooth node (spec v1.7).
-- **Reference points and axis:** `refPointA` / `refPointB` in the header always (default positions when never moved, as in SVG). `setMirrorAxis(x1,y1,x2,y2)` only when symmetry is on, written once before the first group. *(Added by Claude: parts are written as real shapes, with no `mirrorModeOn` / `mirrorModeOff`, because the model stores a mirrored part as its own part today; the opcodes stay unused until a part has a mirror flag. Change before authorizing if wanted.)*
-- **Skipped on purpose:** `fillRect`, `strokeRect`, `ellipse`, `drawText` (no part uses them; ellipses and rectangles are polygons).
-- **Check list:** a scratch decoder (test file only, never committed) reads the bytes back and re-draws; decoder output equals the model (node counts, colors, kinds, open flags); render of the decoded file matches the Output preview (pixel diff, as in 7A); open Line and mixed open/closed part; smooth ring writes version 2 and a corner-only project writes version 1; opacity and stroke width round trip; hidden part skipped; names with non-ASCII characters (UTF-8, length byte) and a name over 255 bytes is cut; clamp case; empty project disabled; hunter curve trace size (expect well under the 398 KB SVG) and under 2 s; layouts 390x844 and 360x640; 7A, 7B, C1 to C3 and Remove background checks still pass; 0 JS errors.
-- **Risk:** the byte writer is new code every later format leans on; the scratch decoder is the guard.
 
 ### Stage 7C2: JONP project file (Save Project / Load Project)
 **Status:** Not yet authorized. **Target version:** v0.27. Spec: Sec 10 (JONP), Sec 9 Zone 1. Needs 7C1's byte writer.
@@ -144,10 +134,10 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Zone 2: SVG export (Sec 9) (7A)
 - [x] SVG export options (7A) (not in the spec; from the VTracer workflow): coordinates rounded to 1 decimal by default (matches the JONV Int16 x10 precision; 2 decimals as the finer choice); optional square viewBox for icons and die faces, made by shifting the viewBox origin (x0 = -(side - width) / 2, y0 = -(side - height) / 2) so no path data is touched.
 - [x] Zone 2: PNG export with resolution chooser (1x-4x, custom width, live output size, Confirm) (Sec 9)
-- [ ] Zone 2: JONV export (Sec 9)
+- [x] Zone 2: JONV export (Sec 9) (7C1)
 - [ ] JONP encoder/decoder with optional image flag (Sec 10)
-- [ ] JONV encoder/decoder (Sec 10)
-- [ ] Int16 ×10 coordinate encoding, 3-byte RGB colors (Sec 10)
+- [x] JONV encoder (Sec 10) (7C1; the decoder is a scratch test only)
+- [x] Int16 ×10 coordinate encoding, 3-byte RGB colors (Sec 10) (7C1)
 - [ ] Full opcode table 0x01-0x17 and 0xFF (Sec 10)
 - [ ] State-based opcode behavior; mirror stored once with setMirrorAxis, decoder reflects at runtime (Sec 10)
 - [ ] Reference points (name, position, visibility) and the symmetry axis go into every export that carries project data (Sec 8, Sec 10; both are already saved in the snapshot as `refs` and `sym`).
@@ -182,8 +172,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 25. Curves C2 — curve fitter and Auto Trace controls (v0.21)
-`index.html`: `curveRing()` / `selectNodes()` / `segErr()` / `segSamples()` inside `traceCore()` (corner finder by turn angle, pinned corners, light smoothing between them, farthest-point node insertion against the Catmull-Rom curve; runs in the trace worker), `lines.curves / curveSmooth / cornerAngle` with a Curves switch and two sliders on the Lines tab, `drawTrace()` uses `ringToPath()`, `traceSig()` adds a curve part only when on, trace save and restore carry `k`. Rings under 4x Min region stay straight. Hunter, default sliders: 16,608 nodes = 68% of 24,300 (53-55% only at smoothness 100 with corner angle 80); mean 0.8 px, 95% within 2 px of the raw outline; 0.33 s. Curves off = identical to before. Worked? Yes, 0 JS errors.
 
 ### 26. Curves C3 — curve editing in Point Edit (v0.22)
 `index.html`: Point Edit gets **Move** (drag moves the selected points, one undo step, 8 px dead zone, second finger cancels), **Add Node** (tap on the outline inserts and selects a node; smooth only if both neighbours are), **Smooth** / **Corner** (set the kind of selected points, selection kept). `peSetKind()`, `peAddNode()`, `peMvBegin/Move/End()`, `normK()`; Delete and Simplify carry node kinds; `drawPe()` draws smooth nodes round, corners square. Point Edit had no dragging before, so Move is new. Not done: mirror of a smooth shape (no mirror-existing-part yet; drawn shapes are corners). Worked? Yes, 0 JS errors.
@@ -196,3 +184,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 29. Stage 7B — PNG export with resolution chooser (v0.25)
 `index.html`: Export PNG button and chooser panel (1x-4x, custom width, live output size, Transparent / White), `pngDims()`, `pngBlob()` (draws the `buildSvg()` text into an offscreen canvas), 16 MP cap. Hunter at 4x in under 3 s; matches the Output preview. Worked? Yes, 0 JS errors.
+
+### 30. Stage 7C1 — JONV export (v0.26)
+`index.html`: Export JONV button, `jonWriter()` (shared byte writer: Int16 x10, null-terminated and length-byte strings, RGB), `buildJonv()` (header, ref points, optional `setMirrorAxis`, groups and parts as draw codes; version 2 only with smooth nodes; clamped points counted). Scratch decoder round trips the hunter (nodes, smooth kinds equal the model; re-drawn file matches the preview). Notes: stroke width is a whole number (1 byte); holes use even-odd. Worked? Yes, 0 JS errors.

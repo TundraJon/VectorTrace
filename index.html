@@ -559,6 +559,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
     <button class="btn hit" id="btn-export-svg" disabled>Export SVG</button>
     <button class="btn hit" id="btn-export-png" disabled>Export PNG</button>
     <div id="png-host" class="bg-box" hidden></div>
+    <button class="btn hit" id="btn-export-jonv" disabled>Export JONV</button>
     <div class="sub save-status" id="export-status" role="status"></div>
     <div id="export-opts"></div>
     <label class="chk hit-pad"><input type="checkbox" id="chk-square"><span>Square viewBox</span></label>
@@ -653,7 +654,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.25';
+const APP_VERSION = 'v0.26';
 
 /* =====================================================================================
    State
@@ -4769,10 +4770,10 @@ function buildSvg(dec, square) {
   out.push('</g>', '</svg>');
   return { text: out.join('\n'), paths: paths };
 }
-const pngBtn = document.getElementById('btn-export-png'), expBtn = document.getElementById('btn-export-svg'), expStatus = document.getElementById('export-status');
+const jonvBtn = document.getElementById('btn-export-jonv'), pngBtn = document.getElementById('btn-export-png'), expBtn = document.getElementById('btn-export-svg'), expStatus = document.getElementById('export-status');
 function syncExportUi() {
   const has = exportParts().length > 0;
-  expBtn.disabled = !has; pngBtn.disabled = !has; if (!has) pngClose();
+  expBtn.disabled = !has; pngBtn.disabled = !has; jonvBtn.disabled = !has; if (!has) pngClose();
   if (!has) { expStatus.classList.remove('err'); expStatus.textContent = 'Nothing to export yet. Run a trace or draw a shape.'; }
   else if (expStatus.textContent.indexOf('Nothing to export') === 0) expStatus.textContent = '';
 }
@@ -4842,6 +4843,75 @@ function pngBlob(w, h) { /* the SVG drawn into an offscreen canvas, as a PNG blo
     }).catch(function (err) { expStatus.classList.add('err'); expStatus.textContent = 'Export failed: ' + (err && err.message ? err.message : 'unknown error'); }).then(function () { pngSync(); });
   });
 })();
+/* ---------- Stage 7C1: JONV export (Sec 10). jonWriter() is the shared byte writer; JONP reuses it. ---------- */
+const OP = { beginPath: 0x01, moveTo: 0x02, lineTo: 0x03, closePath: 0x04, stroke: 0x05, fill: 0x06, setLineWidth: 0x07, setStrokeColor: 0x08, setFillColor: 0x09, setOpacity: 0x0E, beginGroup: 0x0F, endGroup: 0x10, refPointA: 0x11, refPointB: 0x12, setFillOff: 0x15, setStrokeOff: 0x16, setMirrorAxis: 0x17, moveToSmooth: 0x18, smoothTo: 0x19, endOfFile: 0xFF };
+function jonWriter() {
+  const a = [], w = { clamped: 0 };
+  w.u8 = function (v) { a.push(v & 255); };
+  w.i16 = function (v) { /* x10, rounded, signed 16-bit; out-of-range values are clamped and counted */
+    let n = Math.round(v * 10);
+    if (n > 32767) { n = 32767; w.clamped++; } else if (n < -32768) { n = -32768; w.clamped++; }
+    a.push(n & 255, (n >> 8) & 255);
+  };
+  w.bytes = function (b) { for (let i = 0; i < b.length; i++) a.push(b[i]); };
+  w.str0 = function (t) { const b = new TextEncoder().encode(String(t)); for (let i = 0; i < b.length; i++) if (b[i]) a.push(b[i]); a.push(0); }; /* null terminated */
+  w.strL = function (t) { /* length byte + UTF-8; cut at 255 bytes without splitting a character */
+    let b = new TextEncoder().encode(String(t)), n = Math.min(255, b.length);
+    while (n < b.length && n > 0 && (b[n] & 0xC0) === 0x80) n--;
+    a.push(n); for (let i = 0; i < n; i++) a.push(b[i]);
+  };
+  w.rgb = function (hex) { const c = hexToRgb(hex); a.push(c[0], c[1], c[2]); };
+  w.done = function () { return new Uint8Array(a); };
+  return w;
+}
+function buildJonv() {
+  const W = appState.canvasW, H = appState.canvasH, side = Math.max(W, H), w = jonWriter(), body = jonWriter();
+  let smooth = false, parts = 0, fillSt = null, strokeSt = null, widthSt = -1, opSt = -1;
+  function pt(op, x, y) { body.u8(op); body.i16(x); body.i16(y); }
+  function ringOps(r) {
+    const n = r.p.length / 2;
+    if (n < 2) return;
+    for (let i = 0; i < n; i++) {
+      const sm = r.k && r.k[i] === 1; if (sm) smooth = true;
+      pt(i === 0 ? (sm ? OP.moveToSmooth : OP.moveTo) : (sm ? OP.smoothTo : OP.lineTo), r.p[i * 2], r.p[i * 2 + 1]);
+    }
+    if (!r.open) body.u8(OP.closePath);
+  }
+  exportParts().forEach(function (e) {
+    body.u8(OP.beginGroup); body.strL(e.g.name);
+    e.parts.forEach(function (p) {
+      /* persistent state: only written when it changes */
+      const f = p.fill.on ? p.fill.color : 'off', st = p.stroke.on ? p.stroke.color : 'off', lw = Math.max(0, Math.min(255, Math.round(p.stroke.width))), op = Math.round(Math.max(0, Math.min(100, p.opacity)) * 255 / 100);
+      if (f !== fillSt) { fillSt = f; if (f === 'off') body.u8(OP.setFillOff); else { body.u8(OP.setFillColor); body.rgb(f); } }
+      if (st !== strokeSt) { strokeSt = st; if (st === 'off') body.u8(OP.setStrokeOff); else { body.u8(OP.setStrokeColor); body.rgb(st); } }
+      if (p.stroke.on && lw !== widthSt) { widthSt = lw; body.u8(OP.setLineWidth); body.u8(lw); }
+      if (op !== opSt) { opSt = op; body.u8(OP.setOpacity); body.u8(op); }
+      const closed = p.rings.filter(function (r) { return !r.open; }), open = p.rings.filter(function (r) { return r.open; });
+      if (closed.length) { body.u8(OP.beginPath); closed.forEach(ringOps); if (p.fill.on) body.u8(OP.fill); if (p.stroke.on) body.u8(OP.stroke); } /* holes use even-odd, as in the SVG export */
+      if (open.length && p.stroke.on) { body.u8(OP.beginPath); open.forEach(ringOps); body.u8(OP.stroke); } /* a Line never gets a fill */
+      parts++;
+    });
+    body.u8(OP.endGroup);
+  });
+  if (symAxis.on) { /* the centerline as two points, written before the groups */
+    const a = symAxis.ang * Math.PI / 180, dx = Math.cos(a) * side, dy = Math.sin(a) * side, ax = jonWriter();
+    ax.u8(OP.setMirrorAxis); ax.i16(symAxis.cx - dx); ax.i16(symAxis.cy - dy); ax.i16(symAxis.cx + dx); ax.i16(symAxis.cy + dy);
+    w.clamped += ax.clamped; body.pre = ax.done();
+  }
+  w.bytes([0x4A, 0x4F, 0x4E, 0x56]); w.u8(smooth ? 2 : 1); w.i16(W); w.i16(H);
+  refPts.forEach(function (r, i) { const pos = refPos(i); w.i16(pos.x); w.i16(pos.y); w.str0(r.name); });
+  if (body.pre) w.bytes(body.pre);
+  w.bytes(body.done()); w.u8(OP.endOfFile);
+  return { bytes: w.done(), parts: parts, clamped: w.clamped + body.clamped, version: smooth ? 2 : 1 };
+}
+jonvBtn.addEventListener('click', function () {
+  expStatus.classList.remove('err');
+  try {
+    const res = buildJonv(), name = 'VectorTrace-' + fmtStamp() + '.jonv', kb = res.bytes.length / 1024;
+    downloadText(name, new Blob([res.bytes], { type: 'application/octet-stream' }), 'application/octet-stream');
+    expStatus.textContent = name + ', ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB') + ', ' + res.parts + ' parts' + (res.clamped ? ', ' + res.clamped + ' points clamped' : '');
+  } catch (err) { expStatus.classList.add('err'); expStatus.textContent = 'Export failed: ' + (err && err.message ? err.message : 'unknown error'); }
+});
 expBtn.addEventListener('click', function () {
   expStatus.classList.remove('err');
   try {
