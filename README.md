@@ -16,6 +16,37 @@ App to Trace images to Vectors
 - **Check list:** switch off = raster identical to today (compare bytes on zones.png); white-background test image: border white removed, interior white kept; inset image (frame wider than the image) still removes the border area; tolerance low/high; auto color on a white rim, on a colored rim, on a mixed rim (hint shows); pick overrides and Auto restores; Edge trim 0 vs 3 on a JPEG-style fringe (pale ring gone, dark outline pixel count unchanged); trace with removal on: no background part, interior white traced; Auto Pick skips the background; Out of date appears and clears; save and resume; undo each control; tint visible and hidden during a drag; 4 MP raster mask under 300 ms; layouts 390x844 and 360x640 (Load panel still scrolls, controls 44 px); old checks (P22, scale, 4B, P19, P21, 5A to 6B, trace stack) pass except known stale ones; 0 JS errors.
 - **Risk:** the mask changes the raster every trace reads, so a bug here affects all tracing; the switch-off byte comparison and the trace stack are the guard.
 
+### Curves (3 stages): auto-handle nodes, curve fitting, curve editing
+**Status:** Not yet authorized. **Target versions:** C1 v0.20, C2 v0.21, C3 v0.22 (after the Remove background build, v0.19). Source: Planner Stage 5 "Curve fitting" (hunter test: 48% of today's points with auto-handle nodes, much smoother look). Stage 7 exporters build on these.
+**Decision (Jon):** auto-handle nodes. A node stores one point and a kind; handles are worked out, never stored.
+**Open risk to settle in C2 first:** the hunter picture used Schneider's own handles. Auto handles are a different curve, so the shape and the 48% must be re-measured with auto handles before the fitter is built on them. If it drifts, the fitter picks nodes directly against the auto-handle curve (more nodes, same method). *(Added by Claude.)*
+
+#### C1: Node model and curve drawing (v0.20)
+- **Spec first:** revise `VectorTrace_ProjectDefinition.md` (v1.7): JONV gets a node-kind flag per point (corner or smooth) and an opcode for "smooth path through these nodes". Old files still load; no kind flag = corner. Written and approved before code.
+- **Model:** a ring point gets `k` ('c' corner, default; 's' smooth). Open and closed rings both supported. Snapshots save `k`; old snapshots load as all corners, so nothing changes visually.
+- **One shared utility** `nodesToSegments(ring)`: returns line or cubic segments from the nodes. Handle rule: Catmull-Rom, handle = (next - previous) / 6 on a smooth node; corner nodes have no handle; a segment between corner and smooth uses the handle only on the smooth end. Drawing, hit-testing, flip, scale, mirror and later the exporters all call it. *(Added by Claude. Change before authorizing if wanted.)*
+- **Drawing:** canvas draws segments from the utility (fill, stroke, selection outline). A ring with all corners draws exactly as today.
+- **Check list:** all-corner ring pixel-identical to today (zones.png); smooth ring draws a curve; open smooth ring (Lines part); save and resume; undo; 4 MP not needed; old checks pass except known stale ones; 0 JS errors.
+
+#### C2: Curve fitter and Auto Trace controls (v0.21)
+- **Step 0:** re-measure the hunter with auto handles (see Open risk). Report before building the rest.
+- **Fitter (plain JS, ours, ~200 lines):** raw outline > corner finder (turn of 55 degrees or more over about 3 px) > pin corners > smooth between corners (about 5 points) > node selection against the auto-handle curve, 1.2 px tolerance > nodes with kinds. Learn from ImageTracer.js (Unlicense) and `fit-curve` (MIT); write our own, no copied blocks. *(Added by Claude.)*
+- **Rules:** tiny regions (under Min region) stay as corner polygons so specks do not turn into ovals; a closed ring with no corner starts its seam at the sharpest point; every node is within the tolerance of the raw outline.
+- **Controls (Auto Trace > Lines):** a **Curves** switch (off = today's polygons, default **off** until you trust it), **Smoothness** slider with number box (0-100), **Corner angle** slider with number box (30-120 degrees, default 55). Folded into `traceSig()` only when Curves is on, so old traces stay current.
+- **Worker:** the fit runs in the trace worker with the main-thread fallback, like the rest of the trace.
+- **Check list:** hunter: node count at or under 55% of the polygon count, max deviation from the raw outline within 1.5 px (measured), side-by-side screenshot; circle test image: a handful of nodes; icon test image: corners stay sharp; Curves off = identical output to today; Out of date appears and clears; time on the hunter reported; old checks pass; 0 JS errors.
+
+#### C3: Curve editing in Point Edit (v0.22)
+- **Point Edit:** dragging a node re-derives its handles and its two neighbors' handles live. Per-node **Smooth / Corner** toggle in the context bar. Add node splits a segment at the tap and keeps the shape (new node smooth when both neighbors are smooth). Delete node keeps the neighbors' kinds.
+- **Other tools:** drawn shapes (polygon, rect, line) create corner nodes as today; Ellipse keeps its ellipse opcode and is untouched. Flip, scale, rotate, symmetry mirror and snap work on nodes and the utility. Hit-testing uses the curve, not the straight lines between nodes.
+- **Simplify Path:** on a curved ring it removes nodes the curve does not need (same tolerance meaning). Straight-line rings behave as today.
+- **Check list:** drag, toggle, add, delete each with undo; hit-test on a curve bulge; flip and scale keep the curve; symmetry mirror of a smooth polygon is one smooth outline; Simplify on curved and straight rings; save and resume; layouts 390x844 and 360x640; old checks pass; 0 JS errors.
+
+#### After the three
+- Stage 7 exporters (SVG, PNG, JONP, JONV) read nodes through `nodesToSegments()`; the open-path and reference-point items stay there.
+- Shape fitting (P24 circles and ellipses) stays a separate proposal.
+- **Risk:** C1 changes how every ring draws and hit-tests, so the all-corner identical-pixels check is the guard; C2 is isolated behind the Curves switch (off by default).
+
 ## Build Planner
 
 Source: `VectorTrace_ProjectDefinition.md` v1.6. Nothing below is authorized. Section numbers refer to that doc.
