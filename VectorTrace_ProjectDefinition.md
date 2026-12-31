@@ -1,5 +1,5 @@
 # VectorTrace App — Project Definition Document
-**Version:** 1.6  
+**Version:** 1.7  
 **Date:** June 16, 2026  
 **Status:** Planning Phase — Complete (pre-build)
 
@@ -495,7 +495,12 @@ All coordinates are multiplied by 10 and rounded, then stored as a signed 16-bit
 | 0x15 | setFillOff() | none |
 | 0x16 | setStrokeOff() | none |
 | 0x17 | setMirrorAxis(x1,y1,x2,y2) | 8 bytes (4x Int16) — defines centerline as two points |
+| 0x18 | moveToSmooth(x,y) | 4 bytes (2x Int16) — starts a path on a smooth node (v1.7) |
+| 0x19 | smoothTo(x,y) | 4 bytes (2x Int16) — next node is smooth (v1.7) |
 | 0xFF | endOfFile | none |
+
+### Smooth Nodes (v1.7)
+Curves are stored as **auto-handle nodes**: a node is either a corner (`moveTo` / `lineTo`, as before) or smooth (`moveToSmooth` / `smoothTo`). A smooth node stores only its position; the reader works out its two handles: handle = (next node − previous node) / 6 (Catmull-Rom), the incoming handle pointing back and the outgoing handle forward. A segment is drawn as a straight line unless one of its two end nodes is smooth; then it is a cubic Bézier using the handle of each smooth end (a corner end has no handle). On a closed path (`closePath`) the first and last nodes count as neighbors; on an open path an end node reuses itself as its missing neighbor. A file with no smooth opcodes is identical to a v1.6 file. A reader that does not know opcodes 0x18 and 0x19 cannot skip them (payload size is unknown to it), so the format version byte is raised to 2 when a file contains either opcode, and stays 1 otherwise.
 
 ### State-Based Behavior Rules
 - **setLineWidth, setStrokeColor, setFillColor, setOpacity** all behave as persistent state — once set, the value applies to all subsequently drawn shapes until changed again by another call to that same opcode.

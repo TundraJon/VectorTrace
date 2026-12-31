@@ -637,7 +637,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.18';
+const APP_VERSION = 'v0.19';
 
 /* =====================================================================================
    State
@@ -3070,16 +3070,40 @@ function newPartId() { return 'p' + (++model.seq).toString(36) + Math.random().t
 function mkPart(name, rings, color, src) {
   return { id: newPartId(), name: name, type: 'traced', rings: rings, fill: { on: true, color: color }, stroke: { on: false, color: '#000000', width: 2 }, match: false, opacity: 100, visible: true, locked: false, path: null, box: null, pts: 0, src: src || null };
 }
+/* C1: auto-handle nodes. A ring may carry k (Uint8Array, one flag per point: 0 corner, 1 smooth); no k = all corners, which is every ring
+   made before curves. A smooth node stores nothing but its position: its two handles are worked out here (Catmull-Rom: tangent = (next - previous) / 6),
+   so editing a node only ever moves one point. A segment is a straight line unless one of its ends is smooth. Every consumer of ring geometry
+   (drawing, hit-testing, boxes, later the exporters) goes through this one function.
+   Returns a flat array, 8 numbers per segment: x0,y0, c1x,c1y, c2x,c2y, x1,y1 (a line has c1 = start and c2 = end). */
+function nodesToSegments(r) {
+  const q = r.p, n = q.length / 2, k = r.k, out = [], last = r.open ? n - 1 : n;
+  if (n < 2) return out;
+  const nb = function (i, d) { const j = i + d; return r.open ? Math.min(n - 1, Math.max(0, j)) : (j + n) % n; }; /* open ends reuse themselves */
+  const hx = function (i) { return (q[2 * nb(i, 1)] - q[2 * nb(i, -1)]) / 6; }, hy = function (i) { return (q[2 * nb(i, 1) + 1] - q[2 * nb(i, -1) + 1]) / 6; };
+  for (let i = 0; i < last; i++) {
+    const j = (i + 1) % n, x0 = q[2 * i], y0 = q[2 * i + 1], x1 = q[2 * j], y1 = q[2 * j + 1], s0 = k && k[i], s1 = k && k[j];
+    out.push(x0, y0, s0 ? x0 + hx(i) : x0, s0 ? y0 + hy(i) : y0, s1 ? x1 - hx(j) : x1, s1 ? y1 - hy(j) : y1, x1, y1);
+  }
+  return out;
+}
+function ringToPath(path, r) {
+  const q = r.p;
+  path.moveTo(q[0], q[1]);
+  if (!r.k) { for (let i = 2; i < q.length; i += 2) path.lineTo(q[i], q[i + 1]); } /* all corners: exactly the old polygon, same calls */
+  else {
+    const sg = nodesToSegments(r);
+    for (let i = 0; i < sg.length; i += 8) {
+      if (sg[i + 2] === sg[i] && sg[i + 3] === sg[i + 1] && sg[i + 4] === sg[i + 6] && sg[i + 5] === sg[i + 7]) path.lineTo(sg[i + 6], sg[i + 7]);
+      else path.bezierCurveTo(sg[i + 2], sg[i + 3], sg[i + 4], sg[i + 5], sg[i + 6], sg[i + 7]);
+    }
+  }
+  if (!r.open) path.closePath(); /* 6A: open paths (Line) stay open */
+}
 function partPath(p) {
   if (p.path) return p.path;
   if (p.src && p.src.path) { p.path = p.src.path; return p.path; } /* drawTrace() already built the same path for this layer */
   const path = new Path2D();
-  p.rings.forEach(function (r) {
-    const q = r.p;
-    path.moveTo(q[0], q[1]);
-    for (let i = 2; i < q.length; i += 2) path.lineTo(q[i], q[i + 1]);
-    if (!r.open) path.closePath(); /* 6A: open paths (Line) stay open */
-  });
+  p.rings.forEach(function (r) { ringToPath(path, r); });
   p.path = path;
   if (p.src) p.src.path = path;
   return path;
@@ -3087,7 +3111,9 @@ function partPath(p) {
 function partBox(p) {
   if (p.box) return p.box;
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
-  p.rings.forEach(function (r) { const q = r.p; for (let i = 0; i < q.length; i += 2) { if (q[i] < x0) x0 = q[i]; if (q[i] > x1) x1 = q[i]; if (q[i + 1] < y0) y0 = q[i + 1]; if (q[i + 1] > y1) y1 = q[i + 1]; } });
+  p.rings.forEach(function (r) { const q = r.p; for (let i = 0; i < q.length; i += 2) { if (q[i] < x0) x0 = q[i]; if (q[i] > x1) x1 = q[i]; if (q[i + 1] < y0) y0 = q[i + 1]; if (q[i + 1] > y1) y1 = q[i + 1]; }
+    if (r.k) { const sg = nodesToSegments(r); for (let i = 0; i < sg.length; i++) { const v = sg[i]; if (i % 2 === 0) { if (v < x0) x0 = v; if (v > x1) x1 = v; } else { if (v < y0) y0 = v; if (v > y1) y1 = v; } } } /* C1: a curve can bulge past its nodes; handles bound it */
+  });
   p.box = [x0, y0, x1, y1];
   return p.box;
 }
@@ -3450,7 +3476,7 @@ function commitLive(label) {
 
 /* ----- geometry edits: new ring arrays every time (the old ones are shared with the trace and with undo) ----- */
 function mapRings(p, fn) {
-  p.rings = p.rings.map(function (r) { const q = new Float32Array(r.p.length); fn(r.p, q); return { h: r.h, open: r.open, p: q }; });
+  p.rings = p.rings.map(function (r) { const q = new Float32Array(r.p.length); fn(r.p, q); return { h: r.h, open: r.open, p: q, k: r.k }; }); /* C1: node kinds survive flips and scales (1:1 point maps) */
   p.path = null; p.box = null; p.pts = 0; p.src = null;
 }
 function flipPart(axis) {
@@ -3493,7 +3519,7 @@ function pinchMove(dist) {
   const f = findPart(pinch.id);
   if (!f) return;
   const k = pinch.k = Math.min(50, Math.max(0.02, dist / pinch.dist0)), cx = pinch.cx, cy = pinch.cy, p = f.p;
-  p.rings = pinch.rings0.map(function (r) { const a = r.p, q = new Float32Array(a.length); for (let i = 0; i < a.length; i += 2) { q[i] = cx + (a[i] - cx) * k; q[i + 1] = cy + (a[i + 1] - cy) * k; } return { h: r.h, open: r.open, p: q }; });
+  p.rings = pinch.rings0.map(function (r) { const a = r.p, q = new Float32Array(a.length); for (let i = 0; i < a.length; i += 2) { q[i] = cx + (a[i] - cx) * k; q[i + 1] = cy + (a[i + 1] - cy) * k; } return { h: r.h, open: r.open, p: q, k: r.k }; });
   p.path = null; p.box = null; p.src = null;
 }
 function pinchEnd() {
@@ -4256,7 +4282,7 @@ symSyncUi();
 
 /* ---------- Saved with the project (snapshot.parts) ---------- */
 function serializeParts() {
-  return { dirty: model.dirty, groups: model.groups.map(function (g) { return { id: g.id, name: g.name, collapsed: g.collapsed, parts: g.parts.map(function (p) { return { id: p.id, name: p.name, type: p.type, fill: p.fill, stroke: p.stroke, match: p.match, opacity: p.opacity, visible: p.visible, locked: p.locked, rings: p.rings.map(function (r) { return { h: r.h, open: r.open ? 1 : 0, p: r.p }; }) }; }) }; }) };
+  return { dirty: model.dirty, groups: model.groups.map(function (g) { return { id: g.id, name: g.name, collapsed: g.collapsed, parts: g.parts.map(function (p) { return { id: p.id, name: p.name, type: p.type, fill: p.fill, stroke: p.stroke, match: p.match, opacity: p.opacity, visible: p.visible, locked: p.locked, rings: p.rings.map(function (r) { return { h: r.h, open: r.open ? 1 : 0, p: r.p, k: r.k ? Array.from(r.k) : undefined }; }) }; }) }; }) };
 }
 function hexOr(v, d) { return (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v)) ? v.toLowerCase() : d; }
 function restoreParts(o) {
@@ -4274,7 +4300,10 @@ function restoreParts(o) {
           const f = new Float32Array(r.p);
           for (let i = 0; i < f.length; i++) if (!isFinite(f[i])) return;
           total += f.length / 2;
-          rings.push({ h: r.h ? 1 : 0, open: r.open ? 1 : 0, p: f });
+          const ring = { h: r.h ? 1 : 0, open: r.open ? 1 : 0, p: f };
+          /* C1: node kinds; anything that is not one flag per point of 0/1 (or all zeros) is ignored, so old and damaged saves load as plain corners */
+          if (Array.isArray(r.k) && r.k.length === f.length / 2 && r.k.some(function (v) { return v === 1; })) ring.k = Uint8Array.from(r.k, function (v) { return v === 1 ? 1 : 0; });
+          rings.push(ring);
         });
         if (!rings.length) return;
         const p = mkPart(typeof sp.name === 'string' && sp.name.trim() ? sp.name.slice(0, 60) : 'Part', rings, hexOr(sp.fill && sp.fill.color, '#808080'), null);

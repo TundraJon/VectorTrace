@@ -4,7 +4,7 @@ App to Trace images to Vectors
 ## Build Queue
 
 ### Load tab: Remove background and Edge trim
-**Status:** Not yet authorized. **Target version:** v0.19.
+**Status:** Not yet authorized. **Target version:** v0.20.
 **Why:** the trace never matches pixels with alpha under 128, so a mask that sets alpha to 0 in `getRaster()` keeps the background out of Auto Pick, tap sampling and every trace with no other changes. Interior whites (teeth, wing cut-outs) are kept because only background connected to the frame edge is removed. Source: the VTracer workflow notes in the Planner (Stage 4).
 - **Remove background** switch on the Load tab, next to rotate, flip and scale. **Off by default.** Below it, only while on: a **Tolerance** slider with a number box (same 0-100 scale and matcher as color sampling), a **Edge trim** slider with a number box (0-5 px, default 1), a background swatch with its hex, a **Pick background** button and an **Auto** button.
 - **The flood:** starts from every pixel on the frame border and spreads (4-connected) through pixels that are transparent (alpha under 128, i.e. outside the image) or match the background color within Tolerance. Everything it reaches becomes alpha 0 in the raster. Interior pixels it cannot reach stay. Uses the existing `makeMatcher()` with the background color as the seed. *(Added by Claude: passing through transparent pixels, so an inset image still works. Change before authorizing if wanted.)*
@@ -16,17 +16,10 @@ App to Trace images to Vectors
 - **Check list:** switch off = raster identical to today (compare bytes on zones.png); white-background test image: border white removed, interior white kept; inset image (frame wider than the image) still removes the border area; tolerance low/high; auto color on a white rim, on a colored rim, on a mixed rim (hint shows); pick overrides and Auto restores; Edge trim 0 vs 3 on a JPEG-style fringe (pale ring gone, dark outline pixel count unchanged); trace with removal on: no background part, interior white traced; Auto Pick skips the background; Out of date appears and clears; save and resume; undo each control; tint visible and hidden during a drag; 4 MP raster mask under 300 ms; layouts 390x844 and 360x640 (Load panel still scrolls, controls 44 px); old checks (P22, scale, 4B, P19, P21, 5A to 6B, trace stack) pass except known stale ones; 0 JS errors.
 - **Risk:** the mask changes the raster every trace reads, so a bug here affects all tracing; the switch-off byte comparison and the trace stack are the guard.
 
-### Curves (3 stages): auto-handle nodes, curve fitting, curve editing
-**Status:** Not yet authorized. **Target versions:** C1 v0.20, C2 v0.21, C3 v0.22 (after the Remove background build, v0.19). Source: Planner Stage 5 "Curve fitting" (hunter test: 48% of today's points with auto-handle nodes, much smoother look). Stage 7 exporters build on these.
+### Curves (C1 built; C2 and C3 queued): auto-handle nodes, curve fitting, curve editing
+**Status:** Not yet authorized. **Target versions:** C2 v0.21, C3 v0.22 (after the Remove background build, v0.20). C1 is built (v0.19). Source: Planner Stage 5 "Curve fitting" (hunter test: 48% of today's points with auto-handle nodes, much smoother look). Stage 7 exporters build on these.
 **Decision (Jon):** auto-handle nodes. A node stores one point and a kind; handles are worked out, never stored.
 **Open risk to settle in C2 first:** the hunter picture used Schneider's own handles. Auto handles are a different curve, so the shape and the 48% must be re-measured with auto handles before the fitter is built on them. If it drifts, the fitter picks nodes directly against the auto-handle curve (more nodes, same method). *(Added by Claude.)*
-
-#### C1: Node model and curve drawing (v0.20)
-- **Spec first:** revise `VectorTrace_ProjectDefinition.md` (v1.7): JONV gets a node-kind flag per point (corner or smooth) and an opcode for "smooth path through these nodes". Old files still load; no kind flag = corner. Written and approved before code.
-- **Model:** a ring point gets `k` ('c' corner, default; 's' smooth). Open and closed rings both supported. Snapshots save `k`; old snapshots load as all corners, so nothing changes visually.
-- **One shared utility** `nodesToSegments(ring)`: returns line or cubic segments from the nodes. Handle rule: Catmull-Rom, handle = (next - previous) / 6 on a smooth node; corner nodes have no handle; a segment between corner and smooth uses the handle only on the smooth end. Drawing, hit-testing, flip, scale, mirror and later the exporters all call it. *(Added by Claude. Change before authorizing if wanted.)*
-- **Drawing:** canvas draws segments from the utility (fill, stroke, selection outline). A ring with all corners draws exactly as today.
-- **Check list:** all-corner ring pixel-identical to today (zones.png); smooth ring draws a curve; open smooth ring (Lines part); save and resume; undo; 4 MP not needed; old checks pass except known stale ones; 0 JS errors.
 
 #### C2: Curve fitter and Auto Trace controls (v0.21)
 - **Step 0:** re-measure the hunter with auto handles (see Open risk). Report before building the rest.
@@ -199,9 +192,6 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
-### 18. Stage 5C — Fine Edit: Point Edit and Simplify Path
-`index.html`: `pe` (point mode: per-ring state 0 / selected / removed, keyed to the identity of `p.rings` so edits and undo never leave a stale index), `peTap()` / `peRectApply()` / `peApplyTool()` / `peBulk()` / `peDelete()` (ring under 3 points dropped, empty part asks first), `drawPe()` (dots, 6000 cap), point pane in the context bar, `simplifyRing()` / `simplifyRings()` / `openSimp()` / `simpClose()` (live preview, one undo step). Worked? Yes, 0 JS errors; 5C 47/47. *(Added by Claude: default angle 5.0; Select re-includes a removed point; one-finger drag draws the rectangle in point mode, two fingers still zoom; no double-tap view reset in point mode.)* Note: real traces are already polygons, so on the hunter Simplify cuts only about 4% at 5 deg and 23% at 45 deg.
-
 ### 19. Load tab: image scale, independent of the canvas size
 `index.html`: `imgScale` (with `zoomBoth`), used by `render()`, `getRaster()` (cache key too), `screenToImage()` / `imageToScreen()`, `clampImgOff()`, `traceSig()` (only when not 100%), snapshots (`imgScale`, old ones load at 100%); slider + number (`loadUi.scale`, one undo step per drag), `fitBtn` (Fit to canvas), Match Image resets it, Load-tab pinch in `onTouchMove()` scales the image unless "Zoom canvas with image" is checked. Worked? Yes, 0 JS errors; scale 32/32; 4B 52/52, P19 48/48, P21 24/24, 5C 47/47, trace 15/15; 5A, 5B and P22 fail only their old-behavior checks (Eyedropper/Simplify were "disabled"; Load pinch zooms the view; Load panel fits without scrolling). *(Added by Claude: the Load panel now scrolls at 360x640; Fit clamps at 1%.)*
 
@@ -213,3 +203,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 22. Stage 6B — Fine Edit: symmetry and reference points (v0.18)
 `index.html`: `symAxis` (centerline point + 0/90 orientation, mode from Settings), `symMirrorPt` / `symPolygon` / `drawComplete()` (polygon = one outline; Rectangle, Ellipse, Line also commit a "... mirror" part), `drawPreview()` / `drawPreviewOne()` (live mirror), axis dots with `axBegin` / `axMove` / `axEnd` (move, turn with 44 degree snap, one undo step per drag), `refPts` (Point A / Point B), Symmetry and Reference strip buttons with panels, `fitStrip()` (strip buttons the sheet or context bar would cover are tucked away), snapshot fields `sym`, `refs`. Worked? Yes, 0 JS errors; 6B 63/63; 5C, scale, 4B, P19, P21, trace pass; 5A, 5B, 6A, P22 fail only old-behavior checks. *(Added by Claude: reference points start hidden; the Layers button sits before Symmetry; on a 360x640 screen the Settings button hides under the sheet (it stays in the top bar); a number box that is unchanged adds no undo step.)*
+
+### 23. Curves C1 — auto-handle nodes and curve drawing (v0.19)
+`index.html`: `nodesToSegments()` (ring + optional `k` node kinds > line or cubic segments, Catmull-Rom handles), `ringToPath()` (all-corner rings use the old lineTo calls), `partPath()` / `partBox()` (box includes handles), `mapRings()` / `pinchMove()` carry `k`, `serializeParts()` / `restoreParts()` save and validate `k`. `VectorTrace_ProjectDefinition.md` v1.7: JONV opcodes 0x18 / 0x19, Smooth Nodes section. Nothing creates smooth nodes yet (C2 and C3). Worked? Yes, 0 JS errors.
