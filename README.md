@@ -3,6 +3,28 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### Stage 7C1: JONV export (lean vector file)
+**Status:** Not yet authorized. **Target version:** v0.26. Spec: Sec 10 (JONV, opcode table, coordinate encoding, v1.7 smooth nodes), Sec 9 Zone 2. 7C2 (JONP) follows.
+**Why first:** JONV is the file the game engine reads, and writing it needs only the model we already export for SVG. A scratch decoder in the test proves the format before JONP builds on the same pieces.
+- **Button:** **Export JONV** under Export PNG in the Export zone. Same disabled rule and hint as SVG. Filename `VectorTrace-YYYYMMDD-HHMM.jonv`, status line "name, size, N parts". Download through the existing helper (Blob of bytes).
+- **Encoder (`buildJonv()`), reusable by JONP:** a small byte writer (`u8`, `i16`, `str`) and one function per record. Header: `JONV`, version byte, canvasW, canvasH (Int16), refPointA and refPointB (2 x Int16 + null-terminated name), then draw codes, then `0xFF`. Coordinates are x10, rounded, Int16 (frame coordinates, origin at the frame center, same as SVG). A coordinate outside -3276.8 to 3276.7 is clamped and the status line says "N points clamped".
+- **Draw codes:** per group `beginGroup(name)` ... `endGroup`; per visible part in model order: `setFillColor` / `setStrokeColor` (3 bytes), `setLineWidth` (1 byte, rounded, 0-255), `setOpacity` (0-255), `setFillOff` / `setStrokeOff` when off; then `beginPath`, per ring `moveTo` or `moveToSmooth`, `lineTo` or `smoothTo` for each node, `closePath` unless the ring is open, then `fill` and/or `stroke`. Open rings never get `fill` or `closePath`. Smooth nodes read through `ring.k`; the version byte is 1, and 2 only when a file has a smooth node (spec v1.7).
+- **Reference points and axis:** `refPointA` / `refPointB` in the header always (default positions when never moved, as in SVG). `setMirrorAxis(x1,y1,x2,y2)` only when symmetry is on, written once before the first group. *(Added by Claude: parts are written as real shapes, with no `mirrorModeOn` / `mirrorModeOff`, because the model stores a mirrored part as its own part today; the opcodes stay unused until a part has a mirror flag. Change before authorizing if wanted.)*
+- **Skipped on purpose:** `fillRect`, `strokeRect`, `ellipse`, `drawText` (no part uses them; ellipses and rectangles are polygons).
+- **Check list:** a scratch decoder (test file only, never committed) reads the bytes back and re-draws; decoder output equals the model (node counts, colors, kinds, open flags); render of the decoded file matches the Output preview (pixel diff, as in 7A); open Line and mixed open/closed part; smooth ring writes version 2 and a corner-only project writes version 1; opacity and stroke width round trip; hidden part skipped; names with non-ASCII characters (UTF-8, length byte) and a name over 255 bytes is cut; clamp case; empty project disabled; hunter curve trace size (expect well under the 398 KB SVG) and under 2 s; layouts 390x844 and 360x640; 7A, 7B, C1 to C3 and Remove background checks still pass; 0 JS errors.
+- **Risk:** the byte writer is new code every later format leans on; the scratch decoder is the guard.
+
+### Stage 7C2: JONP project file (Save Project / Load Project)
+**Status:** Not yet authorized. **Target version:** v0.27. Spec: Sec 10 (JONP), Sec 9 Zone 1. Needs 7C1's byte writer.
+**Why:** a file you can keep, send and reopen, separate from the in-app snapshots. This is the "continue later" half of the Output tab.
+- **Zone 1:** Save Project and Load Project buttons under the existing Save now, in the "Save" zone, visually distinct from Export (the existing label and divider). Save Project asks **Include source image?** (Yes / No, default Yes) and writes `VectorTrace-YYYYMMDD-HHMM.jonp`. Load Project opens the file picker, confirms before replacing the open project when it has unsaved changes, then resumes exactly like a snapshot resume.
+- **Contents:** everything the snapshot holds today, in the Sec 10 layout: canvas size, palette, group names, reference points, image flag and image, app state (view, rotation, flips, image offset and scale, Remove background settings), color entries and taps, trace settings and result, parts with all properties, symmetry axis. Strings are null terminated; the part records reuse the JONV draw-code writer so shapes are written once.
+- **How the file is read:** only files this version wrote. Load checks the `JONP` header and the version byte; anything else shows "That is not a VectorTrace project file" and changes nothing. No migration code for older files (nothing has shipped).
+- **Source image:** stored as the original file bytes (Sec 10 says base64; raw bytes are smaller, so I would store raw and call it out in the spec). *(Added by Claude: raw bytes, not base64, about 25% smaller. Change before authorizing if wanted.)* No image: the project loads with a placeholder and the Load tab asks for the image to be re-added.
+- **Check list:** save then load equals the model (parts, curves with kinds, groups, colors, trace layers, reference points, axis, view, Remove background); with and without image; file size with the hunter; Cancel on the replace prompt changes nothing; a wrong file shows the message and changes nothing; Load while a project is open and dirty; undo history cleared after load; snapshots and autosave unaffected; layouts; all earlier checks pass; 0 JS errors.
+- **Risk:** the biggest format so far. A field missed in the writer means that field resets on load; the round-trip equality check is the guard.
+
+
 
 ## Build Planner
 
