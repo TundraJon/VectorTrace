@@ -639,7 +639,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.21';
+const APP_VERSION = 'v0.22';
 
 /* =====================================================================================
    State
@@ -936,11 +936,13 @@ function onTouchStart(e) {
     axBegin(lastTouch.x, lastTouch.y); /* 6B: a finger on the axis dot or a reference point drags that instead */
     draw.cur = (currentTab === 2 && drawTool && draw.pts.length && !axDrag) ? scrToFrame(lastTouch.x, lastTouch.y) : null; /* 6A: with a shape under way, a one-finger drag steers the preview instead of panning */
     if (draw.cur) render();
-    pe.rect = (currentTab === 2 && pe.on && !axDrag) ? { x0: lastTouch.x, y0: lastTouch.y, x1: lastTouch.x, y1: lastTouch.y } : null; /* 5C: one finger drags a selection rectangle in point mode */
+    peMv = null;
+    if (currentTab === 2 && pe.on && !axDrag && pe.tool === 'move') peMvBegin(lastTouch.x, lastTouch.y); /* C3: Move tool, a drag moves the selected points */
+    pe.rect = (currentTab === 2 && pe.on && !axDrag && pe.tool !== 'move' && pe.tool !== 'add') ? { x0: lastTouch.x, y0: lastTouch.y, x1: lastTouch.x, y1: lastTouch.y } : null; /* 5C: one finger drags a selection rectangle in point mode */
     offDrag = (currentTab === 0 && srcImg) ? { x: imgOff.x, y: imgOff.y, s: imgScale } : null;
   } else if (e.touches.length === 2) {
     twoFingerUsed = true;
-    axCancel();
+    axCancel(); peMvEnd(false);
     pe.rect = null; draw.cur = null;
     lastTouch.dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
     lastTouch.midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
@@ -955,6 +957,7 @@ function onTouchMove(e) {
   if (e.touches.length === 1) {
     if (Math.hypot(e.touches[0].clientX - touchStartX, e.touches[0].clientY - touchStartY) > 8) touchMoved = true;
     if (axDrag) axMove(e.touches[0].clientX, e.touches[0].clientY);
+    else if (peMv) peMvMove(e.touches[0].clientX, e.touches[0].clientY);
     else if (pe.rect) { pe.rect.x1 = e.touches[0].clientX; pe.rect.y1 = e.touches[0].clientY; }
     else if (draw.cur) draw.cur = scrToFrame(e.touches[0].clientX, e.touches[0].clientY);
     else if (currentTab === 0 && srcImg) { /* Load tab: the drag slides the image under the frame (P22) */
@@ -999,6 +1002,7 @@ function onTouchMove(e) {
 function onTouchEnd(e) {
   if (pinch && e.touches.length < 2) pinchEnd();
   if (axDrag && e.touches.length === 0) axEnd(e.type === 'touchend');
+  if (peMv && e.touches.length === 0) peMvEnd(e.type === 'touchend');
   if (draw.cur && e.touches.length === 0) { const dc = draw.cur; draw.cur = null; if (e.type === 'touchend' && touchMoved && !twoFingerUsed) drawPlace(dc); else render(); } /* drag then release places the point where the finger lifted */
   if (pe.rect && e.touches.length === 0) { const rc = pe.rect; pe.rect = null; if (e.type === 'touchend' && touchMoved) peRectApply(rc); else render(); }
   if (e.touches.length === 0 && offDrag) { /* end of a slide: one undo step, and the saved project changed */
@@ -3779,7 +3783,8 @@ function ctxBuild() {
     '<button type="button" class="btn hit" id="ctx-simplify">Simplify Path</button><button type="button" class="btn hit" id="ctx-group">Move to Group</button>' +
     '<button type="button" class="btn hit" id="ctx-del">Delete</button></div>');
   const p4 = el('<div><p class="sub pe-count" id="pe-count"></p>' +
-    '<div class="ctx-grid3" id="pe-tools"><button type="button" class="btn hit" data-t="select" aria-pressed="true">Select</button><button type="button" class="btn hit" data-t="deselect" aria-pressed="false">Deselect</button><button type="button" class="btn hit" data-t="remove" aria-pressed="false">Remove</button></div>' +
+    '<div class="ctx-grid3" id="pe-tools"><button type="button" class="btn hit" data-t="select" aria-pressed="true">Select</button><button type="button" class="btn hit" data-t="deselect" aria-pressed="false">Deselect</button><button type="button" class="btn hit" data-t="remove" aria-pressed="false">Remove</button><button type="button" class="btn hit" data-t="move" aria-pressed="false">Move</button><button type="button" class="btn hit" data-t="add" aria-pressed="false">Add Node</button></div>' +
+    '<div class="ctx-grid3"><button type="button" class="btn hit" id="pe-smooth">Smooth</button><button type="button" class="btn hit" id="pe-corner">Corner</button></div>' +
     '<div class="ctx-grid3"><button type="button" class="btn hit" id="pe-all">Select All</button><button type="button" class="btn hit" id="pe-none">Deselect All</button><button type="button" class="btn hit" id="pe-inv">Invert</button></div>' +
     '<div class="ctx-grid3"><button type="button" class="btn hit" id="pe-del">Delete</button><button type="button" class="btn hit" id="pe-delun">Delete Unselected</button><button type="button" class="btn hit" id="pe-simp">Simplify</button></div>' +
     '<button type="button" class="btn btn-primary hit" id="pe-done" style="width:100%">Done</button></div>');
@@ -3810,6 +3815,8 @@ function ctxBuild() {
   $('pe-del').addEventListener('click', function () { peDelete(1); });
   $('pe-delun').addEventListener('click', function () { peDelete(0); });
   $('pe-simp').addEventListener('click', openSimp);
+  $('pe-smooth').addEventListener('click', function () { peSetKind(1); });
+  $('pe-corner').addEventListener('click', function () { peSetKind(0); });
   $('pe-done').addEventListener('click', function () { peSet(false); });
   document.getElementById('ctx-tabs').addEventListener('click', function (e) {
     const b = e.target.closest('.subtab'); if (!b) return;
@@ -3896,6 +3903,8 @@ function peApplyTool(hit) {
 function peTap(sx, sy) {
   const sp = selPart();
   if (!sp) return;
+  if (pe.tool === 'add') { peAddNode(sx, sy); return; } /* C3 */
+  if (pe.tool === 'move') return; /* Move uses drags, a tap does nothing */
   const fx = (sx - view.tx) / view.scale, fy = (sy - view.ty) / view.scale, tol = TAP_TOLERANCE_PX / view.scale;
   let best = null, bd = tol * tol;
   sp.rings.forEach(function (r, ri) { const q = r.p; for (let i = 0; i < q.length; i += 2) { const d = (q[i] - fx) * (q[i] - fx) + (q[i + 1] - fy) * (q[i + 1] - fy); if (d <= bd) { bd = d; best = [ri, i / 2]; } } });
@@ -3916,6 +3925,105 @@ function peBulk(kind) {
   });
   peCount(); afterModel();
 }
+/* ---------- C3: curve editing in point mode ---------- */
+/* No 1 in the kind list = all corners: drop the list so the ring takes the plain polygon path. */
+function normK(k) { return k && k.some(function (v) { return v === 1; }) ? k : undefined; }
+/* Smooth / Corner: set the kind of every selected point. Handles are derived, so nothing else is stored. Selection survives the edit. */
+function peSetKind(kind) {
+  const sp = selPart();
+  if (!sp || sp.locked) return;
+  peEnsure(sp);
+  if (!pe.nsel) { ctxMsg('No points selected.'); return; }
+  const id = sp.id, st0 = pe.state;
+  modelEdit(kind ? 'Smooth points' : 'Corner points', function () {
+    const f = findPart(id).p;
+    const rings = f.rings.map(function (r, ri) {
+      const st = st0[ri];
+      let any = false, i;
+      for (i = 0; i < st.length; i++) if (st[i] === 1) { any = true; break; }
+      if (!any) return r;
+      const k = r.k ? Uint8Array.from(r.k) : new Uint8Array(st.length);
+      for (i = 0; i < st.length; i++) if (st[i] === 1) k[i] = kind;
+      return { h: r.h, open: r.open, p: r.p, k: normK(k) };
+    });
+    setRings(f, rings); pe.rings = f.rings; pe.state = st0;
+  });
+}
+/* Add Node: a tap on the outline (the curve, not the chords) inserts a node there and selects it. It is smooth only when both neighbours are,
+   so a straight edge stays straight. Handles are derived, so the curve shifts slightly around the new node. */
+function peAddNode(sx, sy) {
+  const sp = selPart();
+  if (!sp || sp.locked) return;
+  peEnsure(sp);
+  const fx = (sx - view.tx) / view.scale, fy = (sy - view.ty) / view.scale;
+  let best = null, bd = TAP_TOLERANCE_PX / view.scale;
+  sp.rings.forEach(function (r, ri) {
+    const sg = nodesToSegments(r);
+    for (let o = 0; o < sg.length; o += 8) {
+      const line = sg[o + 2] === sg[o] && sg[o + 3] === sg[o + 1] && sg[o + 4] === sg[o + 6] && sg[o + 5] === sg[o + 7], N = line ? 1 : 24;
+      let px = sg[o], py = sg[o + 1];
+      for (let t = 1; t <= N; t++) {
+        const u = t / N, m = 1 - u;
+        const x = m * m * m * sg[o] + 3 * m * m * u * sg[o + 2] + 3 * m * u * u * sg[o + 4] + u * u * u * sg[o + 6], y = m * m * m * sg[o + 1] + 3 * m * m * u * sg[o + 3] + 3 * m * u * u * sg[o + 5] + u * u * u * sg[o + 7];
+        const ex = x - px, ey = y - py, l2 = ex * ex + ey * ey;
+        let w = l2 ? ((fx - px) * ex + (fy - py) * ey) / l2 : 0;
+        w = w < 0 ? 0 : w > 1 ? 1 : w;
+        const qx = px + ex * w, qy = py + ey * w, d = Math.hypot(fx - qx, fy - qy);
+        if (d < bd) { bd = d; best = { ri: ri, s: o / 8, x: qx, y: qy }; }
+        px = x; py = y;
+      }
+    }
+  });
+  if (!best) { ctxMsg('Tap on the outline.'); return; }
+  const id = sp.id, st0 = pe.state;
+  modelEdit('Add node', function () {
+    const f = findPart(id).p, sts = st0.slice();
+    const rings = f.rings.map(function (r, ri) {
+      if (ri !== best.ri) return r;
+      const n = r.p.length / 2, at = best.s + 1, q = new Float32Array(r.p.length + 2), st = new Uint8Array(n + 1);
+      q.set(r.p.subarray(0, 2 * at)); q[2 * at] = best.x; q[2 * at + 1] = best.y; q.set(r.p.subarray(2 * at), 2 * at + 2);
+      st.set(st0[ri].subarray(0, at)); st[at] = 1; st.set(st0[ri].subarray(at), at + 1);
+      sts[ri] = st;
+      let k;
+      if (r.k) { k = new Uint8Array(n + 1); k.set(r.k.subarray(0, at)); k[at] = (r.k[best.s] && r.k[(best.s + 1) % n]) ? 1 : 0; k.set(r.k.subarray(at), at + 1); }
+      return { h: r.h, open: r.open, p: q, k: normK(k) };
+    });
+    setRings(f, rings); pe.rings = f.rings; pe.state = sts; peCount();
+  });
+}
+/* Move tool: a one-finger drag moves every selected point by the same amount. New ring arrays on every frame (the old ones belong to the trace and to
+   undo); one undo step per drag. Handles follow for free because they are derived. A drag under 8 px does nothing; a second finger cancels it. */
+let peMv = null;
+function peMvBegin(sx, sy) {
+  const sp = selPart();
+  if (!sp || sp.locked || !sp.visible) return;
+  peEnsure(sp);
+  if (!pe.nsel) return;
+  peMv = { id: sp.id, before: snapModel(), rings0: sp.rings, st: pe.state, sx: sx, sy: sy, moved: false };
+}
+function peMvMove(x, y) {
+  const f = findPart(peMv.id);
+  if (!f || !touchMoved) return;
+  const dx = (x - peMv.sx) / view.scale, dy = (y - peMv.sy) / view.scale, p = f.p;
+  p.rings = peMv.rings0.map(function (r, ri) {
+    const st = peMv.st[ri];
+    let any = false, i;
+    for (i = 0; i < st.length; i++) if (st[i] === 1) { any = true; break; }
+    if (!any) return r;
+    const q = new Float32Array(r.p);
+    for (i = 0; i < st.length; i++) if (st[i] === 1) { q[2 * i] += dx; q[2 * i + 1] += dy; }
+    return { h: r.h, open: r.open, p: q, k: r.k };
+  });
+  p.path = null; p.box = null; p.src = null; pe.rings = p.rings; peMv.moved = true;
+}
+function peMvEnd(commit) {
+  const m = peMv; peMv = null;
+  if (!m || !m.moved) return;
+  if (!commit) { const f = findPart(m.id); if (f) { f.p.rings = m.rings0; f.p.path = null; f.p.box = null; f.p.src = null; pe.rings = f.p.rings; } render(); return; }
+  model.dirty = true;
+  pushUndo('Move points', function () { restoreModel(m.before); });
+  markDirty(); afterModel();
+}
 /* which = 1 deletes the selected points, 0 the unselected ones (removed points are never deleted). A ring left with fewer than 3 points goes too. */
 function peDelete(which) {
   const sp = selPart();
@@ -3931,7 +4039,7 @@ function peDelete(which) {
     if (keep.length < (r.open ? 2 : 3)) return; /* a closed ring needs 3 points, an open path 2 */
     const q = new Float32Array(keep.length * 2);
     keep.forEach(function (k, j) { q[2 * j] = r.p[2 * k]; q[2 * j + 1] = r.p[2 * k + 1]; });
-    rings.push({ h: r.h, open: r.open, p: q });
+    rings.push({ h: r.h, open: r.open, p: q, k: r.k ? normK(Uint8Array.from(keep, function (i) { return r.k[i]; })) : undefined }); /* C3: kinds follow their points */
   });
   const id = sp.id;
   if (!rings.length) showConfirmModal('That removes every point. Delete the whole part?', 'Delete', function () { peSet(false); deletePart(id); });
@@ -3943,6 +4051,7 @@ function drawPe(sp) {
   let nv = 0;
   sp.rings.forEach(function (r) { const q = r.p; for (let i = 0; i < q.length; i += 2) if (q[i] >= x0 && q[i] <= x1 && q[i + 1] >= y0 && q[i + 1] <= y1) nv++; });
   const stride = Math.max(1, Math.ceil(nv / PE_DOT_CAP)), acc = frameColor, k = 1 / s;
+  const mark = function (x, y, half, round) { if (round) { ctx.beginPath(); ctx.arc(x, y, half, 0, 6.2832); ctx.fill(); } else ctx.fillRect(x - half, y - half, 2 * half, 2 * half); }; /* C3: smooth nodes are round, corners square */
   let seen = 0;
   const pass = function (want) {
     seen = 0;
@@ -3952,10 +4061,10 @@ function drawPe(sp) {
         const x = q[2 * i], y = q[2 * i + 1];
         if (x < x0 || x > x1 || y < y0 || y > y1 || (want === 3 ? st[i] !== 0 : st[i] !== want)) continue;
         if (seen++ % stride) continue;
-        if (want === 1) { ctx.fillStyle = acc; ctx.fillRect(x - 6 * k, y - 6 * k, 12 * k, 12 * k); }
-        else if (want === 2) { ctx.fillStyle = 'rgba(120,120,120,.55)'; ctx.fillRect(x - 3 * k, y - 3 * k, 6 * k, 6 * k); }
-        else if (want === 0) { ctx.fillStyle = '#222'; ctx.fillRect(x - 5 * k, y - 5 * k, 10 * k, 10 * k); }
-        else { ctx.fillStyle = '#fff'; ctx.fillRect(x - 3.5 * k, y - 3.5 * k, 7 * k, 7 * k); }
+        if (want === 1) { ctx.fillStyle = acc; mark(x, y, 6 * k, r.k && r.k[i]); }
+        else if (want === 2) { ctx.fillStyle = 'rgba(120,120,120,.55)'; mark(x, y, 3 * k, r.k && r.k[i]); }
+        else if (want === 0) { ctx.fillStyle = '#222'; mark(x, y, 5 * k, r.k && r.k[i]); }
+        else { ctx.fillStyle = '#fff'; mark(x, y, 3.5 * k, r.k && r.k[i]); }
       }
     });
   };
@@ -3990,9 +4099,10 @@ function simplifyRings(rings0, st0, deg) {
     const res = simplifyRing(r.p, st0 ? st0[ri] : null, deg, r.open), n = r.p.length / 2;
     if (!res || res.kept === n) { total += n; return r; }
     const q = new Float32Array(res.kept * 2);
-    for (let i = 0, j = 0; i < n; i++) if (res.keep[i]) { q[2 * j] = r.p[2 * i]; q[2 * j + 1] = r.p[2 * i + 1]; j++; }
+    const kk = r.k ? new Uint8Array(res.kept) : null;
+    for (let i = 0, j = 0; i < n; i++) if (res.keep[i]) { q[2 * j] = r.p[2 * i]; q[2 * j + 1] = r.p[2 * i + 1]; if (kk) kk[j] = r.k[i]; j++; }
     total += res.kept;
-    return { h: r.h, open: r.open, p: q };
+    return { h: r.h, open: r.open, p: q, k: kk ? normK(kk) : undefined }; /* C3: kinds follow their points */
   });
   return { rings: rings, total: total };
 }
