@@ -555,6 +555,12 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
     <div class="out-label">Save</div>
     <button class="btn btn-primary hit" id="btn-save-now" disabled>Save now</button>
     <div class="sub save-status" id="save-status" role="status"></div>
+    <div class="load-row">
+      <button class="btn hit" id="btn-save-project" disabled>Save Project</button>
+      <button class="btn hit" id="btn-load-project">Load Project</button>
+    </div>
+    <div id="jonp-host" class="bg-box" hidden></div>
+    <input type="file" id="jonp-input" accept=".jonp" hidden>
     <div class="out-label out-split">Export</div>
     <button class="btn hit" id="btn-export-svg" disabled>Export SVG</button>
     <button class="btn hit" id="btn-export-png" disabled>Export PNG</button>
@@ -654,7 +660,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.26';
+const APP_VERSION = 'v0.27';
 
 /* =====================================================================================
    State
@@ -1754,11 +1760,14 @@ function saveSnapshot(kind) {
   saveChain = p.catch(function () {});
   return p;
 }
+function snapObject(kind) { /* the whole working state; the snapshot store and the project file both write this */
+  return { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
+    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, imgScale: imgScale, bg: bgSnap(), viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap, curves: lines.curves, curveSmooth: lines.curveSmooth, cornerAngle: lines.cornerAngle }, trace: serializeTrace(), parts: serializeParts(), sym: symSnap(), refs: refSnap(), schema: 1 };
+}
 function doSave(kind) {
   if (!srcImg || !session.imageBlob) return Promise.reject(new Error('nothing to save'));
   const wasStored = session.stored;
-  const snap = { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
-    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, imgScale: imgScale, bg: bgSnap(), viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap, curves: lines.curves, curveSmooth: lines.curveSmooth, cornerAngle: lines.cornerAngle }, trace: serializeTrace(), parts: serializeParts(), sym: symSnap(), refs: refSnap(), schema: 1 };
+  const snap = snapObject(kind);
   session.dirty = false; /* anything changing from here on counts for the next save */
   return openDb().then(function (db) {
     return new Promise(function (resolve, reject) {
@@ -1964,7 +1973,7 @@ function imageFromBlob(blob) {
   });
 }
 function resumeSnapshot(en, sn) {
-  imageFromBlob(en.project.image).then(function (im) {
+  return imageFromBlob(en.project.image).then(function (im) {
     srcImg = im;
     Object.assign(session, { projectId: en.project.id, name: en.project.name, createdAt: en.project.createdAt, imageBlob: en.project.image, stored: true, dirty: false });
     fineStart = null; sizeStart = null;
@@ -4770,14 +4779,14 @@ function buildSvg(dec, square) {
   out.push('</g>', '</svg>');
   return { text: out.join('\n'), paths: paths };
 }
-const jonvBtn = document.getElementById('btn-export-jonv'), pngBtn = document.getElementById('btn-export-png'), expBtn = document.getElementById('btn-export-svg'), expStatus = document.getElementById('export-status');
+const jonpSaveBtn = document.getElementById('btn-save-project'), jonvBtn = document.getElementById('btn-export-jonv'), pngBtn = document.getElementById('btn-export-png'), expBtn = document.getElementById('btn-export-svg'), expStatus = document.getElementById('export-status');
 function syncExportUi() {
   const has = exportParts().length > 0;
-  expBtn.disabled = !has; pngBtn.disabled = !has; jonvBtn.disabled = !has; if (!has) pngClose();
+  jonpSaveBtn.disabled = !srcImg; expBtn.disabled = !has; pngBtn.disabled = !has; jonvBtn.disabled = !has; if (!has) pngClose();
   if (!has) { expStatus.classList.remove('err'); expStatus.textContent = 'Nothing to export yet. Run a trace or draw a shape.'; }
   else if (expStatus.textContent.indexOf('Nothing to export') === 0) expStatus.textContent = '';
 }
-function fmtStamp() { const d = new Date(), z = function (v) { return String(v).padStart(2, '0'); }; return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()); }
+function fileStamp() { const d = new Date(), z = function (v) { return String(v).padStart(2, '0'); }; return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()); }
 /* A Blob and a temporary link: works in Chrome and a TWA. A Capacitor WebView needs the Filesystem and Share plugins when the app is wrapped (Planner, Stage 7). */
 function downloadText(name, text, type) {
   const url = URL.createObjectURL(new Blob([text], { type: type })), a = document.createElement('a');
@@ -4837,7 +4846,7 @@ function pngBlob(w, h) { /* the SVG drawn into an offscreen canvas, as a PNG blo
   pngUi.ok.addEventListener('click', function () {
     const d = pngDims(); pngUi.ok.disabled = true; expStatus.classList.remove('err');
     pngBlob(d.w, d.h).then(function (blob) {
-      const name = 'VectorTrace-' + fmtStamp() + '.png', kb = blob.size / 1024;
+      const name = 'VectorTrace-' + fileStamp() + '.png', kb = blob.size / 1024;
       downloadText(name, blob, 'image/png'); pngClose();
       expStatus.textContent = name + ', ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB') + ', ' + d.w + ' x ' + d.h;
     }).catch(function (err) { expStatus.classList.add('err'); expStatus.textContent = 'Export failed: ' + (err && err.message ? err.message : 'unknown error'); }).then(function () { pngSync(); });
@@ -4853,6 +4862,7 @@ function jonWriter() {
     if (n > 32767) { n = 32767; w.clamped++; } else if (n < -32768) { n = -32768; w.clamped++; }
     a.push(n & 255, (n >> 8) & 255);
   };
+  w.s16 = function (v) { a.push(v & 255, (v >> 8) & 255); }; /* plain Int16, for sizes */
   w.bytes = function (b) { for (let i = 0; i < b.length; i++) a.push(b[i]); };
   w.str0 = function (t) { const b = new TextEncoder().encode(String(t)); for (let i = 0; i < b.length; i++) if (b[i]) a.push(b[i]); a.push(0); }; /* null terminated */
   w.strL = function (t) { /* length byte + UTF-8; cut at 255 bytes without splitting a character */
@@ -4898,7 +4908,7 @@ function buildJonv() {
     ax.u8(OP.setMirrorAxis); ax.i16(symAxis.cx - dx); ax.i16(symAxis.cy - dy); ax.i16(symAxis.cx + dx); ax.i16(symAxis.cy + dy);
     w.clamped += ax.clamped; body.pre = ax.done();
   }
-  w.bytes([0x4A, 0x4F, 0x4E, 0x56]); w.u8(smooth ? 2 : 1); w.i16(W); w.i16(H);
+  w.bytes([0x4A, 0x4F, 0x4E, 0x56]); w.u8(smooth ? 2 : 1); w.s16(W); w.s16(H);
   refPts.forEach(function (r, i) { const pos = refPos(i); w.i16(pos.x); w.i16(pos.y); w.str0(r.name); });
   if (body.pre) w.bytes(body.pre);
   w.bytes(body.done()); w.u8(OP.endOfFile);
@@ -4907,15 +4917,107 @@ function buildJonv() {
 jonvBtn.addEventListener('click', function () {
   expStatus.classList.remove('err');
   try {
-    const res = buildJonv(), name = 'VectorTrace-' + fmtStamp() + '.jonv', kb = res.bytes.length / 1024;
+    const res = buildJonv(), name = 'VectorTrace-' + fileStamp() + '.jonv', kb = res.bytes.length / 1024;
     downloadText(name, new Blob([res.bytes], { type: 'application/octet-stream' }), 'application/octet-stream');
     expStatus.textContent = name + ', ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB') + ', ' + res.parts + ' parts' + (res.clamped ? ', ' + res.clamped + ' points clamped' : '');
   } catch (err) { expStatus.classList.add('err'); expStatus.textContent = 'Export failed: ' + (err && err.message ? err.message : 'unknown error'); }
 });
+/* ---------- Stage 7C2: JONP project file (Sec 10, Zone 1). Header per Sec 10, then the working state: a JSON body plus one binary
+   block holding every typed array (ring points, node kinds, masks), stored once even when a trace and a part share it. ---------- */
+const JONP_VERSION = 1, JONP_TYPES = { f32: Float32Array, u8: Uint8Array, c8: Uint8ClampedArray, i32: Int32Array, u32: Uint32Array, u16: Uint16Array, f64: Float64Array };
+function jonpPack(v, blob, seen) { /* typed arrays -> { $t, o (byte offset in the block), n }; everything else as plain JSON */
+  if (v === null || typeof v !== 'object') return v;
+  if (ArrayBuffer.isView(v)) {
+    if (seen.has(v)) return seen.get(v);
+    const t = Object.keys(JONP_TYPES).filter(function (k) { return v.constructor === JONP_TYPES[k]; })[0];
+    if (!t) throw new Error('unsupported array');
+    while (blob.length % 8) blob.push(0);
+    const o = blob.length, b = new Uint8Array(v.buffer, v.byteOffset, v.byteLength);
+    for (let i = 0; i < b.length; i++) blob.push(b[i]);
+    const ref = { $t: t, o: o, n: v.length }; seen.set(v, ref); return ref;
+  }
+  if (Array.isArray(v)) return v.map(function (x) { return jonpPack(x, blob, seen); });
+  const out = {};
+  Object.keys(v).forEach(function (k) { if (v[k] !== undefined) out[k] = jonpPack(v[k], blob, seen); });
+  return out;
+}
+function jonpUnpack(v, blob, cache) {
+  if (v === null || typeof v !== 'object') return v;
+  if (Array.isArray(v)) return v.map(function (x) { return jonpUnpack(x, blob, cache); });
+  if (v.$t) {
+    const C = JONP_TYPES[v.$t], key = v.$t + ':' + v.o + ':' + v.n;
+    if (!C || v.o + v.n * C.BYTES_PER_ELEMENT > blob.length) throw new Error('bad block');
+    if (!cache[key]) cache[key] = new C(blob.slice(v.o, v.o + v.n * C.BYTES_PER_ELEMENT).buffer); /* the copy is aligned; a shared array stays shared */
+    return cache[key];
+  }
+  const out = {};
+  Object.keys(v).forEach(function (k) { out[k] = jonpUnpack(v[k], blob, cache); });
+  return out;
+}
+function buildJonp(imageBytes) { /* imageBytes: Uint8Array of the source file, or null */
+  const snap = snapObject('file'); delete snap.thumb; delete snap.projectId; delete snap.savedAt; delete snap.kind;
+  const blob = [], json = new TextEncoder().encode(JSON.stringify({ meta: { name: session.name, createdAt: session.createdAt }, snap: jonpPack(snap, blob, new Map()) })), data = new Uint8Array(blob);
+  const w = jonWriter(), u32 = function (n) { w.u8(n); w.u8(n >>> 8); w.u8(n >>> 16); w.u8(n >>> 24); };
+  w.bytes([0x4A, 0x4F, 0x4E, 0x50]); w.u8(JONP_VERSION); w.s16(appState.canvasW); w.s16(appState.canvasH); w.u8(imageBytes ? 1 : 0);
+  if (imageBytes) { u32(imageBytes.length); w.bytes(imageBytes); }
+  u32(json.length); w.bytes(json); u32(data.length); w.bytes(data);
+  return w.done();
+}
+function parseJonp(buf) { /* throws on anything this version did not write */
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
+  if (buf.length < 14 || buf[0] !== 0x4A || buf[1] !== 0x4F || buf[2] !== 0x4E || buf[3] !== 0x50 || buf[4] !== JONP_VERSION) throw new Error('header');
+  let o = 10, image = null;
+  const take = function () { if (o + 4 > buf.length) throw new Error('short'); const n = dv.getUint32(o, true); o += 4; if (o + n > buf.length) throw new Error('short'); const b = buf.subarray(o, o + n); o += n; return b; };
+  const canvasW = dv.getInt16(5, true), canvasH = dv.getInt16(7, true);
+  if (buf[9] === 1) image = take();
+  const doc = JSON.parse(new TextDecoder().decode(take())), blob = take();
+  return { image: image, meta: doc.meta, snap: jonpUnpack(doc.snap, blob, {}), canvasW: canvasW, canvasH: canvasH };
+}
+const jonpUi = {}, jonpStatus = document.getElementById('save-status');
+function jonpMsg(t, err) { jonpStatus.classList.toggle('err', !!err); jonpStatus.textContent = t; }
+function jonpClose() { jonpUi.box.hidden = true; }
+function jonpPlaceholder(w, h) { /* no image in the file: a plain gray sheet the size of the canvas */
+  return new Promise(function (res, rej) { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.fillStyle = '#d9d9d9'; g.fillRect(0, 0, w, h); c.toBlob(function (b) { b ? res(b) : rej(new Error('placeholder')); }, 'image/png'); });
+}
+function jonpLoad(file) {
+  file.arrayBuffer().then(function (ab) {
+    let p; try { p = parseJonp(new Uint8Array(ab)); } catch (e) { jonpMsg('That is not a VectorTrace project file.', true); return; }
+    const go = function () {
+      (p.image ? Promise.resolve(new Blob([p.image])) : jonpPlaceholder(p.canvasW, p.canvasH)).then(function (img) {
+        const en = { project: { id: newProjectId(), name: p.meta.name || 'Project', createdAt: p.meta.createdAt || Date.now(), image: img } };
+        return resumeSnapshot(en, p.snap).then(function () {
+          session.stored = false; session.dirty = true; /* a loaded file is a new project in this app until it is saved */
+          selectTab(3); jonpMsg(p.image ? 'Loaded ' + file.name : 'Loaded ' + file.name + ' (no source image saved: a gray sheet stands in)', false);
+        });
+      }).catch(function () { jonpMsg('Could not open that file.', true); });
+    };
+    if (srcImg && session.dirty) showConfirmModal('Replace the open project? Unsaved changes will be lost.', 'Replace', go); else go();
+  }).catch(function () { jonpMsg('Could not read that file.', true); });
+}
+(function buildJonpUi() {
+  const box = jonpUi.box = document.getElementById('jonp-host');
+  jonpUi.img = createSegmented({ label: 'Include source image?', options: [{ value: '1', label: 'Yes' }, { value: '0', label: 'No' }], value: '1' });
+  const row = document.createElement('div'); row.className = 'load-row';
+  const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'btn hit'; cancel.textContent = 'Cancel';
+  const ok = document.createElement('button'); ok.type = 'button'; ok.className = 'btn btn-primary hit'; ok.id = 'btn-jonp-ok'; ok.textContent = 'Save';
+  row.appendChild(cancel); row.appendChild(ok); box.appendChild(jonpUi.img.el); box.appendChild(row);
+  cancel.addEventListener('click', jonpClose);
+  jonpSaveBtn.addEventListener('click', function () { jonpStatus.classList.remove('err'); box.hidden = false; });
+  ok.addEventListener('click', function () {
+    ok.disabled = true;
+    (jonpUi.img.get() === '1' && session.imageBlob ? session.imageBlob.arrayBuffer().then(function (ab) { return new Uint8Array(ab); }) : Promise.resolve(null)).then(function (im) {
+      const bytes = buildJonp(im), name = 'VectorTrace-' + fileStamp() + '.jonp', kb = bytes.length / 1024;
+      downloadText(name, new Blob([bytes], { type: 'application/octet-stream' }), 'application/octet-stream'); jonpClose();
+      jonpMsg(name + ', ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB') + (im ? ', with image' : ', no image'), false);
+    }).catch(function (err) { jonpMsg('Save failed: ' + (err && err.message ? err.message : 'unknown error'), true); }).then(function () { ok.disabled = false; });
+  });
+  document.getElementById('btn-load-project').addEventListener('click', function () { document.getElementById('jonp-input').click(); });
+  document.getElementById('jonp-input').addEventListener('change', function (e) { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (f) jonpLoad(f); });
+})();
 expBtn.addEventListener('click', function () {
   expStatus.classList.remove('err');
   try {
-    const res = buildSvg(expOpts.dec, expOpts.square), name = 'VectorTrace-' + fmtStamp() + '.svg', kb = res.text.length / 1024;
+    const res = buildSvg(expOpts.dec, expOpts.square), name = 'VectorTrace-' + fileStamp() + '.svg', kb = res.text.length / 1024;
     downloadText(name, res.text, 'image/svg+xml');
     expStatus.textContent = name + ', ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB') + ', ' + res.paths.toLocaleString() + ' paths';
   } catch (err) { expStatus.classList.add('err'); expStatus.textContent = 'Export failed: ' + (err && err.message ? err.message : 'unknown error'); }

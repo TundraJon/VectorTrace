@@ -4,17 +4,6 @@ App to Trace images to Vectors
 ## Build Queue
 
 
-### Stage 7C2: JONP project file (Save Project / Load Project)
-**Status:** Not yet authorized. **Target version:** v0.27. Spec: Sec 10 (JONP), Sec 9 Zone 1. Needs 7C1's byte writer.
-**Why:** a file you can keep, send and reopen, separate from the in-app snapshots. This is the "continue later" half of the Output tab.
-- **Zone 1:** Save Project and Load Project buttons under the existing Save now, in the "Save" zone, visually distinct from Export (the existing label and divider). Save Project asks **Include source image?** (Yes / No, default Yes) and writes `VectorTrace-YYYYMMDD-HHMM.jonp`. Load Project opens the file picker, confirms before replacing the open project when it has unsaved changes, then resumes exactly like a snapshot resume.
-- **Contents:** everything the snapshot holds today, in the Sec 10 layout: canvas size, palette, group names, reference points, image flag and image, app state (view, rotation, flips, image offset and scale, Remove background settings), color entries and taps, trace settings and result, parts with all properties, symmetry axis. Strings are null terminated; the part records reuse the JONV draw-code writer so shapes are written once.
-- **How the file is read:** only files this version wrote. Load checks the `JONP` header and the version byte; anything else shows "That is not a VectorTrace project file" and changes nothing. No migration code for older files (nothing has shipped).
-- **Source image:** stored as the original file bytes (Sec 10 says base64; raw bytes are smaller, so I would store raw and call it out in the spec). *(Added by Claude: raw bytes, not base64, about 25% smaller. Change before authorizing if wanted.)* No image: the project loads with a placeholder and the Load tab asks for the image to be re-added.
-- **Check list:** save then load equals the model (parts, curves with kinds, groups, colors, trace layers, reference points, axis, view, Remove background); with and without image; file size with the hunter; Cancel on the replace prompt changes nothing; a wrong file shows the message and changes nothing; Load while a project is open and dirty; undo history cleared after load; snapshots and autosave unaffected; layouts; all earlier checks pass; 0 JS errors.
-- **Risk:** the biggest format so far. A field missed in the writer means that field resets on load; the round-trip equality check is the guard.
-
-
 
 ## Build Planner
 
@@ -130,12 +119,12 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 ### Stage 7 — Output and File Formats
 - [ ] Exporters must read curves through `nodesToSegments()` (nodes with kind 0 corner / 1 smooth, `ring.k`); JONV writes smooth nodes with opcodes 0x18 / 0x19 and raises the version byte to 2 only when a file has one (spec v1.7). SVG: emit cubic `C` segments from the same utility. Added with the Curves builds.
 - [x] Preview: vector only, background toggle black/white/checker (Sec 9) (7A)
-- [ ] Zone 1: Save Project / Load Project (JONP), visually distinct (Sec 9)
+- [x] Zone 1: Save Project / Load Project (JONP), visually distinct (Sec 9) (7C2)
 - [x] Zone 2: SVG export (Sec 9) (7A)
 - [x] SVG export options (7A) (not in the spec; from the VTracer workflow): coordinates rounded to 1 decimal by default (matches the JONV Int16 x10 precision; 2 decimals as the finer choice); optional square viewBox for icons and die faces, made by shifting the viewBox origin (x0 = -(side - width) / 2, y0 = -(side - height) / 2) so no path data is touched.
 - [x] Zone 2: PNG export with resolution chooser (1x-4x, custom width, live output size, Confirm) (Sec 9)
 - [x] Zone 2: JONV export (Sec 9) (7C1)
-- [ ] JONP encoder/decoder with optional image flag (Sec 10)
+- [x] JONP encoder/decoder with optional image flag (Sec 10) (7C2; body layout differs from Sec 10, see Needs Decision)
 - [x] JONV encoder (Sec 10) (7C1; the decoder is a scratch test only)
 - [x] Int16 ×10 coordinate encoding, 3-byte RGB colors (Sec 10) (7C1)
 - [ ] Full opcode table 0x01-0x17 and 0xFF (Sec 10)
@@ -145,6 +134,8 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [ ] Open-path guard: force fill off on any part whose rings are all open, in `afterModel` / `restoreParts`, so a missed code path can never show a fill. Plus a scratch regression test that runs every operation on an open part. (Overrides a deliberate filled arc; needs an explicit exception if that is ever wanted.)
 
 ### Needs Decision (logged inconsistencies, not fixed)
+- [ ] JONP as built (7C2) keeps the Sec 10 header (magic, version, canvas size, image flag, image) but stores the working state as a JSON body plus one binary block of typed arrays, not as draw-code opcodes. Raw image bytes, not base64. Decide: update Sec 10 to match, or rebuild the body as opcodes (only needed if the game engine must read JONP; JONV is its file).
+- [ ] JONV canvas size is a plain Int16 (not x10) as of 7C2; Sec 10 says "Int16, canvas width", so no spec change needed, but the 7C1 build wrote it x10 (v0.26, never shipped).
 - [ ] Doc has no Section 11 (numbering jumps 10 to 12)
 - [ ] Header says v1.6; Sec 16 says locked as of v1.5
 - [ ] Symmetry: Sec 8 allows a specific non-orthogonal angle; Sec 13 says no free-angle mode and a fixed 44° snap
@@ -173,8 +164,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 26. Curves C3 — curve editing in Point Edit (v0.22)
-`index.html`: Point Edit gets **Move** (drag moves the selected points, one undo step, 8 px dead zone, second finger cancels), **Add Node** (tap on the outline inserts and selects a node; smooth only if both neighbours are), **Smooth** / **Corner** (set the kind of selected points, selection kept). `peSetKind()`, `peAddNode()`, `peMvBegin/Move/End()`, `normK()`; Delete and Simplify carry node kinds; `drawPe()` draws smooth nodes round, corners square. Point Edit had no dragging before, so Move is new. Not done: mirror of a smooth shape (no mirror-existing-part yet; drawn shapes are corners). Worked? Yes, 0 JS errors.
 
 ### 27. Stage 7A — Output preview and SVG export (v0.23)
 `index.html`: `drawParts(preview)` (no editing overlays), Output tab draws the parts only, clipped to the frame, no source image; `buildSvg()` / `svgRingsD()` / `svgNum()` / `xmlEsc()` (one `<g>` per group, one `<path>` per part, `L` and `C` from `nodesToSegments()`, open rings without `Z` or fill, hidden `vt-reference` group with reference points and the axis), `exportParts()`, `downloadText()`, Export zone on the Output tab (Export SVG, Decimals 1 / 2, Square viewBox). Hunter curve trace: 398 KB, 16 paths; renders within 0.12 mean difference of the preview. Not done: Open-path guard in `afterModel`, reference points in PNG, JONP, JONV (later 7 items). Worked? Yes, 0 JS errors.
@@ -187,3 +176,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 30. Stage 7C1 — JONV export (v0.26)
 `index.html`: Export JONV button, `jonWriter()` (shared byte writer: Int16 x10, null-terminated and length-byte strings, RGB), `buildJonv()` (header, ref points, optional `setMirrorAxis`, groups and parts as draw codes; version 2 only with smooth nodes; clamped points counted). Scratch decoder round trips the hunter (nodes, smooth kinds equal the model; re-drawn file matches the preview). Notes: stroke width is a whole number (1 byte); holes use even-odd. Worked? Yes, 0 JS errors.
+
+### 31. Stage 7C2 — JONP project file, Save Project / Load Project (v0.27)
+`index.html`: Save Project (Include source image? Yes / No) and Load Project in the Save zone; `snapObject()` (shared with the snapshot store), `buildJonp()`, `parseJonp()`, `jonpPack()` / `jonpUnpack()` (typed arrays in one block, shared arrays stored once), `jonpLoad()` (replace prompt when dirty, gray stand-in without an image). Fixes from my own earlier builds: the file-name stamp in 7A to 7C1 shadowed the project-name `fmtStamp(ms)` (now `fileStamp()`), and JONV canvas size is a plain Int16. Hunter project: 2.3 MB with image, 350 KB without. Worked? Yes, 0 JS errors.
