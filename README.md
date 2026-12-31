@@ -4,7 +4,7 @@ App to Trace images to Vectors
 ## Build Queue
 
 ### Load tab: Remove background and Edge trim
-**Status:** Not yet authorized. **Target version:** v0.23.
+**Status:** Not yet authorized. **Target version:** v0.24.
 **Why:** the trace never matches pixels with alpha under 128, so a mask that sets alpha to 0 in `getRaster()` keeps the background out of Auto Pick, tap sampling and every trace with no other changes. Interior whites (teeth, wing cut-outs) are kept because only background connected to the frame edge is removed. Source: the VTracer workflow notes in the Planner (Stage 4).
 - **Remove background** switch on the Load tab, next to rotate, flip and scale. **Off by default.** Below it, only while on: a **Tolerance** slider with a number box (same 0-100 scale and matcher as color sampling), a **Edge trim** slider with a number box (0-5 px, default 1), a background swatch with its hex, a **Pick background** button and an **Auto** button.
 - **The flood:** starts from every pixel on the frame border and spreads (4-connected) through pixels that are transparent (alpha under 128, i.e. outside the image) or match the background color within Tolerance. Everything it reaches becomes alpha 0 in the raster. Interior pixels it cannot reach stay. Uses the existing `makeMatcher()` with the background color as the seed. *(Added by Claude: passing through transparent pixels, so an inset image still works. Change before authorizing if wanted.)*
@@ -17,21 +17,6 @@ App to Trace images to Vectors
 - **Risk:** the mask changes the raster every trace reads, so a bug here affects all tracing; the switch-off byte comparison and the trace stack are the guard.
 
 
-### Stage 7A: Output tab preview and SVG export
-**Status:** Not yet authorized. **Target version:** v0.24 (after Remove background, v0.23; swap the two if you want exports first). Spec: Sec 9 (preview, Zone 2 SVG), Sec 8 and Sec 10 (reference points in every export). 7B (PNG) and 7C (JONP and JONV, Zone 1 Save and Load Project) follow; the Stage 7 Planner items stay open until built.
-**Why first:** nothing leaves the app yet, and SVG is the first real test of curves: it reads nodes through `nodesToSegments()` and writes cubic `C` segments.
-- **Preview (Sec 9):** on the Output tab the canvas shows the finished vector only: every visible part in model order (back to front) with its fill, stroke and opacity, clipped to the canvas frame. No source image, no trace overlay, no selection outline, no point dots, no symmetry axis or reference points. Pan and pinch zoom work as elsewhere. Background toggle black / white / checker: the existing background-cycle button already does exactly this (it cycles `settings.canvasBg`), so it is reused and nothing new is added. *(Added by Claude: reuse, not a second toggle. Change before authorizing if wanted.)* Implemented by giving `drawParts()` a preview flag that skips the editing overlays.
-- **Output tab layout:** the existing "Save now" stays as it is for now, under a small "Save" label; below it a divider and a labeled **Export** zone (Zone 2) with the SVG button. A labeled divider keeps "continue later" and "finished deliverable" visually apart (Sec 9). Zone 1's Save/Load Project file buttons arrive in 7C; PNG and JONV buttons arrive in 7B and 7C (no disabled stubs).
-- **SVG export button:** disabled with the hint "Nothing to export yet. Run a trace or draw a shape." when there are no visible parts. Otherwise builds the file and downloads it as `VectorTrace-YYYYMMDD-HHMM.svg` (local time) through a Blob and a temporary link. Then a status line: file name, size, number of paths.
-- **Two options above the button** (both from the Planner, saved with the settings of the session only, not the project): **Decimals** segmented 1 (default) / 2; **Square viewBox** checkbox (off by default).
-- **File contents:** `<svg xmlns width height viewBox>`; viewBox is the canvas frame, which is centered on 0,0, so it is `-W/2 -H/2 W H` and no path data is rewritten; with Square viewBox on, side = the longer of W and H and the viewBox is `-side/2 -side/2 side side`, so the art stays centered with padding on the short side (still no path data touched). width and height attributes are the canvas size. One `<g>` per group, in order (`data-name` holds the group name, escaped); one `<path>` per part (`data-name` = part name, escaped). Path data: per ring `M`, then `L` for straight segments and `C` for curved ones (from `nodesToSegments()`), then `Z` unless the ring is open. Numbers rounded to the chosen decimals, trailing zeros trimmed. `fill-rule="evenodd"` (holes are rings, same as the canvas). Fill color, or `fill="none"` when Fill is off; stroke color, `stroke-width` and `stroke-linejoin="round"` only when Stroke is on; `opacity` only when under 100%. Hidden parts are skipped, locked parts are exported. Empty groups are skipped.
-- **Open paths (Planner):** a ring with `open` has no `Z` and the part gets `fill="none"`, so a Line never shows a fill.
-- **Reference points and axis (Sec 8, 10):** written as one hidden group at the end, `<g id="vt-reference" display="none">`: two `<circle>` elements (`data-name`, `data-visible`, position resolved from the default when never moved) and, only when symmetry is on, a `<line id="vt-axis">` through the axis. Hidden so the artwork is unchanged; design tools keep the data. *(Added by Claude. Change before authorizing if wanted.)*
-- **No fonts, no gradients, no image** (S2, S3 are set aside), no CSS classes, no scripts: plain presentation attributes so every importer reads it.
-- **Escaping:** `& < > " '` in names; control characters stripped.
-- **Check list:** a drawn polygon, an open Line, an ellipse and a curve-traced part all export; open the file in Chromium and compare its render with the Output preview pixel by pixel (screenshot diff, expect no visible difference); curves present as `C` segments for a smooth ring and absent for an all-corner ring; Fill off and Stroke only; opacity; hidden part skipped; hole ring cuts out; names with `& " <`; 1 and 2 decimals (file size drops with 1); Square viewBox on a 424x632 canvas gives a 632x632 viewBox with the art centered; reference points present, hidden, with defaults when unmoved; axis only when symmetry is on; empty project shows the hint and the button is disabled; the hunter curve trace exports in under 2 s and under 1 MB; file validates as XML (parse with DOMParser, 0 errors); Output tab preview has no overlays even with a part selected in Point Edit; background toggle works on Output; layouts 390x844 and 360x640 (Output panel scrolls, buttons 44 px); old checks pass; 0 JS errors.
-- **Android note (not part of 7A):** a Blob download link works in Chrome and a TWA; inside a Capacitor WebView it needs the Filesystem and Share plugins at wrap time. Logged in the Planner for the wrapping stage.
-- **Risk:** low for existing features (new code, one flag on `drawParts()`); the preview flag must not leak into the editing views, so the check list includes a selected part in Point Edit.
 
 ## Build Planner
 
@@ -146,10 +131,10 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 ### Stage 7 — Output and File Formats
 - [ ] Exporters must read curves through `nodesToSegments()` (nodes with kind 0 corner / 1 smooth, `ring.k`); JONV writes smooth nodes with opcodes 0x18 / 0x19 and raises the version byte to 2 only when a file has one (spec v1.7). SVG: emit cubic `C` segments from the same utility. Added with the Curves builds.
-- [ ] Preview: vector only, background toggle black/white/checker (Sec 9)
+- [x] Preview: vector only, background toggle black/white/checker (Sec 9) (7A)
 - [ ] Zone 1: Save Project / Load Project (JONP), visually distinct (Sec 9)
-- [ ] Zone 2: SVG export (Sec 9)
-- [ ] SVG export options (not in the spec; from the VTracer workflow): coordinates rounded to 1 decimal by default (matches the JONV Int16 x10 precision; 2 decimals as the finer choice); optional square viewBox for icons and die faces, made by shifting the viewBox origin (x0 = -(side - width) / 2, y0 = -(side - height) / 2) so no path data is touched.
+- [x] Zone 2: SVG export (Sec 9) (7A)
+- [x] SVG export options (7A) (not in the spec; from the VTracer workflow): coordinates rounded to 1 decimal by default (matches the JONV Int16 x10 precision; 2 decimals as the finer choice); optional square viewBox for icons and die faces, made by shifting the viewBox origin (x0 = -(side - width) / 2, y0 = -(side - height) / 2) so no path data is touched.
 - [ ] Zone 2: PNG export with resolution chooser (1x-4x, custom width, live output size, Confirm) (Sec 9)
 - [ ] Zone 2: JONV export (Sec 9)
 - [ ] JONP encoder/decoder with optional image flag (Sec 10)
@@ -187,9 +172,6 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
-### 22. Stage 6B — Fine Edit: symmetry and reference points (v0.18)
-`index.html`: `symAxis` (centerline point + 0/90 orientation, mode from Settings), `symMirrorPt` / `symPolygon` / `drawComplete()` (polygon = one outline; Rectangle, Ellipse, Line also commit a "... mirror" part), `drawPreview()` / `drawPreviewOne()` (live mirror), axis dots with `axBegin` / `axMove` / `axEnd` (move, turn with 44 degree snap, one undo step per drag), `refPts` (Point A / Point B), Symmetry and Reference strip buttons with panels, `fitStrip()` (strip buttons the sheet or context bar would cover are tucked away), snapshot fields `sym`, `refs`. Worked? Yes, 0 JS errors; 6B 63/63; 5C, scale, 4B, P19, P21, trace pass; 5A, 5B, 6A, P22 fail only old-behavior checks. *(Added by Claude: reference points start hidden; the Layers button sits before Symmetry; on a 360x640 screen the Settings button hides under the sheet (it stays in the top bar); a number box that is unchanged adds no undo step.)*
-
 ### 23. Curves C1 — auto-handle nodes and curve drawing (v0.19)
 `index.html`: `nodesToSegments()` (ring + optional `k` node kinds > line or cubic segments, Catmull-Rom handles), `ringToPath()` (all-corner rings use the old lineTo calls), `partPath()` / `partBox()` (box includes handles), `mapRings()` / `pinchMove()` carry `k`, `serializeParts()` / `restoreParts()` save and validate `k`. `VectorTrace_ProjectDefinition.md` v1.7: JONV opcodes 0x18 / 0x19, Smooth Nodes section. Nothing creates smooth nodes yet (C2 and C3). Worked? Yes, 0 JS errors.
 
@@ -201,3 +183,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 26. Curves C3 — curve editing in Point Edit (v0.22)
 `index.html`: Point Edit gets **Move** (drag moves the selected points, one undo step, 8 px dead zone, second finger cancels), **Add Node** (tap on the outline inserts and selects a node; smooth only if both neighbours are), **Smooth** / **Corner** (set the kind of selected points, selection kept). `peSetKind()`, `peAddNode()`, `peMvBegin/Move/End()`, `normK()`; Delete and Simplify carry node kinds; `drawPe()` draws smooth nodes round, corners square. Point Edit had no dragging before, so Move is new. Not done: mirror of a smooth shape (no mirror-existing-part yet; drawn shapes are corners). Worked? Yes, 0 JS errors.
+
+### 27. Stage 7A — Output preview and SVG export (v0.23)
+`index.html`: `drawParts(preview)` (no editing overlays), Output tab draws the parts only, clipped to the frame, no source image; `buildSvg()` / `svgRingsD()` / `svgNum()` / `xmlEsc()` (one `<g>` per group, one `<path>` per part, `L` and `C` from `nodesToSegments()`, open rings without `Z` or fill, hidden `vt-reference` group with reference points and the axis), `exportParts()`, `downloadText()`, Export zone on the Output tab (Export SVG, Decimals 1 / 2, Square viewBox). Hunter curve trace: 398 KB, 16 paths; renders within 0.12 mean difference of the preview. Not done: Open-path guard in `afterModel`, reference points in PNG, JONP, JONV (later 7 items). Worked? Yes, 0 JS errors.

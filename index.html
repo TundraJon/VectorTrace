@@ -304,6 +304,8 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 /* ---------- Output tab: manual save (Stage 2) ---------- */
 .output-controls{display:flex;flex-direction:column;gap:var(--vt-space-2);margin-top:var(--vt-space-3)}
 .output-controls[hidden]{display:none}
+.out-label{font:600 12px var(--vt-font-ui);color:var(--vt-ink-muted);text-transform:uppercase;letter-spacing:.06em}
+.out-split{margin-top:var(--vt-space-3);padding-top:var(--vt-space-3);border-top:1px solid var(--vt-border)} /* 7A: Save (continue later) and Export (finished file) stay visibly apart */
 .save-status{min-height:1.4em}
 .save-status.err{color:#C0392B}
 
@@ -546,8 +548,14 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
     </div>
   </div>
   <div class="output-controls" id="output-controls" hidden>
+    <div class="out-label">Save</div>
     <button class="btn btn-primary hit" id="btn-save-now" disabled>Save now</button>
     <div class="sub save-status" id="save-status" role="status"></div>
+    <div class="out-label out-split">Export</div>
+    <button class="btn hit" id="btn-export-svg" disabled>Export SVG</button>
+    <div class="sub save-status" id="export-status" role="status"></div>
+    <div id="export-opts"></div>
+    <label class="chk hit-pad"><input type="checkbox" id="chk-square"><span>Square viewBox</span></label>
   </div>
   <div class="trace-controls" id="trace-controls" hidden>
     <div class="subtabs" id="subtabs" role="tablist">
@@ -639,7 +647,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.22';
+const APP_VERSION = 'v0.23';
 
 /* =====================================================================================
    State
@@ -859,7 +867,7 @@ function render() {
   ctx.scale(view.fx, view.fy); /* flip about the image center (the frame below is symmetric, so unaffected) */
   ctx.scale(imgScale, imgScale); /* image scale: the frame below is drawn after setTransform again, so it never scales */
   ctx.imageSmoothingQuality = 'high';
-  ctx.drawImage(srcImg, -srcImg.naturalWidth / 2, -srcImg.naturalHeight / 2);
+  if (currentTab !== 3) ctx.drawImage(srcImg, -srcImg.naturalWidth / 2, -srcImg.naturalHeight / 2); /* 7A: the Output preview shows the vector only */
   /* Canvas frame (corrected in 4A): the output canvas rectangle, centered on the image center. It pans and zooms with the
      image but stays LEVEL on screen while the image rotates or flips beneath it, so straightening a crooked scan changes
      what the frame holds (Stage 4A samples exactly the frame). The line stays 2 screen px wide. */
@@ -884,6 +892,7 @@ function render() {
   }
   if (currentTab === 1 && subTab === 2 && trace.layers.length) drawTrace();
   if (currentTab === 2) drawParts();
+  else if (currentTab === 3) { ctx.save(); ctx.beginPath(); ctx.rect(-appState.canvasW / 2, -appState.canvasH / 2, appState.canvasW, appState.canvasH); ctx.clip(); drawParts(true); ctx.restore(); } /* 7A: clipped to the frame, like the export */
   if (!frameColor) frameColor = getComputedStyle(root).getPropertyValue('--vt-canvas-path-stroke').trim() || '#0055D4';
   ctx.strokeStyle = frameColor;
   ctx.lineWidth = 2 / view.scale;
@@ -1048,7 +1057,7 @@ const TABS = [
   { title: 'Load', text: '' }, /* the Load tab shows controls instead of text */
   { title: 'Auto Trace', text: '' }, /* the Auto Trace tab shows its sub-tabs instead of text */
   { title: 'Fine Edit', text: 'Manual point editing and shape management. Arrives in Stages 5 and 6.' },
-  { title: 'Output', text: 'Export and save options. Arrives in Stage 7.' }
+  { title: 'Output', text: '' } /* the Output tab shows its own controls */
 ];
 const tabButtons = Array.prototype.slice.call(document.querySelectorAll('#tabs .tab'));
 
@@ -1063,6 +1072,7 @@ function selectTab(i) {
   sheet.classList.toggle('xtall', i === 1 && subTab === 1);
   document.getElementById('btn-load-image').hidden = i !== 0;
   document.getElementById('output-controls').hidden = i !== 3;
+  if (i === 3 && typeof syncExportUi === 'function') syncExportUi();
   document.getElementById('trace-controls').hidden = i !== 1;
   currentTab = i;
   toolstrip.classList.toggle('show', i === 2);
@@ -3288,7 +3298,7 @@ function afterModel() {
   const sp = selPart();
   appState.layers = count; appState.ptsTotal = total; appState.ptsSelected = sp ? partPoints(sp) : null;
   if (pe.on && sp) { peEnsure(sp); appState.ptsSelected = pe.nsel; } /* 5C: in point mode the strip counts selected points */
-  updateStats(); updateFineText(); renderLayers(); syncCtx(); render();
+  updateStats(); updateFineText(); renderLayers(); syncCtx(); syncExportUi(); render();
 }
 function updateFineText() {
   if (currentTab !== 2) return;
@@ -3300,7 +3310,7 @@ function updateFineText() {
 function setSel(id) { if (id && drawTool) drawStop(); model.sel = id; afterModel(); const row = lpList.querySelector('.lp-row.sel'); if (row && model.panelOpen) row.scrollIntoView({ block: 'nearest' }); }
 
 /* ---------- Drawing ---------- */
-function drawParts() {
+function drawParts(preview) { /* 7A: preview = the finished vector only, none of the editing overlays */
   model.groups.forEach(function (g) {
     g.parts.forEach(function (p) {
       if (!p.visible) return;
@@ -3311,15 +3321,14 @@ function drawParts() {
     });
   });
   ctx.globalAlpha = 1;
-  const sp = selPart();
+  const sp = preview ? null : selPart();
   if (sp && sp.visible) {
     if (!frameColor) frameColor = getComputedStyle(root).getPropertyValue('--vt-canvas-path-stroke').trim() || '#0055D4';
     ctx.strokeStyle = frameColor; ctx.lineWidth = 3 / view.scale; ctx.lineJoin = 'round';
     ctx.stroke(partPath(sp));
     if (pe.on) drawPe(sp);
   }
-  if (drawTool) drawPreview();
-  drawSym(); drawRefs();
+  if (!preview) { if (drawTool) drawPreview(); drawSym(); drawRefs(); }
 }
 
 /* ---------- Tap selection: frontmost visible, unlocked part whose fill holds the tap, or whose edge is within TAP_TOLERANCE_PX ---------- */
@@ -4553,6 +4562,89 @@ function restoreParts(o) {
     afterModel();
   } else rebuildParts();
 }
+
+/* =====================================================================================
+   Stage 7A: SVG export (Sec 9, Zone 2)
+   buildSvg() writes the finished vector from the Fine Edit parts: one <g> per group, one <path> per part, all in the frame's own coordinates (the frame is
+   centered on 0,0, so the viewBox is simply the frame and no path data is touched). Curves go through nodesToSegments(), the same function the canvas uses,
+   so the file and the Output preview cannot disagree. Plain presentation attributes only: no CSS, no scripts, no fonts, no gradients.
+   ===================================================================================== */
+const expOpts = { dec: 1, square: false };
+function xmlEsc(t) { return String(t).replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&apos;'); }
+/* Number to text at the chosen decimals, trailing zeros and "-0" trimmed. */
+function svgNum(v, dec) { const t = (+v.toFixed(dec)).toString(); return t === '-0' ? '0' : t; }
+/* The path data of some rings: M, then L for straight segments and C for curved ones, then Z unless the ring is open. */
+function svgRingsD(rings, dec) {
+  const n = function (v) { return svgNum(v, dec); };
+  let d = '';
+  rings.forEach(function (r) {
+    const q = r.p;
+    if (q.length < 4) return;
+    d += 'M' + n(q[0]) + ' ' + n(q[1]);
+    if (!r.k) { for (let i = 2; i < q.length; i += 2) d += 'L' + n(q[i]) + ' ' + n(q[i + 1]); }
+    else {
+      const sg = nodesToSegments(r);
+      for (let i = 0; i < sg.length; i += 8) {
+        if (sg[i + 2] === sg[i] && sg[i + 3] === sg[i + 1] && sg[i + 4] === sg[i + 6] && sg[i + 5] === sg[i + 7]) d += 'L' + n(sg[i + 6]) + ' ' + n(sg[i + 7]);
+        else d += 'C' + n(sg[i + 2]) + ' ' + n(sg[i + 3]) + ' ' + n(sg[i + 4]) + ' ' + n(sg[i + 5]) + ' ' + n(sg[i + 6]) + ' ' + n(sg[i + 7]);
+      }
+    }
+    if (!r.open) d += 'Z';
+  });
+  return d;
+}
+function exportParts() { /* visible parts that have geometry, in group order */
+  const out = [];
+  model.groups.forEach(function (g) { const ps = g.parts.filter(function (p) { return p.visible && p.rings.length; }); if (ps.length) out.push({ g: g, parts: ps }); });
+  return out;
+}
+function buildSvg(dec, square) {
+  const W = appState.canvasW, H = appState.canvasH, side = Math.max(W, H), vw = square ? side : W, vh = square ? side : H, n = function (v) { return svgNum(v, dec); };
+  const out = ['<svg xmlns="http://www.w3.org/2000/svg" width="' + n(vw) + '" height="' + n(vh) + '" viewBox="' + n(-vw / 2) + ' ' + n(-vh / 2) + ' ' + n(vw) + ' ' + n(vh) + '">'];
+  let paths = 0;
+  exportParts().forEach(function (e) {
+    out.push('<g data-name="' + xmlEsc(e.g.name) + '">');
+    e.parts.forEach(function (p) {
+      const closed = p.rings.filter(function (r) { return !r.open; }), open = p.rings.filter(function (r) { return r.open; });
+      const op = p.opacity < 100 ? ' opacity="' + svgNum(p.opacity / 100, 2) + '"' : '';
+      const stroke = p.stroke.on ? ' stroke="' + p.stroke.color + '" stroke-width="' + n(p.stroke.width) + '" stroke-linejoin="round"' : '';
+      if (closed.length) { out.push('<path data-name="' + xmlEsc(p.name) + '" fill="' + (p.fill.on ? p.fill.color : 'none') + '" fill-rule="evenodd"' + stroke + op + ' d="' + svgRingsD(closed, dec) + '"/>'); paths++; }
+      if (open.length && p.stroke.on) { out.push('<path data-name="' + xmlEsc(p.name) + '" fill="none"' + stroke + op + ' d="' + svgRingsD(open, dec) + '"/>'); paths++; } /* a Line never gets a fill */
+    });
+    out.push('</g>');
+  });
+  /* Reference points (Sec 8, 10) and the symmetry axis travel with the file as hidden data: the artwork is unchanged. */
+  out.push('<g id="vt-reference" display="none">');
+  refPts.forEach(function (r, i) { const pos = refPos(i); out.push('<circle id="vt-point-' + (i ? 'b' : 'a') + '" data-name="' + xmlEsc(r.name) + '" data-visible="' + (r.vis ? 1 : 0) + '" cx="' + n(pos.x) + '" cy="' + n(pos.y) + '" r="2"/>'); });
+  if (symAxis.on) { const a = symAxis.ang * Math.PI / 180, dx = Math.cos(a) * side, dy = Math.sin(a) * side; out.push('<line id="vt-axis" x1="' + n(symAxis.cx - dx) + '" y1="' + n(symAxis.cy - dy) + '" x2="' + n(symAxis.cx + dx) + '" y2="' + n(symAxis.cy + dy) + '"/>'); }
+  out.push('</g>', '</svg>');
+  return { text: out.join('\n'), paths: paths };
+}
+const expBtn = document.getElementById('btn-export-svg'), expStatus = document.getElementById('export-status');
+function syncExportUi() {
+  const has = exportParts().length > 0;
+  expBtn.disabled = !has;
+  if (!has) { expStatus.classList.remove('err'); expStatus.textContent = 'Nothing to export yet. Run a trace or draw a shape.'; }
+  else if (expStatus.textContent.indexOf('Nothing to export') === 0) expStatus.textContent = '';
+}
+function fmtStamp() { const d = new Date(), z = function (v) { return String(v).padStart(2, '0'); }; return d.getFullYear() + z(d.getMonth() + 1) + z(d.getDate()) + '-' + z(d.getHours()) + z(d.getMinutes()); }
+/* A Blob and a temporary link: works in Chrome and a TWA. A Capacitor WebView needs the Filesystem and Share plugins when the app is wrapped (Planner, Stage 7). */
+function downloadText(name, text, type) {
+  const url = URL.createObjectURL(new Blob([text], { type: type })), a = document.createElement('a');
+  a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
+}
+expBtn.addEventListener('click', function () {
+  expStatus.classList.remove('err');
+  try {
+    const res = buildSvg(expOpts.dec, expOpts.square), name = 'VectorTrace-' + fmtStamp() + '.svg', kb = res.text.length / 1024;
+    downloadText(name, res.text, 'image/svg+xml');
+    expStatus.textContent = name + ', ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB') + ', ' + res.paths.toLocaleString() + ' paths';
+  } catch (err) { expStatus.classList.add('err'); expStatus.textContent = 'Export failed: ' + (err && err.message ? err.message : 'unknown error'); }
+});
+const expDec = createSegmented({ label: 'Decimals', options: [{ value: '1', label: '1' }, { value: '2', label: '2' }], value: '1', onChange: function (v) { expOpts.dec = +v; } });
+document.getElementById('export-opts').appendChild(expDec.el);
+document.getElementById('chk-square').addEventListener('change', function (e) { expOpts.square = e.target.checked; });
 
 /* =====================================================================================
    Init
