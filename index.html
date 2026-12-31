@@ -637,7 +637,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.19';
+const APP_VERSION = 'v0.20';
 
 /* =====================================================================================
    State
@@ -4301,8 +4301,7 @@ function restoreParts(o) {
           for (let i = 0; i < f.length; i++) if (!isFinite(f[i])) return;
           total += f.length / 2;
           const ring = { h: r.h ? 1 : 0, open: r.open ? 1 : 0, p: f };
-          /* C1: node kinds; anything that is not one flag per point of 0/1 (or all zeros) is ignored, so old and damaged saves load as plain corners */
-          if (Array.isArray(r.k) && r.k.length === f.length / 2 && r.k.some(function (v) { return v === 1; })) ring.k = Uint8Array.from(r.k, function (v) { return v === 1 ? 1 : 0; });
+          if (r.k) ring.k = Uint8Array.from(r.k); /* C1: node kinds, plain copy */
           rings.push(ring);
         });
         if (!rings.length) return;

@@ -4,7 +4,7 @@ App to Trace images to Vectors
 ## Build Queue
 
 ### Load tab: Remove background and Edge trim
-**Status:** Not yet authorized. **Target version:** v0.20.
+**Status:** Not yet authorized. **Target version:** v0.21.
 **Why:** the trace never matches pixels with alpha under 128, so a mask that sets alpha to 0 in `getRaster()` keeps the background out of Auto Pick, tap sampling and every trace with no other changes. Interior whites (teeth, wing cut-outs) are kept because only background connected to the frame edge is removed. Source: the VTracer workflow notes in the Planner (Stage 4).
 - **Remove background** switch on the Load tab, next to rotate, flip and scale. **Off by default.** Below it, only while on: a **Tolerance** slider with a number box (same 0-100 scale and matcher as color sampling), a **Edge trim** slider with a number box (0-5 px, default 1), a background swatch with its hex, a **Pick background** button and an **Auto** button.
 - **The flood:** starts from every pixel on the frame border and spreads (4-connected) through pixels that are transparent (alpha under 128, i.e. outside the image) or match the background color within Tolerance. Everything it reaches becomes alpha 0 in the raster. Interior pixels it cannot reach stay. Uses the existing `makeMatcher()` with the background color as the seed. *(Added by Claude: passing through transparent pixels, so an inset image still works. Change before authorizing if wanted.)*
@@ -17,11 +17,11 @@ App to Trace images to Vectors
 - **Risk:** the mask changes the raster every trace reads, so a bug here affects all tracing; the switch-off byte comparison and the trace stack are the guard.
 
 ### Curves (C1 built; C2 and C3 queued): auto-handle nodes, curve fitting, curve editing
-**Status:** Not yet authorized. **Target versions:** C2 v0.21, C3 v0.22 (after the Remove background build, v0.20). C1 is built (v0.19). Source: Planner Stage 5 "Curve fitting" (hunter test: 48% of today's points with auto-handle nodes, much smoother look). Stage 7 exporters build on these.
+**Status:** Not yet authorized. **Target versions:** C2 v0.22, C3 v0.23 (after the Remove background build, v0.21). C1 is built (v0.19). Source: Planner Stage 5 "Curve fitting" (hunter test: 48% of today's points with auto-handle nodes, much smoother look). Stage 7 exporters build on these.
 **Decision (Jon):** auto-handle nodes. A node stores one point and a kind; handles are worked out, never stored.
 **Open risk to settle in C2 first:** the hunter picture used Schneider's own handles. Auto handles are a different curve, so the shape and the 48% must be re-measured with auto handles before the fitter is built on them. If it drifts, the fitter picks nodes directly against the auto-handle curve (more nodes, same method). *(Added by Claude.)*
 
-#### C2: Curve fitter and Auto Trace controls (v0.21)
+#### C2: Curve fitter and Auto Trace controls (v0.22)
 - **Step 0:** re-measure the hunter with auto handles (see Open risk). Report before building the rest.
 - **Fitter (plain JS, ours, ~200 lines):** raw outline > corner finder (turn of 55 degrees or more over about 3 px) > pin corners > smooth between corners (about 5 points) > node selection against the auto-handle curve, 1.2 px tolerance > nodes with kinds. Learn from ImageTracer.js (Unlicense) and `fit-curve` (MIT); write our own, no copied blocks. *(Added by Claude.)*
 - **Rules:** tiny regions (under Min region) stay as corner polygons so specks do not turn into ovals; a closed ring with no corner starts its seam at the sharpest point; every node is within the tolerance of the raw outline.
@@ -29,7 +29,7 @@ App to Trace images to Vectors
 - **Worker:** the fit runs in the trace worker with the main-thread fallback, like the rest of the trace.
 - **Check list:** hunter: node count at or under 55% of the polygon count, max deviation from the raw outline within 1.5 px (measured), side-by-side screenshot; circle test image: a handful of nodes; icon test image: corners stay sharp; Curves off = identical output to today; Out of date appears and clears; time on the hunter reported; old checks pass; 0 JS errors.
 
-#### C3: Curve editing in Point Edit (v0.22)
+#### C3: Curve editing in Point Edit (v0.23)
 - **Point Edit:** dragging a node re-derives its handles and its two neighbors' handles live. Per-node **Smooth / Corner** toggle in the context bar. Add node splits a segment at the tap and keeps the shape (new node smooth when both neighbors are smooth). Delete node keeps the neighbors' kinds.
 - **Other tools:** drawn shapes (polygon, rect, line) create corner nodes as today; Ellipse keeps its ellipse opcode and is untouched. Flip, scale, rotate, symmetry mirror and snap work on nodes and the utility. Hit-testing uses the curve, not the straight lines between nodes.
 - **Simplify Path:** on a curved ring it removes nodes the curve does not need (same tolerance meaning). Straight-line rings behave as today.
@@ -192,9 +192,6 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
-### 19. Load tab: image scale, independent of the canvas size
-`index.html`: `imgScale` (with `zoomBoth`), used by `render()`, `getRaster()` (cache key too), `screenToImage()` / `imageToScreen()`, `clampImgOff()`, `traceSig()` (only when not 100%), snapshots (`imgScale`, old ones load at 100%); slider + number (`loadUi.scale`, one undo step per drag), `fitBtn` (Fit to canvas), Match Image resets it, Load-tab pinch in `onTouchMove()` scales the image unless "Zoom canvas with image" is checked. Worked? Yes, 0 JS errors; scale 32/32; 4B 52/52, P19 48/48, P21 24/24, 5C 47/47, trace 15/15; 5A, 5B and P22 fail only their old-behavior checks (Eyedropper/Simplify were "disabled"; Load pinch zooms the view; Load panel fits without scrolling). *(Added by Claude: the Load panel now scrolls at 360x640; Fit clamps at 1%.)*
-
 ### 20. App version on screen (v0.16)
 `index.html`: `APP_VERSION` (the one place it is written), filled into every `[data-ver]`: splash top right, Projects screen top right, Settings header "Settings (v0.16)" in normal weight. Worked? Yes, 0 JS errors; checked at 360x640 and 390x844. Rule from now on: bump `APP_VERSION` by one every build (next: v0.17).
 
@@ -206,3 +203,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 23. Curves C1 — auto-handle nodes and curve drawing (v0.19)
 `index.html`: `nodesToSegments()` (ring + optional `k` node kinds > line or cubic segments, Catmull-Rom handles), `ringToPath()` (all-corner rings use the old lineTo calls), `partPath()` / `partBox()` (box includes handles), `mapRings()` / `pinchMove()` carry `k`, `serializeParts()` / `restoreParts()` save and validate `k`. `VectorTrace_ProjectDefinition.md` v1.7: JONV opcodes 0x18 / 0x19, Smooth Nodes section. Nothing creates smooth nodes yet (C2 and C3). Worked? Yes, 0 JS errors.
+
+### 24. Curves C1 cleanup: restore copies node kinds plainly (v0.20)
+`index.html`: `restoreParts()` copies `k` with no validation (Jon: nothing is released, no old or damaged saves to guard against). Worked? Yes, 0 JS errors.
