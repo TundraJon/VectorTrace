@@ -26,3 +26,6 @@
 
 ### 23. Curves C1 — auto-handle nodes and curve drawing (v0.19)
 `index.html`: `nodesToSegments()` (ring + optional `k` node kinds > line or cubic segments, Catmull-Rom handles), `ringToPath()` (all-corner rings use the old lineTo calls), `partPath()` / `partBox()` (box includes handles), `mapRings()` / `pinchMove()` carry `k`, `serializeParts()` / `restoreParts()` save and validate `k`. `VectorTrace_ProjectDefinition.md` v1.7: JONV opcodes 0x18 / 0x19, Smooth Nodes section. Nothing creates smooth nodes yet (C2 and C3). Worked? Yes, 0 JS errors.
+
+### 24. Curves C1 cleanup: restore copies node kinds plainly (v0.20)
+`index.html`: `restoreParts()` copies `k` with no validation (Jon: nothing is released, no old or damaged saves to guard against). Worked? Yes, 0 JS errors.

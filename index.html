@@ -557,6 +557,8 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
     <div class="sub save-status" id="save-status" role="status"></div>
     <div class="out-label out-split">Export</div>
     <button class="btn hit" id="btn-export-svg" disabled>Export SVG</button>
+    <button class="btn hit" id="btn-export-png" disabled>Export PNG</button>
+    <div id="png-host" class="bg-box" hidden></div>
     <div class="sub save-status" id="export-status" role="status"></div>
     <div id="export-opts"></div>
     <label class="chk hit-pad"><input type="checkbox" id="chk-square"><span>Square viewBox</span></label>
@@ -651,7 +653,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.24';
+const APP_VERSION = 'v0.25';
 
 /* =====================================================================================
    State
@@ -4767,10 +4769,10 @@ function buildSvg(dec, square) {
   out.push('</g>', '</svg>');
   return { text: out.join('\n'), paths: paths };
 }
-const expBtn = document.getElementById('btn-export-svg'), expStatus = document.getElementById('export-status');
+const pngBtn = document.getElementById('btn-export-png'), expBtn = document.getElementById('btn-export-svg'), expStatus = document.getElementById('export-status');
 function syncExportUi() {
   const has = exportParts().length > 0;
-  expBtn.disabled = !has;
+  expBtn.disabled = !has; pngBtn.disabled = !has; if (!has) pngClose();
   if (!has) { expStatus.classList.remove('err'); expStatus.textContent = 'Nothing to export yet. Run a trace or draw a shape.'; }
   else if (expStatus.textContent.indexOf('Nothing to export') === 0) expStatus.textContent = '';
 }
@@ -4781,6 +4783,65 @@ function downloadText(name, text, type) {
   a.href = url; a.download = name; document.body.appendChild(a); a.click(); document.body.removeChild(a);
   setTimeout(function () { URL.revokeObjectURL(url); }, 4000);
 }
+/* ---------- Stage 7B: PNG export. Draws the same SVG text the SVG export writes, so the two can never disagree. ---------- */
+const PNG_MIN_W = 16, PNG_MAX_W = 8192, PNG_MAX_PX = 16000000; /* 16 MP: Android WebView and iOS canvas limits */
+const pngOpt = { scale: 1, width: null, bg: 'transparent' }; /* width wins when the custom box was used last */
+const pngUi = {};
+function pngBase() { const side = Math.max(appState.canvasW, appState.canvasH); return expOpts.square ? { w: side, h: side } : { w: appState.canvasW, h: appState.canvasH }; }
+function pngDims() {
+  const b = pngBase(), w = pngOpt.width !== null ? pngOpt.width : Math.round(b.w * pngOpt.scale);
+  return { w: w, h: Math.max(1, Math.round(w * b.h / b.w)) };
+}
+function pngSync() {
+  const b = pngBase(), d = pngDims(), bad = d.w < PNG_MIN_W || d.w > PNG_MAX_W || d.w * d.h > PNG_MAX_PX;
+  pngUi.canvas.textContent = 'Canvas: ' + b.w + ' x ' + b.h;
+  pngUi.out.textContent = d.w * d.h > PNG_MAX_PX ? 'Too large: max 16 MP' : d.w < PNG_MIN_W || d.w > PNG_MAX_W ? 'Width must be ' + PNG_MIN_W + ' to ' + PNG_MAX_W : 'Output: ' + d.w + ' x ' + d.h + ' px';
+  pngUi.ok.disabled = bad;
+}
+function pngClose() { if (pngUi.box) pngUi.box.hidden = true; }
+function pngBlob(w, h) { /* the SVG drawn into an offscreen canvas, as a PNG blob */
+  const svg = buildSvg(expOpts.dec, expOpts.square).text, url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml' }));
+  return new Promise(function (resolve, reject) {
+    const im = new Image();
+    im.onload = function () {
+      URL.revokeObjectURL(url);
+      const c = document.createElement('canvas'); c.width = w; c.height = h;
+      const g = c.getContext('2d');
+      if (!g) { reject(new Error('canvas unavailable')); return; }
+      if (pngOpt.bg === 'white') { g.fillStyle = '#ffffff'; g.fillRect(0, 0, w, h); }
+      g.drawImage(im, 0, 0, w, h);
+      c.toBlob(function (b) { b ? resolve(b) : reject(new Error('could not make the PNG')); }, 'image/png');
+    };
+    im.onerror = function () { URL.revokeObjectURL(url); reject(new Error('could not draw the vector')); };
+    im.src = url;
+  });
+}
+(function buildPngUi() {
+  const box = pngUi.box = document.getElementById('png-host');
+  pngUi.canvas = document.createElement('div'); pngUi.canvas.className = 'sub';
+  pngUi.scale = createSegmented({ label: 'Scale', options: [{ value: '1', label: '1x' }, { value: '2', label: '2x' }, { value: '3', label: '3x' }, { value: '4', label: '4x' }], value: '1', onChange: function (v) { pngOpt.scale = +v; pngOpt.width = null; pngUi.wid.value = ''; pngSync(); } });
+  pngUi.wid = document.createElement('input'); pngUi.wid.type = 'number'; pngUi.wid.className = 'num'; pngUi.wid.inputMode = 'numeric'; pngUi.wid.min = PNG_MIN_W; pngUi.wid.max = PNG_MAX_W; pngUi.wid.step = 1; pngUi.wid.placeholder = 'Custom'; pngUi.wid.setAttribute('aria-label', 'Custom width in pixels');
+  const wrow = document.createElement('div'); wrow.className = 'load-row'; const wl = document.createElement('span'); wl.className = 'sub'; wl.textContent = 'Custom width (px)'; wrow.appendChild(wl); wrow.appendChild(pngUi.wid);
+  pngUi.wid.addEventListener('input', function () { const v = parseInt(pngUi.wid.value, 10); if (isFinite(v)) { pngOpt.width = v; pngUi.scale.set(''); } else { pngOpt.width = null; pngUi.scale.set(String(pngOpt.scale)); } pngSync(); });
+  pngUi.bg = createSegmented({ label: 'Background', options: [{ value: 'transparent', label: 'Transparent' }, { value: 'white', label: 'White' }], value: 'transparent', onChange: function (v) { pngOpt.bg = v; } });
+  pngUi.out = document.createElement('div'); pngUi.out.className = 'sub'; pngUi.out.setAttribute('role', 'status');
+  const row = document.createElement('div'); row.className = 'load-row';
+  const cancel = document.createElement('button'); cancel.type = 'button'; cancel.className = 'btn hit'; cancel.textContent = 'Cancel';
+  pngUi.ok = document.createElement('button'); pngUi.ok.type = 'button'; pngUi.ok.className = 'btn btn-primary hit'; pngUi.ok.id = 'btn-png-ok'; pngUi.ok.textContent = 'Confirm';
+  row.appendChild(cancel); row.appendChild(pngUi.ok);
+  [pngUi.canvas, pngUi.scale.el, wrow, pngUi.bg.el, pngUi.out, row].forEach(function (n) { box.appendChild(n); });
+  cancel.addEventListener('click', pngClose);
+  pngBtn.addEventListener('click', function () { expStatus.classList.remove('err'); pngSync(); box.hidden = false; });
+  document.getElementById('chk-square').addEventListener('change', function () { pngSync(); }); /* the square choice changes the size */
+  pngUi.ok.addEventListener('click', function () {
+    const d = pngDims(); pngUi.ok.disabled = true; expStatus.classList.remove('err');
+    pngBlob(d.w, d.h).then(function (blob) {
+      const name = 'VectorTrace-' + fmtStamp() + '.png', kb = blob.size / 1024;
+      downloadText(name, blob, 'image/png'); pngClose();
+      expStatus.textContent = name + ', ' + (kb >= 1024 ? (kb / 1024).toFixed(1) + ' MB' : Math.max(1, Math.round(kb)) + ' KB') + ', ' + d.w + ' x ' + d.h;
+    }).catch(function (err) { expStatus.classList.add('err'); expStatus.textContent = 'Export failed: ' + (err && err.message ? err.message : 'unknown error'); }).then(function () { pngSync(); });
+  });
+})();
 expBtn.addEventListener('click', function () {
   expStatus.classList.remove('err');
   try {
