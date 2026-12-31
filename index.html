@@ -660,7 +660,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.27';
+const APP_VERSION = 'v0.28';
 
 /* =====================================================================================
    State
@@ -4854,6 +4854,7 @@ function pngBlob(w, h) { /* the SVG drawn into an offscreen canvas, as a PNG blo
 })();
 /* ---------- Stage 7C1: JONV export (Sec 10). jonWriter() is the shared byte writer; JONP reuses it. ---------- */
 const OP = { beginPath: 0x01, moveTo: 0x02, lineTo: 0x03, closePath: 0x04, stroke: 0x05, fill: 0x06, setLineWidth: 0x07, setStrokeColor: 0x08, setFillColor: 0x09, setOpacity: 0x0E, beginGroup: 0x0F, endGroup: 0x10, refPointA: 0x11, refPointB: 0x12, setFillOff: 0x15, setStrokeOff: 0x16, setMirrorAxis: 0x17, moveToSmooth: 0x18, smoothTo: 0x19, endOfFile: 0xFF };
+const JF = new DataView(new ArrayBuffer(4));
 function jonWriter() {
   const a = [], w = { clamped: 0 };
   w.u8 = function (v) { a.push(v & 255); };
@@ -4862,6 +4863,7 @@ function jonWriter() {
     if (n > 32767) { n = 32767; w.clamped++; } else if (n < -32768) { n = -32768; w.clamped++; }
     a.push(n & 255, (n >> 8) & 255);
   };
+  w.f32 = function (v) { JF.setFloat32(0, v, true); a.push(JF.getUint8(0), JF.getUint8(1), JF.getUint8(2), JF.getUint8(3)); }; /* exact floats, for the project file */
   w.s16 = function (v) { a.push(v & 255, (v >> 8) & 255); }; /* plain Int16, for sizes */
   w.bytes = function (b) { for (let i = 0; i < b.length; i++) a.push(b[i]); };
   w.str0 = function (t) { const b = new TextEncoder().encode(String(t)); for (let i = 0; i < b.length; i++) if (b[i]) a.push(b[i]); a.push(0); }; /* null terminated */
@@ -4924,7 +4926,7 @@ jonvBtn.addEventListener('click', function () {
 });
 /* ---------- Stage 7C2: JONP project file (Sec 10, Zone 1). Header per Sec 10, then the working state: a JSON body plus one binary
    block holding every typed array (ring points, node kinds, masks), stored once even when a trace and a part share it. ---------- */
-const JONP_VERSION = 1, JONP_TYPES = { f32: Float32Array, u8: Uint8Array, c8: Uint8ClampedArray, i32: Int32Array, u32: Uint32Array, u16: Uint16Array, f64: Float64Array };
+const JONP_VERSION = 2, JONP_TYPES = { f32: Float32Array, u8: Uint8Array, c8: Uint8ClampedArray, i32: Int32Array, u32: Uint32Array, u16: Uint16Array, f64: Float64Array };
 function jonpPack(v, blob, seen) { /* typed arrays -> { $t, o (byte offset in the block), n }; everything else as plain JSON */
   if (v === null || typeof v !== 'object') return v;
   if (ArrayBuffer.isView(v)) {
@@ -4954,24 +4956,89 @@ function jonpUnpack(v, blob, cache) {
   Object.keys(v).forEach(function (k) { out[k] = jonpUnpack(v[k], blob, cache); });
   return out;
 }
+const JONP_PART = 0x20, JONP_RING = 0x22; /* JONP-only records: a part's properties, and a ring's hole flag */
+function jonpPartsOut(w, parts) { /* groups and parts as draw codes; the shapes use the JONV opcodes with Float32 coordinates (exact round trip) */
+  const pt = function (op, x, y) { w.u8(op); w.f32(x); w.f32(y); };
+  parts.groups.forEach(function (g) {
+    w.u8(OP.beginGroup); w.strL(g.name); w.str0(g.id); w.u8(g.collapsed ? 1 : 0);
+    g.parts.forEach(function (p) {
+      w.u8(JONP_PART); w.str0(p.id); w.str0(p.name); w.u8(p.type === 'drawn' ? 1 : 0);
+      w.u8((p.visible ? 1 : 0) | (p.locked ? 2 : 0) | (p.fill.on ? 4 : 0) | (p.stroke.on ? 8 : 0) | (p.match ? 16 : 0));
+      w.rgb(p.fill.color); w.rgb(p.stroke.color); w.f32(p.stroke.width); w.u8(p.opacity);
+      p.rings.forEach(function (r) {
+        w.u8(JONP_RING); w.u8(r.h ? 1 : 0);
+        for (let i = 0, n = r.p.length / 2; i < n; i++) { const sm = r.k && r.k[i] === 1; pt(i === 0 ? (sm ? OP.moveToSmooth : OP.moveTo) : (sm ? OP.smoothTo : OP.lineTo), r.p[i * 2], r.p[i * 2 + 1]); }
+        if (!r.open) w.u8(OP.closePath);
+      });
+    });
+    w.u8(OP.endGroup);
+  });
+  w.u8(OP.endOfFile);
+}
+function jonpReader(buf) {
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength), r = { o: 0 };
+  r.u8 = function () { return dv.getUint8(r.o++); };
+  r.f32 = function () { const v = dv.getFloat32(r.o, true); r.o += 4; return v; };
+  r.u32 = function () { const v = dv.getUint32(r.o, true); r.o += 4; return v; };
+  r.peek = function () { return dv.getUint8(r.o); };
+  r.take = function (n) { if (r.o + n > buf.length) throw new Error('short'); const b = buf.subarray(r.o, r.o + n); r.o += n; return b; };
+  r.str0 = function () { let e = r.o; while (e < buf.length && buf[e]) e++; if (e >= buf.length) throw new Error('short'); const t = new TextDecoder().decode(buf.subarray(r.o, e)); r.o = e + 1; return t; };
+  r.strL = function () { return new TextDecoder().decode(r.take(r.u8())); };
+  r.hex = function () { return '#' + [r.u8(), r.u8(), r.u8()].map(function (v) { return v.toString(16).padStart(2, '0'); }).join(''); };
+  return r;
+}
+function jonpPartsIn(r) { /* the same object serializeParts() makes */
+  const groups = []; let g = null, p = null;
+  for (;;) {
+    const op = r.u8();
+    if (op === OP.endOfFile) break;
+    else if (op === OP.beginGroup) { g = { name: r.strL(), id: r.str0(), collapsed: r.u8() === 1, parts: [] }; groups.push(g); }
+    else if (op === OP.endGroup) g = null;
+    else if (op === JONP_PART) {
+      const id = r.str0(), name = r.str0(), type = r.u8() === 1 ? 'drawn' : 'traced', fl = r.u8(), fc = r.hex(), sc = r.hex(), sw = r.f32(), opacity = r.u8();
+      p = { id: id, name: name, type: type, fill: { on: !!(fl & 4), color: fc }, stroke: { on: !!(fl & 8), color: sc, width: sw }, match: !!(fl & 16), opacity: opacity, visible: !!(fl & 1), locked: !!(fl & 2), rings: [] };
+      g.parts.push(p);
+    } else if (op === JONP_RING) {
+      const h = r.u8(), xy = [], k = []; let open = true;
+      for (let first = true; ; first = false) {
+        const o2 = r.peek();
+        if (first ? (o2 !== OP.moveTo && o2 !== OP.moveToSmooth) : (o2 !== OP.lineTo && o2 !== OP.smoothTo)) break;
+        r.u8(); xy.push(r.f32(), r.f32()); k.push(o2 === OP.moveToSmooth || o2 === OP.smoothTo ? 1 : 0);
+      }
+      if (r.peek() === OP.closePath) { r.u8(); open = false; }
+      if (xy.length < 4) throw new Error('ring');
+      p.rings.push({ h: h, open: open ? 1 : 0, p: Float32Array.from(xy), k: k.some(function (v) { return v; }) ? k : undefined });
+    } else throw new Error('op');
+  }
+  return groups;
+}
 function buildJonp(imageBytes) { /* imageBytes: Uint8Array of the source file, or null */
   const snap = snapObject('file'); delete snap.thumb; delete snap.projectId; delete snap.savedAt; delete snap.kind;
+  const parts = snap.parts, recent = (snap.palette && snap.palette.recent || []).slice(0, 255), refs = snap.refs;
+  snap.partsDirty = parts.dirty === true; delete snap.parts; delete snap.palette; delete snap.refs; /* these three travel as binary below */
   const blob = [], json = new TextEncoder().encode(JSON.stringify({ meta: { name: session.name, createdAt: session.createdAt }, snap: jonpPack(snap, blob, new Map()) })), data = new Uint8Array(blob);
-  const w = jonWriter(), u32 = function (n) { w.u8(n); w.u8(n >>> 8); w.u8(n >>> 16); w.u8(n >>> 24); };
-  w.bytes([0x4A, 0x4F, 0x4E, 0x50]); w.u8(JONP_VERSION); w.s16(appState.canvasW); w.s16(appState.canvasH); w.u8(imageBytes ? 1 : 0);
+  const w = jonWriter(), u32 = function (n) { w.u8(n); w.u8(n >>> 8); w.u8(n >>> 16); w.u8(n >>> 24); }, pw = jonWriter();
+  jonpPartsOut(pw, parts);
+  w.bytes([0x4A, 0x4F, 0x4E, 0x50]); w.u8(JONP_VERSION); w.s16(appState.canvasW); w.s16(appState.canvasH);
+  w.u8(recent.length); recent.forEach(function (c) { w.rgb(c); }); recent.forEach(function () { w.str0(''); }); /* palette: colors, then their (empty) names */
+  refs.forEach(function (o) { w.f32(typeof o.x === 'number' ? o.x : NaN); w.f32(typeof o.y === 'number' ? o.y : NaN); w.u8(o.vis ? 1 : 0); w.str0(o.name); });
+  w.u8(imageBytes ? 1 : 0);
   if (imageBytes) { u32(imageBytes.length); w.bytes(imageBytes); }
   u32(json.length); w.bytes(json); u32(data.length); w.bytes(data);
+  const pb = pw.done(); u32(pb.length); w.bytes(pb);
   return w.done();
 }
 function parseJonp(buf) { /* throws on anything this version did not write */
-  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength);
-  if (buf.length < 14 || buf[0] !== 0x4A || buf[1] !== 0x4F || buf[2] !== 0x4E || buf[3] !== 0x50 || buf[4] !== JONP_VERSION) throw new Error('header');
-  let o = 10, image = null;
-  const take = function () { if (o + 4 > buf.length) throw new Error('short'); const n = dv.getUint32(o, true); o += 4; if (o + n > buf.length) throw new Error('short'); const b = buf.subarray(o, o + n); o += n; return b; };
-  const canvasW = dv.getInt16(5, true), canvasH = dv.getInt16(7, true);
-  if (buf[9] === 1) image = take();
-  const doc = JSON.parse(new TextDecoder().decode(take())), blob = take();
-  return { image: image, meta: doc.meta, snap: jonpUnpack(doc.snap, blob, {}), canvasW: canvasW, canvasH: canvasH };
+  if (buf.length < 12 || buf[0] !== 0x4A || buf[1] !== 0x4F || buf[2] !== 0x4E || buf[3] !== 0x50 || buf[4] !== JONP_VERSION) throw new Error('header');
+  const r = jonpReader(buf); r.o = 5;
+  const dv = new DataView(buf.buffer, buf.byteOffset, buf.byteLength), canvasW = dv.getInt16(5, true), canvasH = dv.getInt16(7, true); r.o = 9;
+  const n = r.u8(), recent = []; for (let i = 0; i < n; i++) recent.push(r.hex()); for (let i = 0; i < n; i++) r.str0();
+  const refs = []; for (let i = 0; i < 2; i++) { const x = r.f32(), y = r.f32(), vis = r.u8() === 1, name = r.str0(); refs.push({ name: name, x: isNaN(x) ? null : x, y: isNaN(y) ? null : y, vis: vis }); }
+  const image = r.u8() === 1 ? r.take(r.u32()) : null;
+  const doc = JSON.parse(new TextDecoder().decode(r.take(r.u32()))), blob = r.take(r.u32()), pr = jonpReader(r.take(r.u32()));
+  const snap = jonpUnpack(doc.snap, blob, {});
+  snap.palette = { recent: recent }; snap.refs = refs; snap.parts = { dirty: snap.partsDirty === true, groups: jonpPartsIn(pr) }; delete snap.partsDirty;
+  return { image: image, meta: doc.meta, snap: snap, canvasW: canvasW, canvasH: canvasH };
 }
 const jonpUi = {}, jonpStatus = document.getElementById('save-status');
 function jonpMsg(t, err) { jonpStatus.classList.toggle('err', !!err); jonpStatus.textContent = t; }
