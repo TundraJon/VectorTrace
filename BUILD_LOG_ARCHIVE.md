@@ -14,3 +14,6 @@
 
 ### 19. Load tab: image scale, independent of the canvas size
 `index.html`: `imgScale` (with `zoomBoth`), used by `render()`, `getRaster()` (cache key too), `screenToImage()` / `imageToScreen()`, `clampImgOff()`, `traceSig()` (only when not 100%), snapshots (`imgScale`, old ones load at 100%); slider + number (`loadUi.scale`, one undo step per drag), `fitBtn` (Fit to canvas), Match Image resets it, Load-tab pinch in `onTouchMove()` scales the image unless "Zoom canvas with image" is checked. Worked? Yes, 0 JS errors; scale 32/32; 4B 52/52, P19 48/48, P21 24/24, 5C 47/47, trace 15/15; 5A, 5B and P22 fail only their old-behavior checks (Eyedropper/Simplify were "disabled"; Load pinch zooms the view; Load panel fits without scrolling). *(Added by Claude: the Load panel now scrolls at 360x640; Fit clamps at 1%.)*
+
+### 20. App version on screen (v0.16)
+`index.html`: `APP_VERSION` (the one place it is written), filled into every `[data-ver]`: splash top right, Projects screen top right, Settings header "Settings (v0.16)" in normal weight. Worked? Yes, 0 JS errors; checked at 360x640 and 390x844. Rule from now on: bump `APP_VERSION` by one every build (next: v0.17).

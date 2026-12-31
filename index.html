@@ -592,6 +592,8 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
     <div id="sub-lines" hidden>
       <div id="lines-host"></div>
       <label class="chk hit-pad"><input type="checkbox" id="chk-gap" checked><span>Gap fill</span></label>
+      <label class="chk hit-pad"><input type="checkbox" id="chk-curves"><span>Curves</span></label>
+      <div id="curve-host" hidden><p class="sub">Curves on: Point density and Smoothing are not used.</p></div>
     </div>
     <div id="sub-trace" hidden>
       <div class="colors-bar">
@@ -637,7 +639,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.20';
+const APP_VERSION = 'v0.21';
 
 /* =====================================================================================
    State
@@ -1724,7 +1726,7 @@ function doSave(kind) {
   if (!srcImg || !session.imageBlob) return Promise.reject(new Error('nothing to save'));
   const wasStored = session.stored;
   const snap = { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
-    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, imgScale: imgScale, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap }, trace: serializeTrace(), parts: serializeParts(), sym: symSnap(), refs: refSnap(), schema: 1 };
+    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, imgScale: imgScale, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap, curves: lines.curves, curveSmooth: lines.curveSmooth, cornerAngle: lines.cornerAngle }, trace: serializeTrace(), parts: serializeParts(), sym: symSnap(), refs: refSnap(), schema: 1 };
   session.dirty = false; /* anything changing from here on counts for the next save */
   return openDb().then(function (db) {
     return new Promise(function (resolve, reject) {
@@ -2710,6 +2712,96 @@ function traceCore(job, progress) {
     for (k = 0; k < n; k++) if (keep[k]) out.push(p[2 * k], p[2 * k + 1]);
     return out;
   }
+  /* ---- Curves (C2). Turns one pixel-space contour into auto-handle nodes: corners are found by turn angle, pinned, the runs between them are lightly
+     smoothed, then nodes are added one at a time (farthest point first) until the Catmull-Rom curve through the nodes is within tol of every point.
+     Handles are never stored (nodesToSegments in the page works them out), so the selection below uses the same rule: handle = (next - previous) / 6,
+     none on the end nodes of a run (those are corners). Returns { p: flat node xy, k: kind per node (0 corner, 1 smooth) } or null if it cannot fit. ---- */
+  function curveRing(p, ang, win, hs, tol) {
+    var n = p.length / 2, i, j, t, cs = [], turn = new Float32Array(n), best = 0;
+    if (n < 8) return null;
+    function dist(a, b) { var dx = p[2 * a] - p[2 * b], dy = p[2 * a + 1] - p[2 * b + 1]; return Math.sqrt(dx * dx + dy * dy); }
+    function at(i0, dir) { var q = i0, acc = 0, nx2, c = 0; while (acc < win && c < n / 2) { nx2 = (q + dir + n) % n; acc += dist(q, nx2); q = nx2; c++; } return q; }
+    for (i = 0; i < n; i++) {
+      var a = at(i, -1), b = at(i, 1), v1x = p[2 * i] - p[2 * a], v1y = p[2 * i + 1] - p[2 * a + 1], v2x = p[2 * b] - p[2 * i], v2y = p[2 * b + 1] - p[2 * i + 1], l1 = Math.sqrt(v1x * v1x + v1y * v1y), l2 = Math.sqrt(v2x * v2x + v2y * v2y);
+      turn[i] = (l1 && l2) ? Math.acos(Math.max(-1, Math.min(1, (v1x * v2x + v1y * v2y) / (l1 * l2)))) * 57.29578 : 0;
+      if (turn[i] > turn[best]) best = i;
+    }
+    for (i = 0; i < n; i++) { /* a corner = the sharpest point within 3 windows of outline (arc length, so a small shape keeps all its corners), at or over the angle */
+      if (turn[i] < ang) continue;
+      var top = true, dir, o, q2, acc2, cc;
+      for (dir = -1; dir <= 1 && top; dir += 2) {
+        o = i; acc2 = 0; cc = 0;
+        while (cc < n / 2) {
+          q2 = (o + dir + n) % n; acc2 += dist(o, q2);
+          if (acc2 > 3 * win) break; /* only points inside the window compete (3 windows wide, so a pixel-level wobble next to a real corner does not make a second corner) */
+          o = q2; cc++;
+          if (turn[o] > turn[i] || (turn[o] === turn[i] && dir < 0)) { top = false; break; }
+        }
+      }
+      if (top) cs.push(i);
+    }
+    var seam = !cs.length; /* a ring with no corner still needs a start: its sharpest point, which becomes a smooth node */
+    if (seam) cs.push(best);
+    var outP = [], outK = [], c, run, m;
+    for (c = 0; c < cs.length; c++) {
+      var s0 = cs[c], e0 = cs[(c + 1) % cs.length];
+      run = [p[2 * s0], p[2 * s0 + 1]]; i = s0;
+      do { i = (i + 1) % n; run.push(p[2 * i], p[2 * i + 1]); } while (i !== e0 && run.length <= 2 * n + 2);
+      m = run.length / 2;
+      if (m < 3) { for (t = 0; t < m - 1; t++) { outP.push(run[2 * t], run[2 * t + 1]); outK.push(0); } continue; } /* a run of 2 points is just a line */
+      var sm = run.slice();
+      for (t = 1; t < m - 1; t++) { /* moving average, window shrinks toward the pinned ends */
+        var hh = Math.min(hs, t, m - 1 - t), sx = 0, sy = 0, u;
+        if (hh < 1) continue;
+        for (u = -hh; u <= hh; u++) { sx += run[2 * (t + u)]; sy += run[2 * (t + u) + 1]; }
+        sm[2 * t] = sx / (2 * hh + 1); sm[2 * t + 1] = sy / (2 * hh + 1);
+      }
+      var nodes = selectNodes(sm, m, tol);
+      for (t = 0; t < nodes.length - 1; t++) { outP.push(sm[2 * nodes[t]], sm[2 * nodes[t] + 1]); outK.push(t === 0 && !seam ? 0 : 1); }
+    }
+    if (outP.length < 6) return null;
+    return { p: outP, k: outK };
+  }
+  /* Distance from point (x,y) to the polyline pl (flat xy). */
+  function polyDist(x, y, pl) {
+    var d = 1e18, q;
+    for (q = 0; q + 3 < pl.length; q += 2) {
+      var ax = pl[q], ay = pl[q + 1], ex = pl[q + 2] - ax, ey = pl[q + 3] - ay, l2 = ex * ex + ey * ey, u = l2 ? ((x - ax) * ex + (y - ay) * ey) / l2 : 0;
+      u = u < 0 ? 0 : u > 1 ? 1 : u;
+      var dx = x - ax - ex * u, dy = y - ay - ey * u, dd = dx * dx + dy * dy;
+      if (dd < d) d = dd;
+    }
+    return Math.sqrt(d);
+  }
+  /* Sampled curve of the segment nodes[j] -> nodes[j+1] of the run sm (end nodes of the run have no handle). */
+  function segSamples(sm, nodes, j) {
+    var cntN = nodes.length, a = nodes[j], b = nodes[j + 1], ax = sm[2 * a], ay = sm[2 * a + 1], bx = sm[2 * b], by = sm[2 * b + 1], c1x = ax, c1y = ay, c2x = bx, c2y = by, u, o;
+    if (j > 0) { o = nodes[j - 1]; c1x = ax + (bx - sm[2 * o]) / 6; c1y = ay + (by - sm[2 * o + 1]) / 6; }
+    if (j + 2 < cntN) { o = nodes[j + 2]; c2x = bx - (sm[2 * o] - ax) / 6; c2y = by - (sm[2 * o + 1] - ay) / 6; }
+    if (c1x === ax && c1y === ay && c2x === bx && c2y === by) return [ax, ay, bx, by];
+    var out = [];
+    for (u = 0; u <= 12; u++) { var f = u / 12, g = 1 - f; out.push(g * g * g * ax + 3 * g * g * f * c1x + 3 * g * f * f * c2x + f * f * f * bx, g * g * g * ay + 3 * g * g * f * c1y + 3 * g * f * f * c2y + f * f * f * by); }
+    return out;
+  }
+  /* Worst point of the segment j: [distance, index]. */
+  function segErr(sm, nodes, j) {
+    var pl = segSamples(sm, nodes, j), me = 0, mi = -1, i;
+    for (i = nodes[j] + 1; i < nodes[j + 1]; i++) { var d = polyDist(sm[2 * i], sm[2 * i + 1], pl); if (d > me) { me = d; mi = i; } }
+    return [me, mi];
+  }
+  /* Start with the two run ends; insert the farthest point of the worst segment until every segment is within tol. Only the segments whose handles
+     changed (the new two and their outer neighbours) are measured again. */
+  function selectNodes(sm, m, tol) {
+    var nodes = [0, m - 1], err = [segErr(sm, nodes, 0)], bj, be, j;
+    for (;;) {
+      bj = -1; be = tol;
+      for (j = 0; j < err.length; j++) if (err[j][0] > be) { be = err[j][0]; bj = j; }
+      if (bj < 0) break;
+      nodes.splice(bj + 1, 0, err[bj][1]); err.splice(bj, 1, null, null);
+      for (j = Math.max(0, bj - 1); j <= Math.min(err.length - 1, bj + 2); j++) err[j] = segErr(sm, nodes, j);
+    }
+    return nodes;
+  }
   var rings = [], areaSum = 0;
   for (y = 0; y < h; y++) {
     if ((y & 31) === 0) progress(0.1 + 0.6 * y / h);
@@ -2765,6 +2857,16 @@ function traceCore(job, progress) {
   for (r = 0; r < nR; r++) {
     if ((r & 63) === 0) progress(0.7 + 0.25 * r / nR);
     var P0 = pre[r].pts, A0 = ringArea(P0), res = P0, e = job.epsR, tries = 0;
+    if (job.curves && pre[r].areaPx >= 4 * job.minArea) { /* C2: big enough for curves; smaller regions fall through to the straight-edged path below so specks stay crisp */
+      var cf = curveRing(job.epsR > 0 ? simplify(P0, 0.25 * s, r) : P0, job.cAng, job.cWin, job.cSm, job.cTol); /* the 0.25 px pass turns the pixel staircase into clean diagonals first, so staircase steps are not read as corners */
+      if (cf) {
+        var cp = new Float32Array(cf.p.length), ct = 0;
+        for (ct = 0; ct < cf.p.length; ct += 2) { cp[ct] = Math.round((cf.p[ct] - w / 2) / s * 10) / 10; cp[ct + 1] = Math.round((cf.p[ct + 1] - h / 2) / s * 10) / 10; }
+        rings.push({ h: pre[r].hole ? 1 : 0, p: cp, k: Uint8Array.from(cf.k) });
+        areaSum += pre[r].hole ? -pre[r].areaPx : pre[r].areaPx;
+        continue;
+      }
+    }
     if (cellStart) {
       for (;;) {
         res = simplify(P0, e, r);
@@ -2835,7 +2937,7 @@ function absorbSpecks(masks, cnt, w, h, minArea, alive, onTick) {
 }
 
 const trace = { layers: [], sig: null, running: false, runId: 0 };
-const lines = { density: 50, smoothing: 50, minRegion: 20, gap: true };
+const lines = { density: 50, smoothing: 50, minRegion: 20, gap: true, curves: false, curveSmooth: 50, cornerAngle: 55 }; /* C2: curves off = today's straight-edged trace */
 const lui = {};
 const MAX_TRACE_POINTS = 600000;
 
@@ -2849,7 +2951,7 @@ function getTraceWorker() {
   if (traceWorker || traceWorkerBroken) return traceWorker;
   try {
     const srcText = 'var traceCore=' + traceCore.toString() + ';self.onmessage=function(e){var j=e.data;var res=traceCore(j,function(f){self.postMessage({t:"p",j:j.j,f:f});});' +
-      'self.postMessage({t:"d",j:j.j,res:res},res.rings.map(function(r){return r.p.buffer;}));};';
+      'self.postMessage({t:"d",j:j.j,res:res},res.rings.map(function(r){return r.p.buffer;}).concat(res.rings.filter(function(r){return r.k;}).map(function(r){return r.k.buffer;})));};';
     traceWorker = new Worker(URL.createObjectURL(new Blob([srcText], { type: 'text/javascript' })));
     traceWorker.onmessage = function (ev) {
       const hd = jobHandlers[ev.data.j];
@@ -2882,6 +2984,7 @@ function hash32(str) { let hh = 2166136261; for (let i = 0; i < str.length; i++)
 /* Everything a trace depends on. A different signature than the stored one = "Out of date". */
 function traceSig() {
   const parts = [appState.canvasW, appState.canvasH, rot.quarters, rot.fine, flip.x ? 1 : 0, flip.y ? 1 : 0, lines.density, lines.smoothing, lines.minRegion, lines.gap ? 1 : 0];
+  if (lines.curves) parts.push('cv' + lines.curveSmooth + ',' + lines.cornerAngle); /* only when on, so straight traces stay current */
   if (imgOff.x || imgOff.y) parts.push('off' + imgOff.x.toFixed(1) + ',' + imgOff.y.toFixed(1));
   if (imgScale !== 1) parts.push('sc' + imgScale.toFixed(4)); /* only when not 100%, so old traces stay current */
   colors.entries.forEach(function (e) {
@@ -2901,12 +3004,7 @@ function drawTrace() {
   trace.layers.forEach(function (l) {
     if (!l.path) {
       l.path = new Path2D();
-      l.rings.forEach(function (r) {
-        const q = r.p;
-        l.path.moveTo(q[0], q[1]);
-        for (let i = 2; i < q.length; i += 2) l.path.lineTo(q[i], q[i + 1]);
-        l.path.closePath();
-      });
+      l.rings.forEach(function (r) { ringToPath(l.path, r); });
     }
     ctx.fillStyle = l.color;
     ctx.fill(l.path, 'evenodd'); /* holes are rings with the opposite winding; even-odd cuts them out */
@@ -2975,6 +3073,9 @@ function doRunTrace() {
       for (let k = 0; k < m.length; k++) if (m[k]) acc[k] = 1;
       setTraceProgress(0.1 + 0.9 * (step - 1) / total, label);
       const job = { w: r.w, h: r.h, s: r.s, mask: acc, epsR: eps, smooth: lines.smoothing, minArea: minArea, gap: lines.gap };
+      if (lines.curves) { /* C2: curve fit on. The old smoothing pass is skipped: the fitter smooths between corners itself */
+        job.curves = true; job.smooth = 0; job.cAng = lines.cornerAngle; job.cWin = 3 * r.s; job.cSm = Math.round(lines.curveSmooth / 100 * 6); job.cTol = (0.75 + lines.curveSmooth / 100 * 1.5) * r.s;
+      }
       runTraceJob(job, function (f) { if (runId === trace.runId) setTraceProgress(0.1 + 0.9 * (step - 1 + f) / total, label); }).then(function (res) {
         if (runId !== trace.runId) return;
         if (res.rings.length) out.push({ id: e.id, name: e.name, color: meanHex(m, r.data), area: res.area, rings: res.rings, path: null });
@@ -3009,14 +3110,15 @@ function lineChange(key, v) {
   lui[d[0]] = createSliderPair({ label: d[1], min: d[2], max: d[3], step: 1, value: lines[d[0]], onChange: function (v) { lineChange(d[0], v); } });
   document.getElementById('lines-host').appendChild(lui[d[0]].el);
 });
-document.getElementById('lines-host').addEventListener('change', function () {
+function linesCommit() {
   Object.keys(lineStart).forEach(function (key) {
     const prev = lineStart[key];
     delete lineStart[key];
     if (prev === lines[key]) return;
     pushUndo('Lines ' + key, function () { lines[key] = prev; lui[key].set(prev); markDirty(); refreshTraceUi(); });
   });
-});
+}
+document.getElementById('lines-host').addEventListener('change', linesCommit);
 const gapChk = document.getElementById('chk-gap');
 gapChk.addEventListener('change', function () {
   const prev = lines.gap; lines.gap = gapChk.checked;
@@ -3024,9 +3126,22 @@ gapChk.addEventListener('change', function () {
   markDirty(); refreshTraceUi();
 });
 
+/* C2: Curves switch (off = straight-edged trace) and its two sliders, shown only while on. */
+const curveChk = document.getElementById('chk-curves'), curveHost = document.getElementById('curve-host');
+[['curveSmooth', 'Curve smoothness', 0, 100], ['cornerAngle', 'Corner angle', 30, 120]].forEach(function (d) {
+  lui[d[0]] = createSliderPair({ label: d[1], min: d[2], max: d[3], step: 1, value: lines[d[0]], onChange: function (v) { lineChange(d[0], v); } });
+  curveHost.appendChild(lui[d[0]].el);
+});
+curveHost.addEventListener('change', linesCommit);
+curveChk.addEventListener('change', function () {
+  const prev = lines.curves; lines.curves = curveChk.checked; curveHost.hidden = !lines.curves;
+  pushUndo('Curves', function () { lines.curves = prev; curveChk.checked = prev; curveHost.hidden = !prev; markDirty(); refreshTraceUi(); });
+  markDirty(); refreshTraceUi();
+});
+
 /* ---------- Saved with the project (snapshot.lines / snapshot.trace). Stored values are re-validated on the way back in. ---------- */
 function serializeTrace() {
-  return { sig: trace.sig, layers: trace.layers.map(function (l) { return { id: l.id, name: l.name, color: l.color, area: l.area, rings: l.rings.map(function (r) { return { h: r.h, p: r.p }; }) }; }) };
+  return { sig: trace.sig, layers: trace.layers.map(function (l) { return { id: l.id, name: l.name, color: l.color, area: l.area, rings: l.rings.map(function (r) { return { h: r.h, p: r.p, k: r.k ? Array.from(r.k) : undefined }; }) }; }) };
 }
 function clampInt(v, lo, hi, dflt) { return (typeof v === 'number' && isFinite(v)) ? Math.min(hi, Math.max(lo, Math.round(v))) : dflt; }
 function restoreTrace(ln, tr) {
@@ -3035,7 +3150,9 @@ function restoreTrace(ln, tr) {
   lines.smoothing = clampInt(ln && ln.smoothing, 0, 100, 50);
   lines.minRegion = clampInt(ln && ln.minRegion, 0, 500, 20);
   lines.gap = !(ln && ln.gap === false);
+  lines.curves = !!(ln && ln.curves); lines.curveSmooth = ln && ln.curveSmooth != null ? ln.curveSmooth : 50; lines.cornerAngle = ln && ln.cornerAngle != null ? ln.cornerAngle : 55;
   lui.density.set(lines.density); lui.smoothing.set(lines.smoothing); lui.minRegion.set(lines.minRegion); gapChk.checked = lines.gap;
+  curveChk.checked = lines.curves; lui.curveSmooth.set(lines.curveSmooth); lui.cornerAngle.set(lines.cornerAngle); curveHost.hidden = !lines.curves;
   const layers = []; let total = 0;
   if (tr && Array.isArray(tr.layers)) tr.layers.slice(0, MAX_COLORS).forEach(function (l) {
     if (!l || !Array.isArray(l.rings)) return;
@@ -3045,7 +3162,9 @@ function restoreTrace(ln, tr) {
       const f = new Float32Array(r.p);
       for (let i = 0; i < f.length; i++) if (!isFinite(f[i])) return;
       total += f.length / 2;
-      rings.push({ h: r.h ? 1 : 0, p: f });
+      const ring = { h: r.h ? 1 : 0, p: f };
+      if (r.k) ring.k = Uint8Array.from(r.k); /* C2: node kinds, plain copy */
+      rings.push(ring);
     });
     if (!rings.length) return;
     layers.push({ id: typeof l.id === 'string' ? l.id.slice(0, 40) : '', name: typeof l.name === 'string' ? l.name.slice(0, 60) : 'Layer', color: (typeof l.color === 'string' && /^#[0-9a-fA-F]{6}$/.test(l.color)) ? l.color : '#808080', area: isFinite(l.area) ? +l.area : 0, rings: rings, path: null });

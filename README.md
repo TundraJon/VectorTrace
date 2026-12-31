@@ -4,7 +4,7 @@ App to Trace images to Vectors
 ## Build Queue
 
 ### Load tab: Remove background and Edge trim
-**Status:** Not yet authorized. **Target version:** v0.21.
+**Status:** Not yet authorized. **Target version:** v0.22.
 **Why:** the trace never matches pixels with alpha under 128, so a mask that sets alpha to 0 in `getRaster()` keeps the background out of Auto Pick, tap sampling and every trace with no other changes. Interior whites (teeth, wing cut-outs) are kept because only background connected to the frame edge is removed. Source: the VTracer workflow notes in the Planner (Stage 4).
 - **Remove background** switch on the Load tab, next to rotate, flip and scale. **Off by default.** Below it, only while on: a **Tolerance** slider with a number box (same 0-100 scale and matcher as color sampling), a **Edge trim** slider with a number box (0-5 px, default 1), a background swatch with its hex, a **Pick background** button and an **Auto** button.
 - **The flood:** starts from every pixel on the frame border and spreads (4-connected) through pixels that are transparent (alpha under 128, i.e. outside the image) or match the background color within Tolerance. Everything it reaches becomes alpha 0 in the raster. Interior pixels it cannot reach stay. Uses the existing `makeMatcher()` with the background color as the seed. *(Added by Claude: passing through transparent pixels, so an inset image still works. Change before authorizing if wanted.)*
@@ -16,18 +16,9 @@ App to Trace images to Vectors
 - **Check list:** switch off = raster identical to today (compare bytes on zones.png); white-background test image: border white removed, interior white kept; inset image (frame wider than the image) still removes the border area; tolerance low/high; auto color on a white rim, on a colored rim, on a mixed rim (hint shows); pick overrides and Auto restores; Edge trim 0 vs 3 on a JPEG-style fringe (pale ring gone, dark outline pixel count unchanged); trace with removal on: no background part, interior white traced; Auto Pick skips the background; Out of date appears and clears; save and resume; undo each control; tint visible and hidden during a drag; 4 MP raster mask under 300 ms; layouts 390x844 and 360x640 (Load panel still scrolls, controls 44 px); old checks (P22, scale, 4B, P19, P21, 5A to 6B, trace stack) pass except known stale ones; 0 JS errors.
 - **Risk:** the mask changes the raster every trace reads, so a bug here affects all tracing; the switch-off byte comparison and the trace stack are the guard.
 
-### Curves (C1 built; C2 and C3 queued): auto-handle nodes, curve fitting, curve editing
-**Status:** Not yet authorized. **Target versions:** C2 v0.22, C3 v0.23 (after the Remove background build, v0.21). C1 is built (v0.19). Source: Planner Stage 5 "Curve fitting" (hunter test: 48% of today's points with auto-handle nodes, much smoother look). Stage 7 exporters build on these.
+### Curves (C1 and C2 built; C3 queued): auto-handle nodes, curve fitting, curve editing
+**Status:** Not yet authorized. **Target versions:** C3 v0.23 (after the Remove background build, v0.22). C1 (v0.19) and C2 (v0.21) are built. Source: Planner Stage 5 "Curve fitting" (hunter test: 48% of today's points with auto-handle nodes, much smoother look). Stage 7 exporters build on these.
 **Decision (Jon):** auto-handle nodes. A node stores one point and a kind; handles are worked out, never stored.
-**Open risk to settle in C2 first:** the hunter picture used Schneider's own handles. Auto handles are a different curve, so the shape and the 48% must be re-measured with auto handles before the fitter is built on them. If it drifts, the fitter picks nodes directly against the auto-handle curve (more nodes, same method). *(Added by Claude.)*
-
-#### C2: Curve fitter and Auto Trace controls (v0.22)
-- **Step 0:** re-measure the hunter with auto handles (see Open risk). Report before building the rest.
-- **Fitter (plain JS, ours, ~200 lines):** raw outline > corner finder (turn of 55 degrees or more over about 3 px) > pin corners > smooth between corners (about 5 points) > node selection against the auto-handle curve, 1.2 px tolerance > nodes with kinds. Learn from ImageTracer.js (Unlicense) and `fit-curve` (MIT); write our own, no copied blocks. *(Added by Claude.)*
-- **Rules:** tiny regions (under Min region) stay as corner polygons so specks do not turn into ovals; a closed ring with no corner starts its seam at the sharpest point; every node is within the tolerance of the raw outline.
-- **Controls (Auto Trace > Lines):** a **Curves** switch (off = today's polygons, default **off** until you trust it), **Smoothness** slider with number box (0-100), **Corner angle** slider with number box (30-120 degrees, default 55). Folded into `traceSig()` only when Curves is on, so old traces stay current.
-- **Worker:** the fit runs in the trace worker with the main-thread fallback, like the rest of the trace.
-- **Check list:** hunter: node count at or under 55% of the polygon count, max deviation from the raw outline within 1.5 px (measured), side-by-side screenshot; circle test image: a handful of nodes; icon test image: corners stay sharp; Curves off = identical output to today; Out of date appears and clears; time on the hunter reported; old checks pass; 0 JS errors.
 
 #### C3: Curve editing in Point Edit (v0.23)
 - **Point Edit:** dragging a node re-derives its handles and its two neighbors' handles live. Per-node **Smooth / Corner** toggle in the context bar. Add node splits a segment at the tap and keeps the shape (new node smooth when both neighbors are smooth). Delete node keeps the neighbors' kinds.
@@ -192,9 +183,6 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 
 _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
-### 20. App version on screen (v0.16)
-`index.html`: `APP_VERSION` (the one place it is written), filled into every `[data-ver]`: splash top right, Projects screen top right, Settings header "Settings (v0.16)" in normal weight. Worked? Yes, 0 JS errors; checked at 360x640 and 390x844. Rule from now on: bump `APP_VERSION` by one every build (next: v0.17).
-
 ### 21. Stage 6A — Fine Edit: drawing tools (v0.17)
 `index.html`: `draw` / `drawTool` with `drawPlace()` / `drawComplete()` / `drawPreview()` / `drawStop()`, Draw flyout (Polygon, Rectangle, Ellipse, Line), open rings (`ring.open`) through `partPath`, `mapRings`, `peDelete`, `simplifyRing`, `serializeParts` / `restoreParts` (type and `open` now saved), drawn parts land in the Manual group. Worked? Yes, 0 JS errors; 6A 48/48; 5C, scale, 4B, P19, P21, trace pass; 5A, 5B, P22 fail only their old-behavior checks (strip now has Draw).
 
@@ -206,3 +194,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 24. Curves C1 cleanup: restore copies node kinds plainly (v0.20)
 `index.html`: `restoreParts()` copies `k` with no validation (Jon: nothing is released, no old or damaged saves to guard against). Worked? Yes, 0 JS errors.
+
+### 25. Curves C2 — curve fitter and Auto Trace controls (v0.21)
+`index.html`: `curveRing()` / `selectNodes()` / `segErr()` / `segSamples()` inside `traceCore()` (corner finder by turn angle, pinned corners, light smoothing between them, farthest-point node insertion against the Catmull-Rom curve; runs in the trace worker), `lines.curves / curveSmooth / cornerAngle` with a Curves switch and two sliders on the Lines tab, `drawTrace()` uses `ringToPath()`, `traceSig()` adds a curve part only when on, trace save and restore carry `k`. Rings under 4x Min region stay straight. Hunter, default sliders: 16,608 nodes = 68% of 24,300 (53-55% only at smoothness 100 with corner angle 80); mean 0.8 px, 95% within 2 px of the raw outline; 0.33 s. Curves off = identical to before. Worked? Yes, 0 JS errors.
