@@ -3,6 +3,19 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### Stage 7B: PNG export with resolution chooser
+**Status:** Not yet authorized. **Target version:** v0.25. Spec: Sec 9 (Zone 2 PNG). Follows 7A; JONP and JONV are 7C.
+**Why:** the finished art as a picture for the game engine, stores and chats. It reuses the verified SVG builder, so PNG and SVG can never disagree.
+- **Button:** **Export PNG** in the Export zone, under Export SVG. Same disabled rule and hint as SVG (no visible parts). Tapping it opens a chooser panel (slides over the sheet like the other panels); nothing downloads until Confirm.
+- **Chooser (Sec 9):** line "Canvas: 424 x 632"; quick-scale buttons **1x 2x 3x 4x** (44 px, one selected, 1x default) and a **Custom width** number box; whichever was used last wins. Height follows the canvas aspect ratio (rounded). A live line "Output: 1272 x 1896 px" updates on every tap and keystroke. **Cancel** and **Confirm**.
+- **Rendering:** `buildSvg()` (same Decimals and Square viewBox choices as the SVG export) is drawn into an offscreen canvas of the output size through an `Image`, then `toBlob('image/png')` and the same download helper as SVG. Filename `VectorTrace-YYYYMMDD-HHMM.png`, status line "name, size, W x H". Open Lines, curves, opacity and hidden parts come out exactly as in SVG. *(Added by Claude: reuse of the SVG builder instead of a second drawing path. Change before authorizing if wanted.)*
+- **Background:** **Transparent** (default), so the art drops onto any card or board; a **White** choice for chat and print. *(Added by Claude: Sec 9 says "flattened raster" but is silent on background. Change before authorizing if wanted.)*
+- **Square viewBox:** if on, the PNG is the square (side = the longer canvas side) and the chooser shows the square size.
+- **Limits:** width 16 to 8192; output capped at 16 megapixels (Android WebView and iOS canvas limits). Over the cap the Confirm button is disabled and the line reads "Too large: max 16 MP". If the canvas or blob fails, a status line says so; nothing crashes.
+- **Check list:** 1x equals canvas size; 2x/3x/4x and custom width (height rounded) update the live line; Square viewBox size; transparent corner pixel alpha 0, White corner pixel white; the PNG matches the Output preview (pixel diff on the hunter curve trace, as in 7A); an open Line and a hidden part; 16 MP cap blocks Confirm; Cancel exports nothing; empty project disabled; hunter at 4x under 3 s; file decodes (width and height from the PNG header); layouts 390x844 and 360x640 (chooser fits, 44 px buttons); SVG export, C1 to C3 and Remove background checks still pass; 0 JS errors.
+- **Risk:** large canvases use memory (a 16 MP PNG is about 64 MB of pixels while building); the cap is the guard.
+
+
 
 ## Build Planner
 
