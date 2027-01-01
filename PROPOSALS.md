@@ -85,7 +85,7 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 
 
 ### P27. Axis through the reference points
-- Proposed in: Stage 6B. A button that puts the centerline through the middle of Point A and Point B (nose to tail), or exactly through one of them.
+- Proposed in: Stage 6B. Reworked with the user: a **Straighten to A and B** button turns the image so the line through the two points is vertical or horizontal (whichever is closer) and puts the axis through both. Drafted in the Queue.
 
 ### P28. History panel
 - Proposed in: Boxy SVG review. A list of undo steps (the labels already exist, e.g. "Add rectangle", "Move axis") where a tap jumps back to that point. Boxy has this as a clock button.
