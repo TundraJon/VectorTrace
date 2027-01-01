@@ -71,3 +71,6 @@
 
 ### 38. Fit shape: relative tolerance (v0.34)
 `index.html`: `fitShape()` accepts a ring only when its error is within 1.5 px and within 8% of the smaller axis (`FIT_REL`). Clean circles r 3, 6, 60 still fit; noisy specks r 8 and r 10 are refused; the 6,000-speck part now fits 0 rings (was 157) in 0.13 s. Worked? Yes, 0 JS errors.
+
+### 39. P17: Cancel a running trace (v0.35)
+`index.html`: Cancel button under the trace progress bar; it bumps `trace.runId` so late worker answers are ignored and keeps any earlier trace. Worked? Yes, 0 JS errors.

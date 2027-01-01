@@ -672,7 +672,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.39';
+const APP_VERSION = 'v0.40';
 
 /* =====================================================================================
    State
@@ -3879,6 +3879,36 @@ function duplicatePart(id) {
     s.g.parts.splice(s.pi + 1, 0, c); model.sel = c.id;
   });
 }
+/* P25: a new part that is the selected one reflected across the symmetry axis. A reflection flips the winding, so each ring's point order (and its
+   smooth/corner flags) is reversed after reflecting: holes stay holes and the Catmull-Rom curve comes out as the mirror image of the original. */
+function mirrorRing(r) {
+  const n = r.p.length / 2, p = new Float32Array(n * 2), o = { h: r.h, p: p };
+  if (r.open) o.open = r.open;
+  if (r.k) o.k = new Uint8Array(n);
+  for (let i = 0; i < n; i++) {
+    const j = n - 1 - i, m = symMirrorPt({ x: r.p[j * 2], y: r.p[j * 2 + 1] });
+    p[i * 2] = m.x; p[i * 2 + 1] = m.y;
+    if (r.k) o.k[i] = r.k[j];
+  }
+  return o;
+}
+function mirrorPart(id) {
+  const f = findPart(id);
+  if (!f || !symOn()) return;
+  if (f.g.parts.length >= MAX_PARTS_PER_GROUP) { flashNote('That group is full'); return; }
+  modelEdit('Mirror part', function () {
+    const s = findPart(id), c = mkPart(s.p.name + ' mirror', s.p.rings.map(mirrorRing), s.p.fill.color, null);
+    c.type = s.p.type; c.fill = Object.assign({}, s.p.fill); c.stroke = Object.assign({}, s.p.stroke); c.match = s.p.match; c.opacity = s.p.opacity; c.visible = true; c.locked = false;
+    s.g.parts.splice(s.pi + 1, 0, c); model.sel = c.id;
+  });
+}
+function mirrorSync() { /* the button needs the symmetry axis; the label says what is missing */
+  const b = document.getElementById('ctx-mirror');
+  if (!b) return;
+  const on = symOn();
+  b.textContent = on ? 'Mirror across axis' : 'Turn symmetry on first';
+  b.disabled = !on || (selPart() ? selPart().locked : true);
+}
 function deletePart(id) {
   if (!findPart(id)) return;
   modelEdit('Delete part', function () { const s = findPart(id); s.g.parts.splice(s.pi, 1); if (model.sel === id) model.sel = null; dropEmptyGroups(); });
@@ -4157,7 +4187,7 @@ function ctxBuild() {
   const p2 = el('<div><div class="ctx-grid"><button type="button" class="btn hit" id="ctx-flip-h">' + svgIcon('i-flip-h') + 'Flip H</button><button type="button" class="btn hit" id="ctx-flip-v">' + svgIcon('i-flip-v') + 'Flip V</button></div>' +
     '<div class="ctx-row" style="margin-top:var(--vt-space-3)"><label class="sub" for="ctx-scale">Scale %</label><input class="num" id="ctx-scale" type="number" inputmode="decimal" min="1" max="1000" step="1" value="100" aria-label="Scale percent"></div>' +
     '<p class="sub">Type a percent and press Enter, or pinch on the shape.</p></div>');
-  const p3 = el('<div class="ctx-grid"><button type="button" class="btn hit" id="ctx-name">Name</button><button type="button" class="btn hit" id="ctx-dup">Duplicate</button>' +
+  const p3 = el('<div class="ctx-grid"><button type="button" class="btn hit" id="ctx-name">Name</button><button type="button" class="btn hit" id="ctx-dup">Duplicate</button><button type="button" class="btn hit" id="ctx-mirror">Mirror across axis</button>' +
     '<button type="button" class="btn hit" id="ctx-simplify">Simplify Path</button><button type="button" class="btn hit" id="ctx-fit">Fit shape</button><button type="button" class="btn hit" id="ctx-group">Move to Group</button>' +
     '<button type="button" class="btn hit" id="ctx-del">Delete</button></div>');
   const p4 = el('<div><p class="sub pe-count" id="pe-count"></p>' +
@@ -4183,6 +4213,7 @@ function ctxBuild() {
   $('ctx-scale').addEventListener('change', function (e) { const v = parseFloat(e.target.value); e.target.value = '100'; if (isFinite(v)) scalePart(Math.min(1000, Math.max(1, v))); });
   $('ctx-name').addEventListener('click', function () { const sp = selPart(); if (sp) renamePart(sp.id); });
   $('ctx-dup').addEventListener('click', function () { const sp = selPart(); if (sp) duplicatePart(sp.id); });
+  $('ctx-mirror').addEventListener('click', function () { const sp = selPart(); if (sp) mirrorPart(sp.id); });
   $('ctx-del').addEventListener('click', function () { const sp = selPart(); if (sp) deletePart(sp.id); });
   $('ctx-group').addEventListener('click', openGmenu);
   $('ctx-simplify').addEventListener('click', openSimp);
@@ -4228,7 +4259,7 @@ function syncCtx() {
     const op = partOpen(sp); /* an open path: the Fill controls and Match are off */
     $('ctx-fill-sw').disabled = op; $('ctx-fill-on').disabled = op; $('ctx-match').disabled = op;
     $('ctx-fit').disabled = sp.locked || op; /* Fit shape: an open path has no shape to fit */
-    ctxShowPane(); peSync();
+    mirrorSync(); ctxShowPane(); peSync();
   } else { closePalette(); closeGmenu(); ctxWarn.hidden = true; peSync(); }
   if (open !== ctxWasOpen) { ctxWasOpen = open; measureWorkspace(); }
 }
@@ -4875,6 +4906,7 @@ function applySymMode(quiet) {
 }
 function symSyncUi() {
   symBtn.setAttribute('aria-pressed', symAxis.on ? 'true' : 'false');
+  mirrorSync();
   const v = symAxis.ang === 90 ? symAxis.cx : symAxis.cy;
   symLab.textContent = symAxis.ang === 90 ? 'Axis X (px)' : 'Axis Y (px)';
   if (document.activeElement !== symPos) symPos.value = String(Math.round(v * 10) / 10);

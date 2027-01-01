@@ -3,20 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### P25: Mirror part across the axis
-**Status:** Not yet authorized. **Target version:** v0.40. Source: P25 in PROPOSALS.md; uses the Symmetry axis from Stage 6B. Wrapping prep stays last.
-**Why:** symmetry only helps while you draw. A shape drawn before the axis was on, or a traced half (one eye, one wing), has no way to get its twin. This copies the selected part to the other side of the centerline in one tap.
-- **Button:** **Mirror across axis** in the Actions pane of the Fine Edit context bar, next to Duplicate. 40 px like its neighbours. Enabled when a part is selected **and** the symmetry axis is on (the button reads "Turn symmetry on first" when it is off; no other hidden state). Works on locked parts too, since the original is not changed. *(Added by Claude. Change before authorizing if wanted.)*
-- **What it does:** adds a new part that is the selected part reflected across the current axis (vertical, horizontal, or the axis position you dragged). The original stays exactly as it is.
-- **The copy:** same fill, stroke, opacity and match settings; type copies the original; name is the original's name + " mirror"; visible; **unlocked** even if the original is locked; placed right after the original in its group, like Duplicate. It is selected afterwards so you can move or tweak it. *(Added by Claude. Change before authorizing if wanted.)*
-- **Geometry:** every point of every ring is reflected with the existing `symMirrorPt`. A reflection flips the winding, so each ring's point order is reversed after reflecting (and its smooth/corner flags with it) so holes stay holes and curves stay smooth. Open paths (Lines) work the same. Nodes sitting exactly on the axis do not get merged or fused: this build does not join the two halves into one outline. *(Added by Claude. Change before authorizing if wanted.)*
-- **Part limit:** if the group already has the most parts allowed (`MAX_PARTS_PER_GROUP`), the note says so and nothing is added.
-- **Undo:** one step, "Mirror part".
-- **Exports and saves:** nothing new; the copy is an ordinary part.
-- **Not in this build:** joining the original and the copy into one part, snapping points onto the axis (P26), mirroring a whole group or several parts at once, a "mirror in place" that replaces the original.
-- **Check list:** a traced half-shape next to a vertical axis gets a mirror that lands exactly opposite (every point: x' = 2 * axisX - x, y unchanged, measured); horizontal axis the same for y; a dragged off-center axis works; a part with a hole keeps its hole (fill looks right, even-odd); a curve ring stays smooth (`k` reversed, drawn curve equals the reflected original curve within 0.01 px); an open Line mirrors; locked original gives an unlocked copy and is unchanged; name, colors, stroke and opacity carry over; copy sits after the original and is selected; button disabled when symmetry is off and with no part selected; full group gives a note and no change; one undo removes the copy and restores the selection; the mirrored part exports (SVG, JONV round trip, JONP) and matches the Output preview; layouts 390x844 and 360x640 (context bar still scrolls, 40 px buttons); earlier checks pass; 0 JS errors.
-- **Risk:** low. The original is never touched, so the worst case is an unwanted extra part that one undo removes. The one spot to watch is point order on reflected rings, which is why curves and holes are in the check list.
-
 
 ## Build Planner
 
@@ -190,8 +176,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 39. P17: Cancel a running trace (v0.35)
-`index.html`: Cancel button under the trace progress bar; it bumps `trace.runId` so late worker answers are ignored and keeps any earlier trace. Worked? Yes, 0 JS errors.
 
 ### 40. P16: Show / hide the trace, trace opacity (v0.36)
 `index.html`: on the Trace tab, Hide/Show trace eye button and a 0-100% Trace opacity slider (`traceView`, `drawTrace()`); layers are faded as one group through a scratch canvas so they do not show through each other. View only: not saved, not exported, Fine Edit and Output unaffected. Worked? Yes, 0 JS errors.
@@ -204,3 +188,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 43. Denoise in the worker (v0.39)
 `index.html`: `dnCore()` is shared by the main thread and the trace worker; `getRaster()` returns a pending raster while the worker cleans a copy (`dnKick`, `dnFinish`, `dnPending`); Run Trace, Auto Pick and color taps wait; newest raster wins, stale answers dropped; main-thread fallback. 4 MP: longest main-thread gap under 150 ms, pixels identical to the main-thread filter, trace identical to v0.37. Worked? Yes, 0 JS errors.
+
+### 44. P25: Mirror part across the axis (v0.40)
+`index.html`: Mirror across axis button next to Duplicate (`mirrorPart()`, `mirrorRing()`, `mirrorSync()`); reflects every ring with `symMirrorPt`, reverses point order and smooth flags; copy named "<name> mirror", unlocked, selected, one undo step. Vertical, dragged and horizontal axes exact to 0.0001 px; holes, curves and open Lines checked. **Differs from the Queue:** a locked part cannot be mirrored (the whole Actions pane is disabled for locked parts, same as Duplicate); the Queue said it would work. Worked? Yes, 0 JS errors.
