@@ -526,6 +526,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 <section class="pal" id="palette" aria-label="Color palette" hidden></section>
 <section class="pal" id="gmenu" aria-label="Move to group" hidden></section>
 <section class="pal" id="simp" aria-label="Simplify path" hidden></section>
+<section class="pal" id="fitp" aria-label="Fit shape" hidden></section>
 <section class="sheet" id="sheet" aria-live="polite">
   <div class="sheet-head">
     <h3 id="sheet-title"></h3>
@@ -665,7 +666,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.31';
+const APP_VERSION = 'v0.32';
 
 /* =====================================================================================
    State
@@ -3547,6 +3548,7 @@ function drawParts(preview) { /* 7A: preview = the finished vector only, none of
     if (!frameColor) frameColor = getComputedStyle(root).getPropertyValue('--vt-canvas-path-stroke').trim() || '#0055D4';
     ctx.strokeStyle = frameColor; ctx.lineWidth = 3 / view.scale; ctx.lineJoin = 'round';
     ctx.stroke(partPath(sp));
+    if (fit.open && fit.path) { ctx.save(); ctx.strokeStyle = '#ff00ff'; ctx.setLineDash([8 / view.scale, 6 / view.scale]); ctx.stroke(fit.path); ctx.restore(); } /* Fit shape preview */
     if (pe.on) drawPe(sp);
   }
   if (!preview) { if (drawTool) drawPreview(); drawSym(); drawRefs(); }
@@ -3577,6 +3579,7 @@ function fineTap(sx, sy) {
   if (eyedrop.armed) { sampleImage(sx, sy); return; } /* 5B: an armed eyedropper takes the tap, nothing is selected */
   if (model.panelOpen) { setLayersPanel(false); return; } /* tap canvas dismisses the Layers panel */
   if (simp.open) return; /* the Simplify panel owns the screen until Confirm or Cancel */
+  if (fit.open) { fitClose(false); return; } /* a tap elsewhere cancels Fit shape */
   if (pe.on) { peTap(sx, sy); return; } /* 5C: point mode taps points, not shapes */
   if (drawTool) { drawTap(sx, sy); return; } /* 6A: a drawing tool places points */
   const p = partAt(sx, sy);
@@ -4010,7 +4013,7 @@ function ctxBuild() {
     '<div class="ctx-row" style="margin-top:var(--vt-space-3)"><label class="sub" for="ctx-scale">Scale %</label><input class="num" id="ctx-scale" type="number" inputmode="decimal" min="1" max="1000" step="1" value="100" aria-label="Scale percent"></div>' +
     '<p class="sub">Type a percent and press Enter, or pinch on the shape.</p></div>');
   const p3 = el('<div class="ctx-grid"><button type="button" class="btn hit" id="ctx-name">Name</button><button type="button" class="btn hit" id="ctx-dup">Duplicate</button>' +
-    '<button type="button" class="btn hit" id="ctx-simplify">Simplify Path</button><button type="button" class="btn hit" id="ctx-group">Move to Group</button>' +
+    '<button type="button" class="btn hit" id="ctx-simplify">Simplify Path</button><button type="button" class="btn hit" id="ctx-fit">Fit shape</button><button type="button" class="btn hit" id="ctx-group">Move to Group</button>' +
     '<button type="button" class="btn hit" id="ctx-del">Delete</button></div>');
   const p4 = el('<div><p class="sub pe-count" id="pe-count"></p>' +
     '<div class="ctx-grid3" id="pe-tools"><button type="button" class="btn hit" data-t="select" aria-pressed="true">Select</button><button type="button" class="btn hit" data-t="deselect" aria-pressed="false">Deselect</button><button type="button" class="btn hit" data-t="remove" aria-pressed="false">Remove</button><button type="button" class="btn hit" data-t="move" aria-pressed="false">Move</button><button type="button" class="btn hit" data-t="add" aria-pressed="false">Add Node</button></div>' +
@@ -4038,6 +4041,7 @@ function ctxBuild() {
   $('ctx-del').addEventListener('click', function () { const sp = selPart(); if (sp) deletePart(sp.id); });
   $('ctx-group').addEventListener('click', openGmenu);
   $('ctx-simplify').addEventListener('click', openSimp);
+  $('ctx-fit').addEventListener('click', openFit);
   $('pe-tools').addEventListener('click', function (e) { const b = e.target.closest('button'); if (!b) return; pe.tool = b.dataset.t; peSync(); });
   $('pe-all').addEventListener('click', function () { peBulk('all'); });
   $('pe-none').addEventListener('click', function () { peBulk('none'); });
@@ -4064,6 +4068,7 @@ function syncCtx() {
   const sp = currentTab === 2 ? selPart() : null, open = !!sp;
   if (pe.on && (!sp || sp.id !== pe.id || sp.locked || !sp.visible)) { pe.on = false; pe.id = null; pe.rect = null; }
   if (simp.open && (!sp || sp.id !== simp.id)) simpDrop();
+  if (fit.open && (!sp || sp.id !== fit.id)) fitClose(false);
   ctxbar.classList.toggle('open', open); ctxbar.inert = !open;
   document.body.classList.toggle('ctx-open', open);
   fitStrip();
@@ -4077,6 +4082,7 @@ function syncCtx() {
     ctxBody.disabled = sp.locked; ctxLock.hidden = !sp.locked;
     const op = partOpen(sp); /* an open path: the Fill controls and Match are off */
     $('ctx-fill-sw').disabled = op; $('ctx-fill-on').disabled = op; $('ctx-match').disabled = op;
+    $('ctx-fit').disabled = sp.locked || op; /* Fit shape: an open path has no shape to fit */
     ctxShowPane(); peSync();
   } else { closePalette(); closeGmenu(); ctxWarn.hidden = true; peSync(); }
   if (open !== ctxWasOpen) { ctxWasOpen = open; measureWorkspace(); }
@@ -4378,6 +4384,125 @@ function simpClose(commit) {
   }
 }
 function simpDrop() { simp.open = false; simpEl.hidden = true; } /* the shape it belonged to is no longer selected */
+
+/* =====================================================================================
+   Fit shape (P24 option A): replace a single closed ring that is a circle or ellipse with a few smooth nodes.
+   Center = centroid of the outline, axes = principal directions, semi-axes = least squares on (u/a)^2 + (v/b)^2 = 1.
+   ===================================================================================== */
+const FIT_TOL = 1.5, FIT_NODES = [6, 8, 12, 16, 24], FIT_NODE_ERR = 0.5; /* px */
+const fit = { open: false, id: null, ring: null, path: null };
+const fitEl = document.getElementById('fitp');
+function fitSamples(P, N) { /* N points evenly spaced by arc length along a closed polygon */
+  const n = P.length / 2, cum = new Float64Array(n + 1);
+  for (let i = 0; i < n; i++) { const j = (i + 1) % n; cum[i + 1] = cum[i] + Math.hypot(P[j * 2] - P[i * 2], P[j * 2 + 1] - P[i * 2 + 1]); }
+  const tot = cum[n], out = new Float64Array(N * 2);
+  if (!(tot > 0)) return null;
+  for (let s = 0, i = 0; s < N; s++) {
+    const d = tot * s / N;
+    while (cum[i + 1] < d) i++;
+    const j = (i + 1) % n, seg = cum[i + 1] - cum[i], t = seg > 0 ? (d - cum[i]) / seg : 0;
+    out[s * 2] = P[i * 2] + (P[j * 2] - P[i * 2]) * t; out[s * 2 + 1] = P[i * 2 + 1] + (P[j * 2 + 1] - P[i * 2 + 1]) * t;
+  }
+  return out;
+}
+function fitEllipse(S) { /* S: sample points; returns { cx, cy, a, b, th } or null */
+  const N = S.length / 2;
+  let cx = 0, cy = 0;
+  for (let i = 0; i < N; i++) { cx += S[i * 2]; cy += S[i * 2 + 1]; }
+  cx /= N; cy /= N;
+  let sxx = 0, syy = 0, sxy = 0;
+  for (let i = 0; i < N; i++) { const x = S[i * 2] - cx, y = S[i * 2 + 1] - cy; sxx += x * x; syy += y * y; sxy += x * y; }
+  const th = 0.5 * Math.atan2(2 * sxy, sxx - syy), c = Math.cos(th), sn = Math.sin(th);
+  let u4 = 0, v4 = 0, u2v2 = 0, u2 = 0, v2 = 0;
+  for (let i = 0; i < N; i++) { const x = S[i * 2] - cx, y = S[i * 2 + 1] - cy, u = x * c + y * sn, v = -x * sn + y * c; u4 += u * u * u * u; v4 += v * v * v * v; u2v2 += u * u * v * v; u2 += u * u; v2 += v * v; }
+  const det = u4 * v4 - u2v2 * u2v2;
+  if (!(Math.abs(det) > 1e-12)) return null;
+  const A = (u2 * v4 - v2 * u2v2) / det, B = (v2 * u4 - u2 * u2v2) / det;
+  if (!(A > 0) || !(B > 0)) return null;
+  return { cx: cx, cy: cy, a: 1 / Math.sqrt(A), b: 1 / Math.sqrt(B), th: th };
+}
+function fitNodes(e, n, t0, dir) { /* n evenly spaced nodes around the ellipse, as a smooth-node ring */
+  const p = new Float32Array(n * 2), c = Math.cos(e.th), sn = Math.sin(e.th);
+  for (let i = 0; i < n; i++) { const t = t0 + dir * 2 * Math.PI * i / n, u = e.a * Math.cos(t), v = e.b * Math.sin(t); p[i * 2] = e.cx + u * c - v * sn; p[i * 2 + 1] = e.cy + u * sn + v * c; }
+  return { h: 0, open: 0, p: p, k: new Uint8Array(n).fill(1) };
+}
+function fitCurvePts(ring, per) { /* the drawn curve of a node ring, as a polyline */
+  const seg = nodesToSegments(ring), out = [];
+  for (let s = 0; s < seg.length; s += 8) for (let j = 0; j < per; j++) {
+    const t = j / per, m = 1 - t, a = m * m * m, b = 3 * m * m * t, c = 3 * m * t * t, d = t * t * t;
+    out.push(a * seg[s] + b * seg[s + 2] + c * seg[s + 4] + d * seg[s + 6], a * seg[s + 1] + b * seg[s + 3] + c * seg[s + 5] + d * seg[s + 7]);
+  }
+  return out;
+}
+function fitDist(pts, poly) { /* largest distance from any point in pts to the closed polyline poly (flat arrays) */
+  let worst = 0;
+  const m = poly.length / 2;
+  for (let i = 0; i < pts.length; i += 2) {
+    let best = Infinity;
+    for (let j = 0; j < m; j++) {
+      const k = (j + 1) % m, x1 = poly[j * 2], y1 = poly[j * 2 + 1], dx = poly[k * 2] - x1, dy = poly[k * 2 + 1] - y1, l2 = dx * dx + dy * dy;
+      let t = l2 > 0 ? ((pts[i] - x1) * dx + (pts[i + 1] - y1) * dy) / l2 : 0;
+      t = t < 0 ? 0 : t > 1 ? 1 : t;
+      const d = Math.hypot(pts[i] - (x1 + dx * t), pts[i + 1] - (y1 + dy * t));
+      if (d < best) best = d;
+    }
+    if (best > worst) worst = best;
+  }
+  return worst;
+}
+function fitShape(ring) { /* returns { ring, kind, n, err } or { fail: text } */
+  const P = ring.p, n0 = P.length / 2, S = fitSamples(P, Math.max(256, n0));
+  if (!S) return { fail: 'No circle or ellipse fits.' };
+  const e = fitEllipse(S);
+  if (!e || !(e.a > 1) || !(e.b > 1)) return { fail: 'No circle or ellipse fits.' };
+  const circle = Math.abs(e.a - e.b) / Math.max(e.a, e.b) <= 0.02;
+  if (circle) { e.a = e.b = (e.a + e.b) / 2; }
+  const c = Math.cos(e.th), sn = Math.sin(e.th), u0 = (P[0] - e.cx) * c + (P[1] - e.cy) * sn, v0 = -(P[0] - e.cx) * sn + (P[1] - e.cy) * c, t0 = Math.atan2(v0 / e.b, u0 / e.a);
+  let area0 = 0; for (let i = 0; i < n0; i++) { const j = (i + 1) % n0; area0 += P[i * 2] * P[j * 2 + 1] - P[j * 2] * P[i * 2 + 1]; }
+  const probe = fitNodes(e, 24, t0, 1); let area1 = 0; for (let i = 0; i < 24; i++) { const j = (i + 1) % 24; area1 += probe.p[i * 2] * probe.p[j * 2 + 1] - probe.p[j * 2] * probe.p[i * 2 + 1]; }
+  const dir = (area0 >= 0) === (area1 >= 0) ? 1 : -1; /* same winding as the original */
+  const ell = function (x, y) { const u = (x - e.cx) * c + (y - e.cy) * sn, v = -(x - e.cx) * sn + (y - e.cy) * c, f = (u / e.a) * (u / e.a) + (v / e.b) * (v / e.b) - 1, g = 2 * Math.hypot(u / (e.a * e.a), v / (e.b * e.b)); return g > 0 ? Math.abs(f) / g : 0; };
+  let res = null;
+  for (let q = 0; q < FIT_NODES.length && !res; q++) {
+    const r = fitNodes(e, FIT_NODES[q], t0, dir), cp = fitCurvePts(r, 16);
+    let w = 0; for (let i = 0; i < cp.length; i += 2) w = Math.max(w, ell(cp[i], cp[i + 1]));
+    if (w <= FIT_NODE_ERR || q === FIT_NODES.length - 1) res = r;
+  }
+  const err = Math.max(fitDist(S, fitCurvePts(res, 32)), fitDist(fitCurvePts(res, 8), Array.from(S)));
+  if (err > FIT_TOL) return { fail: 'No circle or ellipse fits (off by ' + err.toFixed(1) + ' px).' };
+  res.h = ring.h ? 1 : 0;
+  return { ring: res, kind: circle ? 'Circle' : 'Ellipse', n: res.p.length / 2, err: err };
+}
+function fitBuild() {
+  fitEl.textContent = '';
+  const head = document.createElement('div'); head.className = 'pal-head';
+  const t = document.createElement('h3'); t.textContent = 'Fit shape'; head.appendChild(t); fitEl.appendChild(head);
+  fit.text = document.createElement('p'); fit.text.className = 'sub'; fit.text.id = 'fit-text'; fitEl.appendChild(fit.text);
+  const row = document.createElement('div'); row.className = 'ctx-grid';
+  const c = document.createElement('button'); c.type = 'button'; c.className = 'btn hit'; c.id = 'fit-cancel'; c.textContent = 'Cancel'; c.addEventListener('click', function () { fitClose(false); });
+  const o = document.createElement('button'); o.type = 'button'; o.className = 'btn btn-primary hit'; o.id = 'fit-ok'; o.textContent = 'Confirm'; o.addEventListener('click', function () { fitClose(true); });
+  row.appendChild(c); row.appendChild(o); fitEl.appendChild(row);
+}
+function openFit() {
+  const sp = selPart();
+  if (!sp || sp.locked || fit.open || partOpen(sp)) return;
+  if (sp.rings.length !== 1 || sp.rings[0].open) { flashNote('Fit shape works on single-outline parts'); return; }
+  const r = fitShape(sp.rings[0]);
+  if (r.fail) { flashNote(r.fail); return; }
+  closePalette(); closeGmenu();
+  fit.open = true; fit.id = sp.id; fit.ring = r.ring; fit.path = new Path2D(); ringToPath(fit.path, r.ring);
+  if (!fit.text) fitBuild();
+  fit.text.textContent = r.kind + ': ' + (sp.rings[0].p.length / 2).toLocaleString() + ' points to ' + r.n + '. Max error ' + r.err.toFixed(1) + ' px.';
+  fitEl.hidden = false; requestRender();
+}
+function fitClose(commit) {
+  if (!fit.open) return;
+  fit.open = false; fitEl.hidden = true;
+  const id = fit.id, ring = fit.ring; fit.path = null; fit.ring = null;
+  if (commit) modelEdit('Fit shape', function () { const f = findPart(id); if (f) setRings(f.p, [ring]); });
+  else requestRender();
+}
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') fitClose(false); });
 
 /* =====================================================================================
    Fine Edit drawing (Stage 6A, Sec 8): Polygon, Rectangle, Ellipse, Line

@@ -3,22 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Fit shape (P24 option A): circles and ellipses
-**Status:** Not yet authorized. **Target version:** v0.32. Source: P24 in PROPOSALS.md (option A); builds on the Curves C1 to C3 nodes. Wrapping prep stays last.
-**Why:** a traced or hand-drawn circle or ellipse (a die pip, a wheel, an eye) is hundreds of points or a lumpy polygon. One tap replaces it with a few smooth nodes that draw as a true oval, so it is smaller, cleaner and easy to edit.
-- **Button:** **Fit shape** in the Fine Edit context bar next to Simplify (same size, same enabled rules: a part is selected, not locked, not open). Tooltip and label "Fit shape". Point Edit mode is not needed; it works on the whole part.
-- **What it looks at:** a part with exactly one closed ring. Parts with holes or several rings: the button shows "Fit shape works on single-outline parts" (v1 keeps it simple). *(Added by Claude: single ring only in v1. Change before authorizing if wanted.)*
-- **The fit:** find the best ellipse through the ring's points (least-squares ellipse fit, any rotation; a circle is just an ellipse with equal axes and is reported as "Circle" when the axes are within 2%). Then measure how far the ring's points are from that ellipse.
-- **Accept rule:** the largest distance must be 1.5 px or less (about 1% of a 150 px shape), otherwise the message says "No circle or ellipse fits (off by N px)" and nothing changes. Tolerance is fixed, no slider. *(Added by Claude: 1.5 px, fixed. Change before authorizing if wanted.)*
-- **The result:** smooth auto-handle nodes (kind 1) spaced evenly around the ellipse. The count is the smallest of 6, 8, 12, 16 or 24 for which the drawn curve stays within 0.5 px of the true ellipse. A circle of radius 100 should need about 8 to 12. The part keeps its id, name, colors, stroke and opacity; only the ring is replaced. Start point and direction follow the original ring, so nothing flips.
-- **Preview and Confirm:** tapping Fit shape shows the fitted outline over the part (dashed accent line, the old outline stays) and a small bar: "Circle: 214 points to 8. Max error 0.4 px." with **Confirm** and **Cancel** (same bar style as Simplify). Nothing changes until Confirm. Escape or tapping elsewhere cancels.
-- **Undo:** one step, "Fit shape". Point counts and the layer panel update through the usual path.
-- **Exports and saves:** nothing new; the ring is an ordinary smooth ring (SVG `C`, JONV `moveToSmooth` and `smoothTo`, JONP kinds).
-- **Not in this build:** lines and rectangles, multi-ring parts, a tolerance slider, auto-detect at trace time (P24 options B and C).
-- **Check list:** a traced circle, a traced ellipse (rotated 30 degrees), a hand-drawn polygon circle and a drawn ellipse all fit; node count and measured max error printed for each; a star, a square and a kidney shape are refused with the message and stay untouched; part with a hole is refused with the single-outline message; open Line is disabled; locked part is disabled; Cancel and Escape change nothing; Confirm is one undo step and undo restores the exact old ring; curve ring and flipped part work; the fitted part exports (SVG, JONV round trip, JONP) and matches the Output preview; layouts 390x844 and 360x640 (context bar still scrolls, 40 px buttons like the rest); earlier checks pass; 0 JS errors.
-- **Risk:** the ellipse fit is numerical; a noisy or very thin shape can give a bad fit. The accept rule (max distance 1.5 px) is the guard, and Confirm is the second.
-
-
 
 ## Build Planner
 
@@ -184,8 +168,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 31. Stage 7C2 — JONP project file, Save Project / Load Project (v0.27)
-`index.html`: Save Project (Include source image? Yes / No) and Load Project in the Save zone; `snapObject()` (shared with the snapshot store), `buildJonp()`, `parseJonp()`, `jonpPack()` / `jonpUnpack()` (typed arrays in one block, shared arrays stored once), `jonpLoad()` (replace prompt when dirty, gray stand-in without an image). Fixes from my own earlier builds: the file-name stamp in 7A to 7C1 shadowed the project-name `fmtStamp(ms)` (now `fileStamp()`), and JONV canvas size is a plain Int16. Hunter project: 2.3 MB with image, 350 KB without. Worked? Yes, 0 JS errors.
 
 ### 32. Stage 7C3 — JONP hybrid body (v0.28)
 `index.html`: JONP version 2. Palette, reference points, groups and parts are binary (`jonpPartsOut()` / `jonpPartsIn()`: JONV opcodes with Float32 coordinates plus JONP-only part and ring records); settings, color taps and the trace result stay JSON plus the array block. Round trip exact (fractional points, 10,000 px canvas, locked, hidden, stroke width, kinds). Not smaller: hunter without image is 389 KB against 350 KB in 7C2 (one opcode byte per point). A version 1 file is refused. Worked? Yes, 0 JS errors.
@@ -198,3 +180,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 35. Auto Pick: Skin tones (v0.31)
 `index.html`: Skin tones slider (0-4, default 0) in the Auto Pick panel; `isSkinRgb()` (YCbCr rule with a brightness floor); `pickCenters()` seeds reserved skin centers first, they average only skin-range colors and are exempt from the small-cluster drop; "No skin tones found" message. Skin 0 gives byte-identical centers to v0.30. Synthetic test: a small dark skin patch gets its own center with Skin 2 and none without. Hunter: no clear gain (tan fur and leather are mostly in the skin range, so the centers only reshuffle). Worked? Yes, 0 JS errors.
+
+### 36. Fit shape (P24 option A) (v0.32)
+`index.html`: Fit shape button in the Actions tab of the Fine Edit bar; `fitShape()` (centroid, principal axes, least-squares semi-axes, node count 6-24 within 0.5 px, max error measured against the original outline, accepted at 1.5 px or less), preview panel with dashed outline, Confirm (one undo step "Fit shape"), Cancel, Escape, tap elsewhere. Circle 64 points to 12 nodes at 0.2 px; rotated ellipse 40 to 12 at 0.3 px; traced disc 16 to 12 at 1.0 px. Star, square, kidney, multi-ring parts refused. Worked? Yes, 0 JS errors.
