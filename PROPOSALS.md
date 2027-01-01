@@ -59,10 +59,6 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - Note: probably belongs with the session resume screen.
 - Suggested home: Stage 2.
 
-### P12. Save when the app goes to the background
-- Proposed in: Stage 2
-- What: also auto-save the moment the app is hidden or switched away from (not just on the timer). Phones kill background apps without warning; a 5-minute timer can lose work.
-- Suggested home: Stage 2.
 
 ### P13. Undo button on the Load tab
 - Proposed in: Stage 2
@@ -123,6 +119,9 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - Proposed in: Boxy SVG review. A selection box with corner and edge handles for drag-scaling, alongside the existing pinch and Scale % field. Overlaps the one-finger-versus-pinch rules from 5B, so design the touch handling first.
 
 ## Done
+
+### D7. Save when the app goes to the background (was P12)
+- Proposed in: Stage 2. Built in v0.38 with a one-minute guard so the keep-10 history is not flushed.
 
 ### D6. Denoise before tracing (was P5)
 - Proposed in: auto-trace research discussion. Built in v0.37 as the blur half only (slider on the Load tab); posterize left out, Auto Pick already merges colors.

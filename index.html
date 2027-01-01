@@ -672,7 +672,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.37';
+const APP_VERSION = 'v0.38';
 
 /* =====================================================================================
    State
@@ -1787,10 +1787,12 @@ function snapObject(kind) { /* the whole working state; the snapshot store and t
   return { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
     rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, imgScale: imgScale, bg: bgSnap(), dn: dn.lvl, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap, curves: lines.curves, curveSmooth: lines.curveSmooth, cornerAngle: lines.cornerAngle }, trace: serializeTrace(), parts: serializeParts(), sym: symSnap(), refs: refSnap(), schema: 1 };
 }
+let lastSnapAt = 0; /* when the newest snapshot of this session was taken; the background save uses it to stay under the keep-10 limit */
 function doSave(kind) {
   if (!srcImg || !session.imageBlob) return Promise.reject(new Error('nothing to save'));
   const wasStored = session.stored;
   const snap = snapObject(kind);
+  lastSnapAt = snap.savedAt;
   session.dirty = false; /* anything changing from here on counts for the next save */
   return openDb().then(function (db) {
     return new Promise(function (resolve, reject) {
@@ -1863,6 +1865,17 @@ function restartAutoSave() {
     if (srcImg && session.dirty) saveSnapshot('auto').catch(function () {}); /* failure re-marks dirty, so the next tick retries */
   }, settings.autoSaveMinutes * 60000);
 }
+
+/* P12: save the moment the app is hidden. Android can kill a backgrounded WebView without warning, and the timer may be minutes away.
+   Skipped when: nothing changed, Auto-save is off, Simplify is previewing (the parts hold the preview, not your work), or the newest snapshot is
+   under a minute old (the store keeps only SNAP_LIMIT snapshots, so rapid app switching must not push older ones out). The project stays marked changed
+   when skipped, so the timer or the next hide saves it. hide + pagehide fire together: the one-minute rule makes them one save. */
+function saveOnHide() {
+  if (!settings.autoSaveOn || !srcImg || !session.dirty || simp.open || Date.now() - lastSnapAt < 60000) return;
+  saveSnapshot('auto').catch(function () {});
+}
+document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'hidden') saveOnHide(); });
+window.addEventListener('pagehide', saveOnHide);
 
 /* ---------- Manual save: Save now on the Output tab ---------- */
 const saveBtn = document.getElementById('btn-save-now');
