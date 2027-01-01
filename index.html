@@ -633,6 +633,10 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
         <button class="btn hit" id="btn-cancel-trace" type="button">Cancel</button>
       </div>
       <p class="sub" id="trace-status" role="status"></p>
+      <div id="trace-view" hidden>
+        <button class="btn hit" id="btn-trace-eye" type="button" aria-pressed="true"></button>
+        <div id="trace-op-host"></div>
+      </div>
     </div>
   </div>
 </section>
@@ -667,7 +671,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.35';
+const APP_VERSION = 'v0.36';
 
 /* =====================================================================================
    State
@@ -3237,15 +3241,27 @@ function meanHex(mask, d) {
   return '#' + [r, g, b].map(function (v) { return Math.round(v / n).toString(16).padStart(2, '0'); }).join('');
 }
 function tracePoints() { return trace.layers.reduce(function (a, l) { return a + l.rings.reduce(function (b, r) { return b + r.p.length / 2; }, 0); }, 0); }
+/* P16: view-only switches for the Trace tab (not saved, not exported): show/hide the traced layers and fade them over the image */
+const traceView = { show: true, op: 100 };
+let traceFade = null; /* scratch canvas: the layers are drawn there at full strength, then laid over once at the chosen opacity, so stacked layers do not show through each other */
 function drawTrace() {
+  if (!traceView.show || traceView.op <= 0) return;
+  const fade = traceView.op < 100;
+  let g = ctx;
+  if (fade) {
+    if (!traceFade) traceFade = document.createElement('canvas');
+    if (traceFade.width !== canvasEl.width || traceFade.height !== canvasEl.height) { traceFade.width = canvasEl.width; traceFade.height = canvasEl.height; }
+    g = traceFade.getContext('2d'); g.setTransform(1, 0, 0, 1, 0, 0); g.clearRect(0, 0, traceFade.width, traceFade.height); g.setTransform(ctx.getTransform());
+  }
   trace.layers.forEach(function (l) {
     if (!l.path) {
       l.path = new Path2D();
       l.rings.forEach(function (r) { ringToPath(l.path, r); });
     }
-    ctx.fillStyle = l.color;
-    ctx.fill(l.path, 'evenodd'); /* holes are rings with the opposite winding; even-odd cuts them out */
+    g.fillStyle = l.color;
+    g.fill(l.path, 'evenodd'); /* holes are rings with the opposite winding; even-odd cuts them out */
   });
+  if (fade) { ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = traceView.op / 100; ctx.drawImage(traceFade, 0, 0); ctx.restore(); }
 }
 
 /* ---------- UI ---------- */
@@ -3263,12 +3279,20 @@ function refreshTraceUi() {
   runTraceBtn.disabled = trace.running || !sampled || !srcImg;
   clearTraceBtn.disabled = !trace.running && !trace.layers.length;
   traceProg.hidden = !trace.running;
+  document.getElementById('trace-view').hidden = !trace.layers.length;
   const st = document.getElementById('trace-status');
   if (trace.running) st.textContent = 'Tracing...';
   else if (!trace.layers.length) st.textContent = sampled ? 'No trace yet. Tap Run Trace.' : 'Pick colors on the Colors tab first.';
   else st.textContent = trace.layers.length + ' layers, ' + tracePoints().toLocaleString() + ' points. ' + (trace.sig === traceSig() ? 'Up to date.' : 'Out of date: run again.');
 }
 function setTrace(layers, sig, keepParts) { trace.layers = layers; trace.sig = sig; if (!keepParts) rebuildParts(); refreshTraceUi(); render(); }
+
+const traceEye = document.getElementById('btn-trace-eye');
+function syncTraceEye() { traceEye.setAttribute('aria-pressed', traceView.show ? 'true' : 'false'); traceEye.innerHTML = svgIcon(traceView.show ? 'i-eye' : 'i-eye-off') + (traceView.show ? 'Hide trace' : 'Show trace'); }
+const traceOp = createSliderPair({ label: 'Trace opacity', min: 0, max: 100, step: 1, value: 100, onChange: function (v) { traceView.op = v; render(); } });
+document.getElementById('trace-op-host').appendChild(traceOp.el);
+traceEye.addEventListener('click', function () { traceView.show = !traceView.show; syncTraceEye(); render(); });
+syncTraceEye();
 
 /* Stage 5A: a new run replaces the traced parts, so edits made in Fine Edit need a yes first. Manual parts are never touched. */
 function runTrace() {

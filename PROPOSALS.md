@@ -81,9 +81,6 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - What: a copy button on each card to branch a project before trying something risky.
 - Suggested home: after Stage 2.
 
-### P16. Show / hide the traced layers
-- Proposed in: Stage 4B. An eye toggle plus a 0–100% opacity slider on the Trace tab, so you can flip between your image and the trace to judge it. Competing tracers all have a before/after view.
-
 
 ### P18. Live low-resolution preview while you drag the Lines sliders
 - Proposed in: Stage 4B. Re-trace a small copy as you move Point density or Smoothing, so you see the effect without pressing Run Trace.
@@ -133,6 +130,9 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - Proposed in: Boxy SVG review. A selection box with corner and edge handles for drag-scaling, alongside the existing pinch and Scale % field. Overlaps the one-finger-versus-pinch rules from 5B, so design the touch handling first.
 
 ## Done
+
+### D5. Show / hide the traced layers (was P16)
+- Proposed in: Stage 4B. Built in v0.36: eye button and opacity slider on the Trace tab.
 
 ### D4. Cancel button while a trace runs (was P17)
 - Proposed in: Stage 4B. Built in v0.35: Cancel under the progress bar, keeps the earlier trace.
