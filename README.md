@@ -3,6 +3,18 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### Stage 2 gap: back to Projects, and a true New Project
+**Status:** Not yet authorized. **Target version:** v0.30. Spec: Sec 12 (resume screen), Sec 5 (save). Closes the Needs Decision note that nothing says how to get back to the Projects screen mid-session.
+**Why:** today the Projects screen shows only on app open. Once you are in a project there is no way back to your other projects, and "Start New Project" from any later screen would leave the old project loaded. Also, loading a new image replaces the open project without saving its unsaved changes first.
+- **Projects button:** a **Projects** button at the top of the Settings panel (the panel is reachable from every tab, so no new button on the tool strip). Tapping it closes Settings, saves the open project silently as a manual save when it has unsaved changes, then shows the Projects screen (same screen, same cards, updated list). If that save fails, a confirm appears: "Could not save. Leave anyway?" (Leave / Stay). *(Added by Claude: Settings, not a new tab or tool-strip icon. Change before authorizing if wanted.)*
+- **Start New Project from mid-session:** the Projects screen's **Start New Project** button resets the app to the empty state, as on first open: no image, no parts, no trace, no colors, default canvas, undo cleared, Load tab selected. It must not leave the old project in memory. One reset function (`newBlankState()`) that `beginProject()` can also call, so there is one list of things to reset.
+- **Back out:** the Projects screen gets a **Back** button (only when a project is open) that returns to where you were, with nothing changed. A project you just saved is still open; tapping its card resumes that snapshot as today.
+- **Load Image over an open project:** if the open project has unsaved changes, save it silently first (same rule as the Projects button), then start the new project. No prompt unless the save fails. *(Added by Claude: silent save instead of a confirm, because the old project stays in the list. Change before authorizing if wanted.)*
+- **Not changed:** auto-save timing, the 10-snapshot limit, card layout, rename and delete.
+- **Check list:** Settings shows Projects; tap with unsaved changes creates a snapshot (count +1, timestamp updates) and shows the list with the current project on top; tap with no changes adds no snapshot; Back returns to the same tab and view with parts intact; Start New Project from mid-session gives an empty app (no image, 0 pts, 0 colors, 0 layers, Load tab) and the old project is in the list; resuming it restores everything (compare the 7C2 fingerprint); Load Image over a dirty project saves first; forced save failure shows the confirm and Stay keeps the project; first-open flow (no back button, Start New) unchanged; layouts 390x844 and 360x640; all earlier checks pass; 0 JS errors.
+- **Risk:** the empty-state reset touches every subsystem (colors, trace, parts, palette, symmetry, Remove background, view). A missed reset shows as leftover state in the new project; the fingerprint comparison against a fresh page is the guard.
+
+
 
 ## Build Planner
 
@@ -40,7 +52,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Loading screen on every app open (Sec 12)
 - [x] Empty-state landing page with "Start New Project" (Sec 12)
 - [x] Auto-save, rolling 10 slots (Sec 5) — 10 rolling snapshots per project
-- [ ] Slot contents: project data, colors with names, timestamp, ~120×80 base64 thumbnail (Sec 5) — everything but colors; the `colors` field is saved empty until Stage 4A
+- [x] Slot contents: project data, colors with names, timestamp, ~120×80 base64 thumbnail (Sec 5)
 - [x] Manual save into the same 10-slot system (Sec 5)
 - [x] Resume screen: up to 10 cards, editable name, timestamp, delete with confirmation, Start New Project pinned below (Sec 12) — one card per project, snapshot list on tap
 - [x] Smooth fade into resumed session (Sec 5, 12)
