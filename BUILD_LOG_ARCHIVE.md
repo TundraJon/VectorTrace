@@ -41,3 +41,6 @@
 
 ### 28. Load tab: Remove background and Edge trim (v0.24)
 `index.html`: `bgRem`, `bgApply()` (border flood, Edge trim growth, alpha 0 in `getRaster()`), `bgAutoColor()`, `bgTint()`, `bgPickTap()`, Load tab controls (switch, Tolerance, Edge trim, swatch, Pick background, Auto), snapshot field `bg`, `bg` part in `traceSig()`, tint in `render()`. 4 MP mask builds under 300 ms. Worked? Yes, 0 JS errors.
+
+### 29. Stage 7B — PNG export with resolution chooser (v0.25)
+`index.html`: Export PNG button and chooser panel (1x-4x, custom width, live output size, Transparent / White), `pngDims()`, `pngBlob()` (draws the `buildSvg()` text into an offscreen canvas), 16 MP cap. Hunter at 4x in under 3 s; matches the Output preview. Worked? Yes, 0 JS errors.

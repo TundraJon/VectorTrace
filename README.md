@@ -3,18 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Stage 2 gap: back to Projects, and a true New Project
-**Status:** Not yet authorized. **Target version:** v0.30. Spec: Sec 12 (resume screen), Sec 5 (save). Closes the Needs Decision note that nothing says how to get back to the Projects screen mid-session.
-**Why:** today the Projects screen shows only on app open. Once you are in a project there is no way back to your other projects, and "Start New Project" from any later screen would leave the old project loaded. Also, loading a new image replaces the open project without saving its unsaved changes first.
-- **Projects button:** a **Projects** button at the top of the Settings panel (the panel is reachable from every tab, so no new button on the tool strip). Tapping it closes Settings, saves the open project silently as a manual save when it has unsaved changes, then shows the Projects screen (same screen, same cards, updated list). If that save fails, a confirm appears: "Could not save. Leave anyway?" (Leave / Stay). *(Added by Claude: Settings, not a new tab or tool-strip icon. Change before authorizing if wanted.)*
-- **Start New Project from mid-session:** the Projects screen's **Start New Project** button resets the app to the empty state, as on first open: no image, no parts, no trace, no colors, default canvas, undo cleared, Load tab selected. It must not leave the old project in memory. One reset function (`newBlankState()`) that `beginProject()` can also call, so there is one list of things to reset.
-- **Back out:** the Projects screen gets a **Back** button (only when a project is open) that returns to where you were, with nothing changed. A project you just saved is still open; tapping its card resumes that snapshot as today.
-- **Load Image over an open project:** if the open project has unsaved changes, save it silently first (same rule as the Projects button), then start the new project. No prompt unless the save fails. *(Added by Claude: silent save instead of a confirm, because the old project stays in the list. Change before authorizing if wanted.)*
-- **Not changed:** auto-save timing, the 10-snapshot limit, card layout, rename and delete.
-- **Check list:** Settings shows Projects; tap with unsaved changes creates a snapshot (count +1, timestamp updates) and shows the list with the current project on top; tap with no changes adds no snapshot; Back returns to the same tab and view with parts intact; Start New Project from mid-session gives an empty app (no image, 0 pts, 0 colors, 0 layers, Load tab) and the old project is in the list; resuming it restores everything (compare the 7C2 fingerprint); Load Image over a dirty project saves first; forced save failure shows the confirm and Stay keeps the project; first-open flow (no back button, Start New) unchanged; layouts 390x844 and 360x640; all earlier checks pass; 0 JS errors.
-- **Risk:** the empty-state reset touches every subsystem (colors, trace, parts, palette, symmetry, Remove background, view). A missed reset shows as leftover state in the new project; the fingerprint comparison against a fresh page is the guard.
-
-
 
 ## Build Planner
 
@@ -159,7 +147,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [ ] Sage layer names can truncate at 360px wide ("Horizo…" for "Horizon line"); row has little room at that width (seen in Stage 0 mockup)
 - [x] Tab bar position: spec Sec 2 says tabs "across the top"; the approved Stage 0 mockup showed them at the bottom. Resolved by user: tabs on top (built in 1A)
 - [ ] Sec 13 puts custom canvas-background presets inside the project file, but there are no projects until Stage 2 (JONP in Stage 7). Queue 1B keeps them in localStorage for now
-- [ ] Sec 12 shows the resume screen only on app open; nothing says how to get back to it or start a second project mid-session. Stage 2 Queue does not add a way
+- [x] Sec 12 shows the resume screen only on app open: Settings > Projects now saves and shows it, with Back to project and a true empty New Project (v0.30).
 - [x] Sec 5 says "rolling 10 slots" without saying per what. Resolved by user: 10 rolling slots per project; resume screen is one card per project, tap opens its snapshot list, no project cap
 - [x] Sec 13 leaves defaults open for canvas background, symmetry mode and stroke-width range, and says app theme default is "TBD when visual design is defined"; Queue 1B proposes values. Resolved: built in 1B with the proposed values (user authorized the build)
 - [x] Stats strip now counts Fine Edit parts and their points (Stage 5A). It still shows `[0 layers]` before the first trace, and the Auto Trace tab never shows the trace's own counts.
@@ -178,8 +166,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 29. Stage 7B — PNG export with resolution chooser (v0.25)
-`index.html`: Export PNG button and chooser panel (1x-4x, custom width, live output size, Transparent / White), `pngDims()`, `pngBlob()` (draws the `buildSvg()` text into an offscreen canvas), 16 MP cap. Hunter at 4x in under 3 s; matches the Output preview. Worked? Yes, 0 JS errors.
 
 ### 30. Stage 7C1 — JONV export (v0.26)
 `index.html`: Export JONV button, `jonWriter()` (shared byte writer: Int16 x10, null-terminated and length-byte strings, RGB), `buildJonv()` (header, ref points, optional `setMirrorAxis`, groups and parts as draw codes; version 2 only with smooth nodes; clamped points counted). Scratch decoder round trips the hunter (nodes, smooth kinds equal the model; re-drawn file matches the preview). Notes: stroke width is a whole number (1 byte); holes use even-odd. Worked? Yes, 0 JS errors.
@@ -192,3 +178,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 33. Open-path guard (v0.29)
 `index.html`: `afterModel()` forces fill off on any part whose rings are all open. Scratch test ran flip, duplicate, move to group, undo, point edit and save/restore on a Line; none left a fill. Worked? Yes, 0 JS errors.
+
+### 34. Stage 2 gap — back to Projects and a true New Project (v0.30)
+`index.html`: Projects button in Settings (`openProjects()`: silent manual save, then the list; failed save asks "Leave anyway?"), Back to project button on the Projects screen, `newBlankState()` (Start New Project mid-session gives the first-open empty app), `resetWork()` shared with `beginProject()`, Load Image over an open project saves it first. Worked? Yes, 0 JS errors.

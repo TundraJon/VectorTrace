@@ -329,6 +329,9 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 .landing-scroll{flex:1;overflow-y:auto;overflow-x:hidden;display:flex;flex-direction:column;gap:var(--vt-space-3);padding:var(--vt-space-4)}
 .landing-foot{padding:var(--vt-space-4) var(--vt-space-4) calc(var(--vt-space-4) + env(safe-area-inset-bottom));border-top:1px solid var(--vt-border)}
 .landing-foot .btn{width:100%}
+.landing-foot .btn + .btn{margin-top:var(--vt-space-3)}
+.settings-proj{padding-top:var(--vt-space-3)}
+.settings-proj .btn{width:100%}
 .landing-foot[hidden],.landing-head .btn[hidden]{display:none}
 .landing-empty{margin:auto;text-align:center}
 .landing-note{color:#C0392B;font-size:12px}
@@ -466,6 +469,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
       <h3>Settings <span class="ver" data-ver></span></h3>
       <button class="btn btn-icon btn-ghost hit" id="btn-settings-close" aria-label="Close settings"><svg class="icon" aria-hidden="true"><use href="#i-close"/></svg></button>
     </div>
+    <div class="settings-proj"><button class="btn hit" id="btn-projects">Projects</button></div>
     <div class="settings-body" id="settings-body"></div>
   </section>
   <button class="btn btn-icon hit bgcycle" id="btn-bgcycle" aria-label="Cycle canvas background"><span class="bgsw" id="bgcycle-sw"></span></button>
@@ -637,7 +641,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
     <span class="ver" data-ver></span>
   </div>
   <div class="landing-scroll" id="landing-scroll"></div>
-  <div class="landing-foot" id="landing-foot"><button class="btn btn-primary hit" id="btn-start-new">Start New Project</button></div>
+  <div class="landing-foot" id="landing-foot"><button class="btn hit" id="btn-back-project" hidden>Back to project</button><button class="btn btn-primary hit" id="btn-start-new">Start New Project</button></div>
 </section>
 <div class="splash" id="splash" role="status" aria-label="Loading"><div class="wordmark">VectorTrace</div><span class="ver" data-ver></span></div>
 
@@ -660,7 +664,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.29';
+const APP_VERSION = 'v0.30';
 
 /* =====================================================================================
    State
@@ -933,14 +937,18 @@ fileInput.addEventListener('change', function (e) {
   reader.onload = function (evt) {
     const im = new Image();
     im.onload = function () {
-      srcImg = im;
-      beginProject(file); /* a new image is a new project; the old one stays as saved */
-      resetRotation();
-      imgOff.x = 0; imgOff.y = 0; imgScale = 1; syncScaleUi();
-      centerBtn.disabled = false; fitBtn.disabled = false;
-      matchBtn.disabled = false;
-      saveBtn.disabled = false;
-      fitView();
+      const proceed = function () {
+        srcImg = im;
+        beginProject(file); /* a new image is a new project; the old one stays as saved */
+        resetRotation();
+        imgOff.x = 0; imgOff.y = 0; imgScale = 1; syncScaleUi();
+        centerBtn.disabled = false; fitBtn.disabled = false;
+        matchBtn.disabled = false;
+        saveBtn.disabled = false;
+        fitView();
+      };
+      /* the open project is saved first so its unsaved changes stay in the list; a failed save asks before replacing it */
+      if (srcImg && session.dirty) saveSnapshot('manual').then(proceed, function () { showConfirmModal('Could not save the open project. Replace it anyway?', 'Replace', proceed); }); else proceed();
     };
     im.src = evt.target.result;
   };
@@ -1708,6 +1716,9 @@ function beginProject(file) {
   session.imageBlob = file;
   session.stored = false;
   session.dirty = true;
+  resetWork();
+}
+function resetWork() { /* the one list of what a new or empty project starts without */
   fineStart = null;
   sizeStart = null;
   resetColors();
@@ -1896,6 +1907,7 @@ function renderLanding() {
   if (landingView === 'snaps' && !entry) landingView = 'list';
   lScroll.textContent = '';
   lBack.hidden = landingView !== 'snaps';
+  lBackProj.hidden = !srcImg;
   lFoot.hidden = landingView === 'snaps';
   if (landingView === 'snaps') {
     lTitle.textContent = entry.project.name;
@@ -1958,7 +1970,24 @@ function deleteFlow(en) {
 }
 
 function hideLanding() { landingEl.classList.add('gone'); }
-document.getElementById('btn-start-new').addEventListener('click', function () { clearUndo(); hideLanding(); });
+const lBackProj = document.getElementById('btn-back-project');
+function newBlankState() { /* the app as on first open: no image, no parts, default canvas */
+  srcImg = null; raster = null;
+  Object.assign(session, { projectId: null, name: '', createdAt: 0, imageBlob: null, stored: false, dirty: false });
+  resetWork(); resetRotation();
+  imgOff.x = 0; imgOff.y = 0; imgScale = 1; syncScaleUi();
+  appState.canvasW = 400; appState.canvasH = 300; syncSizeInputs();
+  centerBtn.disabled = true; fitBtn.disabled = true; matchBtn.disabled = true; saveBtn.disabled = true;
+  selectTab(0); updateStats(); refreshTraceUi(); render();
+}
+function showLanding() { landingView = 'list'; landingEl.classList.remove('gone'); refreshProjects(); }
+function openProjects() { /* Settings > Projects: save what is open, then show the list */
+  setSettingsOpen(false);
+  if (srcImg && session.dirty) saveSnapshot('manual').then(showLanding, function () { showConfirmModal('Could not save. Leave anyway?', 'Leave', showLanding); }); else showLanding();
+}
+document.getElementById('btn-projects').addEventListener('click', openProjects);
+lBackProj.addEventListener('click', hideLanding);
+document.getElementById('btn-start-new').addEventListener('click', function () { if (srcImg) newBlankState(); clearUndo(); hideLanding(); });
 lBack.addEventListener('click', function () { landingView = 'list'; renderLanding(); });
 
 /* Load a snapshot's image and state back in, exactly as left. Values from storage are re-validated; a bad one falls back
