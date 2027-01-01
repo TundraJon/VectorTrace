@@ -3,6 +3,19 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### P12: Save when the app goes to the background
+**Status:** Not yet authorized. **Target version:** v0.38. Source: P12 in PROPOSALS.md; builds on Auto-save (Stage 2). Wrapping prep stays last.
+**Why:** Android can kill a backgrounded WebView with no warning, and the timer only saves every 1 to 30 minutes. Switching to another app is the moment work is most at risk.
+- **Trigger:** when the page becomes hidden (`visibilitychange` to hidden), and also on `pagehide` as a backup. One save, not two: a second trigger within a second of the first is ignored. *(Added by Claude. Change before authorizing if wanted.)*
+- **What it saves:** the same silent auto snapshot the timer makes (`saveSnapshot('auto')`), only when there is an image and something changed since the last save (`session.dirty`). Nothing changed = no save, no new snapshot.
+- **Switch:** follows the existing **Auto-save** switch in Settings. Auto-save off = no background save either. No new setting. *(Added by Claude. Change before authorizing if wanted.)*
+- **Simplify open:** Simplify Path changes the parts live while you preview. A background save during that would store the preview, so the save is skipped and the project stays marked changed; the next timer tick or the next hide saves it after Confirm or Cancel. *(Added by Claude. Change before authorizing if wanted.)*
+- **No message:** silent, no toast, nothing on screen (the app is hidden anyway). Failures are swallowed like the timer's; the project stays marked changed so the next save retries.
+- **Snapshot history:** the store keeps the newest `SNAP_LIMIT` snapshots per project, oldest dropped first, whatever their kind. So many quick app switches would push older snapshots (manual ones too) out. Guard: a background save is skipped if the project's newest snapshot is under one minute old. *(Added by Claude. Change before authorizing if wanted.)*
+- **Not in this build:** saving mid-trace (a running trace is lost on a kill either way; the last snapshot still restores), changing the timer, a "restored after crash" notice.
+- **Check list:** hide with changes saves once (snapshot count +1, kind auto, state equals the live state); hide with no changes saves nothing; hide with Auto-save off saves nothing; hide and pagehide together = one save; hide while Simplify is open saves nothing and leaves the project marked changed; show again, Confirm, hide saves the confirmed state; ten hide/show cycles in a minute add at most one snapshot and delete none; failed save (IndexedDB blocked) leaves the project marked changed; no image loaded = no save; earlier checks pass; 0 JS errors.
+- **Risk:** a save while the page is being hidden may not finish if the browser is killed at once. The IndexedDB write is short, so it usually lands; the timer stays as the second line of defense.
+
 
 ## Build Planner
 
