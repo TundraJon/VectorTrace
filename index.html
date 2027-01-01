@@ -504,6 +504,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
   <div class="prow"><button class="btn btn-icon hit" id="ref-vis-0" data-i="0" aria-pressed="false" aria-label="Show Point A"><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg></button><input id="ref-name-0" data-i="0" type="text" maxlength="24" autocomplete="off" aria-label="Name of the first point"></div>
   <div class="prow"><button class="btn btn-icon hit" id="ref-vis-1" data-i="1" aria-pressed="false" aria-label="Show Point B"><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg></button><input id="ref-name-1" data-i="1" type="text" maxlength="24" autocomplete="off" aria-label="Name of the second point"></div>
   <div class="pnote">Eye shows or hides a point. Drag a shown point to move it.</div>
+  <button class="btn hit" id="ref-straighten" type="button">Straighten to A and B</button>
 </div>
 <div class="qmenu" id="qmenu" hidden>
   <button class="btn hit" data-a="rename">Rename</button>
@@ -672,7 +673,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.41';
+const APP_VERSION = 'v0.42';
 
 /* =====================================================================================
    State
@@ -5047,6 +5048,32 @@ symPos.addEventListener('change', function () {
   if (!isFinite(v) || numOr(v, 0, 1e5) === (symAxis.ang === 90 ? symAxis.cx : symAxis.cy)) { symSyncUi(); return; } /* a bad or unchanged number adds no undo step (the browser's own change on blur would repeat one) */
   symEdit('Move axis', function () { if (symAxis.ang === 90) symAxis.cx = numOr(v, 0, 1e5); else symAxis.cy = numOr(v, 0, 1e5); });
 });
+/* P27: turn the image so the line from Point A to Point B is exactly vertical or horizontal (whichever is closer, so at most 45 degrees), carry the two
+   points along so they stay on the features they mark, then put the symmetry axis through both. Traced shapes and parts live on the canvas and stay put. */
+function straightenApply(q, f, refs, sym) {
+  rot.quarters = q; rot.fine = f; applyRotation(); loadUi.fine.set(f);
+  refPut(refs); symPut(sym); markDirty(); refreshTraceUi(); render();
+}
+function straightenToPoints() {
+  if (!srcImg) return;
+  if (!(refPts[0].vis && refPts[1].vis)) { flashNote('Show Point A and Point B first'); return; }
+  const a = refPos(0), b = refPos(1);
+  if (Math.hypot(b.x - a.x, b.y - a.y) < 20) { flashNote('Points A and B are too close'); return; }
+  const go = function () {
+    const theta = Math.atan2(b.y - a.y, b.x - a.x) * 180 / Math.PI, m = Math.round(theta / 90) * 90, delta = m - theta, rad = delta * Math.PI / 180, co = Math.cos(rad), si = Math.sin(rad);
+    const turn = function (p) { const dx = p.x - imgOff.x, dy = p.y - imgOff.y; return { x: imgOff.x + dx * co - dy * si, y: imgOff.y + dx * si + dy * co }; }; /* about the image center, the same pivot the view rotation uses */
+    const a2 = turn(a), b2 = turn(b), total = rot.quarters * 90 + rot.fine + delta, q = Math.round(total / 90), f = total - q * 90;
+    const before = { q: rot.quarters, f: rot.fine, refs: refSnap(), sym: symSnap() };
+    const refs = refPts.map(function (r, i) { const p = i ? b2 : a2; return { name: r.name, x: p.x, y: p.y, vis: r.vis }; });
+    const vertical = Math.abs(m / 90) % 2 === 1, sym = { on: true, cx: (a2.x + b2.x) / 2, cy: (a2.y + b2.y) / 2, ang: vertical ? 90 : 0 };
+    straightenApply(((q % 4) + 4) % 4, f, refs, sym);
+    pushUndo('Straighten to A and B', function () { straightenApply(before.q, before.f, before.refs, before.sym); });
+    refPanel.hidden = true;
+  };
+  if (trace.layers.length || model.groups.some(function (g) { return g.parts.length; })) showConfirmModal('Your traced shapes stay where they are and will no longer match the turned image. Turn the image anyway?', 'Turn', go);
+  else go();
+}
+document.getElementById('ref-straighten').addEventListener('click', straightenToPoints);
 refPanel.addEventListener('click', function (e) {
   const b = e.target.closest('button[data-i]'); if (!b) return;
   const i = +b.dataset.i; refEdit((refPts[i].vis ? 'Hide ' : 'Show ') + refPts[i].name, function () { refPts[i].vis = !refPts[i].vis; });

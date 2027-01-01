@@ -3,22 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### P27 (reworked): Straighten the image to Point A and Point B
-**Status:** Not yet authorized. **Target version:** v0.42. Source: P27 in PROPOSALS.md, reworked with the user. Replaces the earlier "slanted axis" draft: the image is rotated, the axis stays vertical or horizontal (no Sec 13 change, no new axis math). Builds on Reference points and Symmetry (Stage 6B) and Fine rotation (Stage 3). Wrapping prep stays last.
-**Why:** a reference image (a ship, a drawing) that is a little skewed has a nose-to-tail line that is not straight up or across. Place Point A at the front and Point B at the back, tap one button, and the app turns the image so that line is exactly vertical or horizontal, then runs the symmetry axis exactly through both points.
-- **Button:** **Straighten to A and B** in the Reference points panel. Tapping it is the "accept": nothing rotates while you are still dragging the points, so you can adjust them as much as you like first. *(Added by Claude. Change before authorizing if wanted.)*
-- **Needs:** both points shown and at least 20 px apart. Otherwise a note: "Show Point A and Point B first" or "Points A and B are too close", and nothing changes.
-- **The turn:** the angle of the line from A to B is measured on screen. The image is rotated by the smallest amount that makes that line vertical or horizontal, whichever is closer, so the turn is never more than 45 degrees. The amount is added to the existing rotation (Fine rotation plus the 90-degree quarter turns are kept consistent: if the slider would go past plus or minus 45, the extra goes into a quarter turn, so the picture is the same). The image rotates about its own center, like the Fine rotation slider does.
-- **The points go with the image:** Point A and Point B are turned by the same angle about the same center, so they stay on the nose and the tail. They do not drift off the features you placed them on.
-- **The axis:** symmetry is switched on if it was off; the axis orientation becomes vertical (if the line ended up up-and-down) or horizontal, and its position is set exactly through both points (A and B now share one x, or one y). It is the normal free axis afterwards: drag it, type a position, Free it. Nothing is linked. *(Added by Claude. Change before authorizing if wanted.)*
-- **Traced shapes and drawn parts do not rotate:** they live on the canvas, not on the image. If a trace or any part exists, a confirm appears first: "Your traced shapes stay where they are and will no longer match the turned image. Turn the image anyway?" with Turn and Cancel. Best used before tracing. The trace shows "Out of date" afterwards, as it does for any rotation. *(Added by Claude. Change before authorizing if wanted.)*
-- **Undo:** one step, "Straighten to A and B". It restores the rotation, both points, and the axis (on/off, orientation, position) together. The Fine rotation slider follows.
-- **Saved:** nothing new; rotation, points and axis are already in the project snapshot.
-- **Exports:** nothing new.
-- **Not in this build:** a slanted axis at any angle (dropped), keeping the axis linked to the points, rotating traced shapes and parts along with the image, straightening without two points.
-- **Check list:** a test image drawn with a known 17-degree skew (nose and tail marked): after the button the nose and tail pixels of the image lie on one vertical line on screen (measured, within 0.5 px) and the points sit on them; a line nearer horizontal (for example 70 degrees off vertical) ends up horizontal; exactly 45 degrees picks one side without failing; points already aligned: turn is 0 and nothing jumps; existing Fine rotation 30 plus a needed turn of 20 rolls into a quarter turn with an identical picture; a flipped image (Flip H) straightens correctly; an image with offset and scale (P22) rotates about its center and the points still sit on their features; the axis passes through both points (each point's distance to the axis under 0.001 px); symmetry was off: it is on afterwards, and Undo turns it off again; a trace or part exists: the confirm appears, Cancel changes nothing, Turn rotates and the trace says Out of date; undo restores rotation, points and axis exactly; points hidden or too close give the notes and change nothing; 360x640 and 390x844 layouts; earlier rotation, symmetry, P25 and P26 checks pass; 0 JS errors.
-- **Risk:** the turn must match the on-screen rotation sign, including flips and quarter turns, or the image turns the wrong way (the check list measures the result on a known image for that reason). Traced shapes are left behind on purpose; the confirm is the guard.
-
 
 ## Build Planner
 
@@ -194,8 +178,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 41. P5: Denoise before tracing (v0.37)
-`index.html`: Load tab slider "Denoise (0 = off)", 0-10 (`dn`, `dnApply()`): 5x5 edge-preserving bilateral filter on the sampling raster, before Remove background; part of the trace signature and the project snapshot; Load tab previews the cleaned image. Default 0 leaves the raster byte-identical. Noisy test image: 3,398 rings / 15,908 points down to 215 / 976 at level 5; flat-patch noise halves, edge contrast kept. Full 4 MP raster: 0.9 to 3.7 s per change (drag is debounced). Worked? Yes, 0 JS errors.
 
 ### 42. P12: Save when the app goes to the background (v0.38)
 `index.html`: `saveOnHide()` on `visibilitychange` (hidden) and `pagehide`: silent auto snapshot when changed, Auto-save on, Simplify closed and the newest snapshot over a minute old. Ten quick hide/show cycles add no snapshot. Worked? Yes, 0 JS errors.
@@ -208,3 +190,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 45. P26: Snap drawn points onto the axis (v0.41)
 `index.html`: `symSnapToAxis()` in `drawPlace()`; with symmetry on, a placed point within 10 screen px of the centerline moves onto it (across-line coordinate only); the polygon close test still uses the raw tap. Half outline with two near-axis ends: 6 nodes and no gap, against 8 nodes and a 3 px gap each side without. Worked? Yes, 0 JS errors.
+
+### 46. P27: Straighten the image to Point A and Point B (v0.42)
+`index.html`: **Straighten to A and B** button in the Reference points panel (`straightenToPoints()`, `straightenApply()`): turns the image by the smallest angle (at most 45 degrees) that makes the A to B line vertical or horizontal, carries both points with it, switches symmetry on and puts the axis through both; confirm when a trace or parts exist; one undo step. 17, 70 and 45 degree skews, flip, offset and scale, and a roll into a quarter turn all end straight within 0.5 px; axis through both points under 0.001 px. Worked? Yes, 0 JS errors.
