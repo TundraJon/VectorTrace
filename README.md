@@ -169,8 +169,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 32. Stage 7C3 — JONP hybrid body (v0.28)
-`index.html`: JONP version 2. Palette, reference points, groups and parts are binary (`jonpPartsOut()` / `jonpPartsIn()`: JONV opcodes with Float32 coordinates plus JONP-only part and ring records); settings, color taps and the trace result stay JSON plus the array block. Round trip exact (fractional points, 10,000 px canvas, locked, hidden, stroke width, kinds). Not smaller: hunter without image is 389 KB against 350 KB in 7C2 (one opcode byte per point). A version 1 file is refused. Worked? Yes, 0 JS errors.
 
 ### 33. Open-path guard (v0.29)
 `index.html`: `afterModel()` forces fill off on any part whose rings are all open. Scratch test ran flip, duplicate, move to group, undo, point edit and save/restore on a Line; none left a fill. Worked? Yes, 0 JS errors.
@@ -183,3 +181,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 36. Fit shape (P24 option A) (v0.32)
 `index.html`: Fit shape button in the Actions tab of the Fine Edit bar; `fitShape()` (centroid, principal axes, least-squares semi-axes, node count 6-24 within 0.5 px, max error measured against the original outline, accepted at 1.5 px or less), preview panel with dashed outline, Confirm (one undo step "Fit shape"), Cancel, Escape, tap elsewhere. Circle 64 points to 12 nodes at 0.2 px; rotated ellipse 40 to 12 at 0.3 px; traced disc 16 to 12 at 1.0 px. Star, square, kidney, multi-ring parts refused. Worked? Yes, 0 JS errors.
+
+### 37. Fit shape on parts with several rings (v0.33)
+`index.html`: `openFit()` fits every closed ring of the part on its own (holes too, hole flag kept); rings that do not fit, open rings and rings with nothing to gain stay as they are; text "N of M rings fit: A points to B. Max error X px."; early reject by the analytic distance keeps a 6,000-ring part at 0.8 s. Hole part 64 to 20 points; mixed part 2 of 4 fit with the square and open Line untouched; one undo step restores all rings. Open question: the 1.5 px rule is absolute, so tiny noisy rings (radius under about 10 px) can pass as ellipses (157 of 6,000 random specks did). Worked? Yes, 0 JS errors.
