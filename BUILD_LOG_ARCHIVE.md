@@ -80,3 +80,6 @@
 
 ### 41. P5: Denoise before tracing (v0.37)
 `index.html`: Load tab slider "Denoise (0 = off)", 0-10 (`dn`, `dnApply()`): 5x5 edge-preserving bilateral filter on the sampling raster, before Remove background; part of the trace signature and the project snapshot; Load tab previews the cleaned image. Default 0 leaves the raster byte-identical. Noisy test image: 3,398 rings / 15,908 points down to 215 / 976 at level 5; flat-patch noise halves, edge contrast kept. Full 4 MP raster: 0.9 to 3.7 s per change (drag is debounced). Worked? Yes, 0 JS errors.
+
+### 42. P12: Save when the app goes to the background (v0.38)
+`index.html`: `saveOnHide()` on `visibilitychange` (hidden) and `pagehide`: silent auto snapshot when changed, Auto-save on, Simplify closed and the newest snapshot over a minute old. Ten quick hide/show cycles add no snapshot. Worked? Yes, 0 JS errors.

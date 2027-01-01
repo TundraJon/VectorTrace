@@ -190,6 +190,11 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 .dfly .prow input{height:var(--vt-touch-target);min-width:0;padding:0 var(--vt-space-3);border:1px solid var(--vt-border);border-radius:var(--vt-radius);background:var(--vt-surface);color:inherit;font:inherit}
 .dfly .prow input[type="number"]{width:88px;text-align:right}
 .dfly .prow input[type="text"]{flex:1;width:130px}
+.dfly .nudgesel{display:flex;gap:var(--vt-space-2)}
+.dfly .nudgesel .btn{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dfly .nudgepad{display:grid;grid-template-columns:repeat(3,var(--vt-touch-target));grid-template-areas:". up ." "left . right" ". down .";gap:var(--vt-space-2);justify-content:center}
+.dfly .nudgepad .btn-icon{min-width:0;width:var(--vt-touch-target);padding:0;justify-content:center}
+.dfly .nudgepad #ref-up{grid-area:up}.dfly .nudgepad #ref-left{grid-area:left}.dfly .nudgepad #ref-right{grid-area:right}.dfly .nudgepad #ref-down{grid-area:down}
 .dfly .pnote{font-size:12px;line-height:1.3;opacity:.8}
 .toolstrip .btn.nofit{display:none} /* 6B: strip buttons the context bar would cover are tucked away while it is open (set by fitStrip) */
 @media (max-height:700px){body.ctx-open #tool-eyedrop{display:none}} /* short phones: the bar would cover it; the palette has its own Eyedropper button */
@@ -503,7 +508,10 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 <div class="dfly pnl" id="refpanel" hidden role="dialog" aria-label="Reference points">
   <div class="prow"><button class="btn btn-icon hit" id="ref-vis-0" data-i="0" aria-pressed="false" aria-label="Show Point A"><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg></button><input id="ref-name-0" data-i="0" type="text" maxlength="24" autocomplete="off" aria-label="Name of the first point"></div>
   <div class="prow"><button class="btn btn-icon hit" id="ref-vis-1" data-i="1" aria-pressed="false" aria-label="Show Point B"><svg class="icon" aria-hidden="true"><use href="#i-eye-off"/></svg></button><input id="ref-name-1" data-i="1" type="text" maxlength="24" autocomplete="off" aria-label="Name of the second point"></div>
-  <div class="pnote">Eye shows or hides a point. Drag a shown point to move it.</div>
+  <div class="pnote">Eye shows or hides a point. Drag a shown point to move it, or use the arrows for 1 px steps. Tap Straighten again after moving a point.</div>
+  <div class="nudgesel" id="ref-sel"><button class="btn hit" type="button" data-s="0" aria-pressed="true"></button><button class="btn hit" type="button" data-s="1" aria-pressed="false"></button></div>
+  <div class="nudgepad" id="ref-pad"><button class="btn btn-icon hit" type="button" id="ref-up" data-dx="0" data-dy="-1" aria-label="Move up 1 pixel">&#9650;</button><button class="btn btn-icon hit" type="button" id="ref-left" data-dx="-1" data-dy="0" aria-label="Move left 1 pixel">&#9664;</button><button class="btn btn-icon hit" type="button" id="ref-right" data-dx="1" data-dy="0" aria-label="Move right 1 pixel">&#9654;</button><button class="btn btn-icon hit" type="button" id="ref-down" data-dx="0" data-dy="1" aria-label="Move down 1 pixel">&#9660;</button></div>
+  <div class="pnote" id="ref-read"></div>
   <button class="btn hit" id="ref-straighten" type="button">Straighten to A and B</button>
 </div>
 <div class="qmenu" id="qmenu" hidden>
@@ -673,7 +681,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.42';
+const APP_VERSION = 'v0.43';
 
 /* =====================================================================================
    State
@@ -4928,6 +4936,7 @@ function symSyncUi() {
     if (document.activeElement !== inp) inp.value = r.name;
   });
   refBtn.setAttribute('aria-pressed', (refPts[0].vis || refPts[1].vis) ? 'true' : 'false');
+  nudgeSync();
 }
 function closeAux() { symPanel.hidden = true; refPanel.hidden = true; }
 function placePanel(el, btn) {
@@ -4969,6 +4978,7 @@ function axBegin(sx, sy) {
   axDrag = null;
   const k = axHit(sx, sy);
   if (!k) return;
+  if (k.indexOf('ref') === 0) refSel = +k.slice(3); /* dragging a point also chooses it for the arrows */
   const h = symHandles();
   axDrag = { k: k, x0: sx, y0: sy, before: k.indexOf('ref') === 0 ? refSnap() : symSnap(), moved: false, cur: null, snap: symAxis.ang, piv: null, pf: null };
   if (k === 'turn') { axDrag.piv = { x: h.mv.x, y: h.mv.y }; axDrag.pf = scrToFrame(h.mv.x, h.mv.y); }
@@ -5050,6 +5060,36 @@ symPos.addEventListener('change', function () {
 });
 /* P27: turn the image so the line from Point A to Point B is exactly vertical or horizontal (whichever is closer, so at most 45 degrees), carry the two
    points along so they stay on the features they mark, then put the symmetry axis through both. Traced shapes and parts live on the canvas and stay put. */
+/* Nudge arrows: 1 frame pixel per tap on the chosen point. The frame is level on screen whatever the image rotation or flip, so up is always y - 1.
+   Taps on the same point within 2 s share one undo step (the entry on top of the stack is ours and unchanged), so ten taps are one Undo. */
+let refSel = 0;
+const nudge = { entry: null, i: -1, t: 0 };
+function nudgeRef(dx, dy) {
+  const i = refSel;
+  if (!refPts[i].vis) return;
+  const p = refPos(i), now = Date.now();
+  if (!(nudge.entry && undoStack[undoStack.length - 1] === nudge.entry && nudge.i === i && now - nudge.t < 2000)) {
+    const before = refSnap();
+    pushUndo('Nudge ' + refPts[i].name, function () { refPut(before); markDirty(); });
+    nudge.entry = undoStack[undoStack.length - 1]; nudge.i = i;
+  }
+  nudge.t = now; refPts[i].x = p.x + dx; refPts[i].y = p.y + dy;
+  markDirty(); symSyncUi(); render();
+}
+function nudgeSync() {
+  const sel = document.getElementById('ref-sel');
+  if (!sel) return;
+  if (!refPts[refSel].vis && refPts[1 - refSel].vis) refSel = 1 - refSel; /* the chosen point was hidden: move the choice to the shown one */
+  refPts.forEach(function (r, i) {
+    const b = sel.children[i];
+    b.textContent = r.name; b.disabled = !r.vis; b.setAttribute('aria-pressed', i === refSel ? 'true' : 'false');
+    if (i === refSel && r.vis) b.classList.add('btn-primary'); else b.classList.remove('btn-primary');
+  });
+  const any = refPts[0].vis || refPts[1].vis;
+  Array.prototype.forEach.call(document.getElementById('ref-pad').children, function (b) { b.disabled = !any; });
+  const p = refPos(refSel);
+  document.getElementById('ref-read').textContent = any ? refPts[refSel].name + ': x ' + p.x.toFixed(1) + ', y ' + p.y.toFixed(1) : 'Show a point first';
+}
 function straightenApply(q, f, refs, sym) {
   rot.quarters = q; rot.fine = f; applyRotation(); loadUi.fine.set(f);
   refPut(refs); symPut(sym); markDirty(); refreshTraceUi(); render();
@@ -5074,6 +5114,8 @@ function straightenToPoints() {
   else go();
 }
 document.getElementById('ref-straighten').addEventListener('click', straightenToPoints);
+document.getElementById('ref-sel').addEventListener('click', function (e) { const b = e.target.closest('button[data-s]'); if (!b || b.disabled) return; refSel = +b.dataset.s; nudgeSync(); });
+document.getElementById('ref-pad').addEventListener('click', function (e) { const b = e.target.closest('button[data-dx]'); if (b && !b.disabled) nudgeRef(+b.dataset.dx, +b.dataset.dy); });
 refPanel.addEventListener('click', function (e) {
   const b = e.target.closest('button[data-i]'); if (!b) return;
   const i = +b.dataset.i; refEdit((refPts[i].vis ? 'Hide ' : 'Show ') + refPts[i].name, function () { refPts[i].vis = !refPts[i].vis; });
