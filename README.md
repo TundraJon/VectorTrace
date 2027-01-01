@@ -3,6 +3,32 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### Spec cleanup: VectorTrace_ProjectDefinition.md v1.7 to v1.8 (docs only)
+**Status:** Not yet authorized. **Target version:** none (a text edit to the spec and the Needs Decision list only; `APP_VERSION` stays v0.43, no app code changes). Each edit below is marked **Fix** (makes the spec match what is built or agreed) or **Decide** (needs your answer first).
+**Why:** the spec still describes things the app no longer does (Int16 coordinates in the project file, a separate group-name list), has numbering slips, and is missing the reference-point features built since. Wrapping and later stages should not build on stale text.
+
+**Edits that need no decision (Fix)**
+1. **Header:** "Version 1.7" to "1.8"; date to the edit date; status line to "Build phase: Stages 0 to 7 built". Sec 16: "locked as of v1.5" to "locked as of v1.5, updated through v1.8". Clears the v1.6 vs v1.5 note.
+2. **Sec 2, Settings Access:** "detailed in Section 14" to "Section 13". (Sec 14 is the Ship Builder logic list.)
+3. **Sec 8, Two Named Reference Points:** delete the duplicate line "Included in all export formats" (keep the one that names JONV). Add: "Can be nudged one pixel at a time with arrow buttons in the Reference points panel." and "A **Straighten to A and B** button turns the image so the line through the points is vertical or horizontal (whichever is closer), moves the points with it, and puts the symmetry axis through both."
+4. **Sec 8, Symmetry:** add "Points you place within 10 screen pixels of the centerline snap onto it" and "A **Mirror across axis** button in the part's Actions pane copies the selected part to the other side of the centerline."
+5. **Sec 10, Concept and Coordinate Encoding:** JONV keeps Int16 x 10. **JONP now stores coordinates as Float32** (exact round trip, no x10). Rewrite the Concept sentence so the x10 rule is "in the JONV export" and add one sentence for JONP.
+6. **Sec 10, JONP structure:** replace the block with what is built (version byte 2): magic, version, canvasW and canvasH as plain Int16, palette (colors, then empty names), two reference points (Float32 x and y, visible byte, name), imageFlag plus length-prefixed image bytes, a length-prefixed JSON block (project name, settings, trace, canvas state) with its length-prefixed array block, then a length-prefixed parts section of draw codes with Float32 coordinates and the JONP-only records 0x20 (part properties) and 0x22 (ring hole flag). Drop the separate group-name list (groups live in the parts section). Note that version 1 files are not read.
+7. **Sec 10, JONV structure:** canvas size is a plain Int16 (not x10); version byte is 2 only when the file has smooth nodes, otherwise 1; the mirror axis record (0x17) is written before the groups when symmetry is on. No other change.
+8. **Sec 8, Undo Stack:** "20 levels deep" stays (matches `UNDO_LIMIT`). No edit; listed so it is clear it was checked.
+9. **Sec 13, Theme:** add the theme setting (Blueprint Cyanotype or Sage Botanical, each light or dark, remembered between sessions) so the settings list matches the app. Clears the "Theme not in Sec 13" note.
+10. **Sec 4, Tap Tolerance:** add "(canvas elements: shapes, lines, points). Buttons and controls use a 40 px visual size with a 44 px minimum tap area." Clears the 40/44 vs 12 to 15 px note.
+11. **Needs Decision list:** tick the items the edits above resolve; leave the rest.
+
+**Edits that need your answer (Decide)**
+- **D1. Big canvases in JONV.** On 2026-06 you resolved that the file header carries a per-file scale so big canvases do not overflow Int16 x 10. It was **not built**: the encoder clamps at plus or minus 3276.7 and the Output tab reports how many coordinates were clamped. With a 10,000 px maximum canvas, anything past about 6,550 px wide clamps. Options: **(a)** write the spec as built (clamp plus warning) and add a Planner item to build the scale later; **(b)** build the scale now as its own build (changes the JONV header and reader, so version byte 3). **My pick: (a).** Edit 7 changes to match your answer.
+- **D2. Missing Section 11.** Options: **(a)** insert a one-line "## 11. (Reserved)" so every existing "Sec 12 / 13 / 14" reference in the spec, the code comments and this README stays valid; **(b)** renumber 12 to 16 down by one and update every reference. **My pick: (a).**
+- **D3. Free-angle symmetry.** Sec 8 says the centerline "can also be set to specific angle"; Sec 13 says there is no free-angle mode. Straighten to A and B (v0.42) covers the real need (a skewed reference image) without one. Options: **(a)** delete the Sec 8 line and keep Sec 13 as is; **(b)** keep a free-angle mode in the spec as a future item. **My pick: (a)**; close the Planner item "Symmetry angle mode".
+
+**Not in this edit:** rewriting any locked behaviour, renaming sections, changing the Stage list in the Planner, or touching the app.
+**Check:** after the edit, search the spec for "Int16", "Section 14", "v1.5", "angle" and "Included in all export" and confirm each hit reads correctly; every Sec number cited in `index.html` comments still points at the right section; the Needs Decision list shows only real open items.
+**Risk:** none for the app. The risk is wording: a spec line edited to match the build can hide a build mistake. Each Fix edit above names the code it was checked against.
+
 
 ## Build Planner
 
