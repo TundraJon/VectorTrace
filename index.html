@@ -672,7 +672,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.38';
+const APP_VERSION = 'v0.39';
 
 /* =====================================================================================
    State
@@ -2132,8 +2132,10 @@ function getRaster() {
   g.imageSmoothingQuality = 'high';
   g.drawImage(srcImg, -srcImg.naturalWidth / 2, -srcImg.naturalHeight / 2);
   raster = { src: srcImg, W: W, H: H, q: rot.quarters, f: rot.fine, fx: flip.x, fy: flip.y, ox: imgOff.x, oy: imgOff.y, is: imgScale, s: s, w: w, h: h, data: g.getImageData(0, 0, w, h).data, gen: ++rasterGen, bk: bgKey(), dk: dn.lvl };
+  if (dn.lvl && getTraceWorker()) { raster.pending = true; dnMsgSync(); dnKick(); return raster; } /* cleaned in the worker; see dnKick */
   if (dn.lvl) dnApply(raster); /* P5: smooth the noise first, so Remove background and every sampler see the cleaned pixels */
   if (bgRem.on) bgApply(raster); /* Remove background: alpha 0 on the background, so every reader of the raster skips it */
+  dnMsgSync();
   return raster;
 }
 function rasterIndex(r, fx, fy) {
@@ -2274,11 +2276,13 @@ function bgPickTap(sx, sy) {
    that are close in position AND in color, so flat areas smooth out but outlines stay sharp. Level 0 = off (raster untouched).
    It only touches the raster the trace and samplers read; the image you see and export is never altered. ---------- */
 const dn = { lvl: 0 };
-const DN_MAX = 10, DN_SPATIAL = [1, 0.8, 0.4]; /* weight by distance 0, 1, 2 px along an axis: a small gaussian */
-function dnApply(r) {
-  const w = r.w, h = r.h, src = r.data, out = new Uint8ClampedArray(src.length), sig = r.dk * 6; /* color sigma 6..60 (average channel difference) */
+const DN_MAX = 10;
+/* Standalone on purpose (no outside names): the trace worker receives its source through toString(), like traceCore. Returns the cleaned copy of src. */
+function dnCore(src, w, h, lvl) {
+  const out = new Uint8ClampedArray(src.length), sig = lvl * 6; /* color sigma 6..60 (average channel difference) */
   const rw = new Float32Array(256); for (let i = 0; i < 256; i++) rw[i] = Math.exp(-(i * i) / (2 * sig * sig));
-  const sw = []; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) sw.push(DN_SPATIAL[Math.abs(dx)] * DN_SPATIAL[Math.abs(dy)]);
+  const sp = [1, 0.8, 0.4], sw = []; /* weight by distance 0, 1, 2 px along an axis: a small gaussian */
+  for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) sw.push(sp[Math.abs(dx)] * sp[Math.abs(dy)]);
   for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
     const q = (y * w + x) * 4;
     out[q + 3] = src[q + 3];
@@ -2298,10 +2302,38 @@ function dnApply(r) {
     }
     out[q] = sr / sum; out[q + 1] = sg / sum; out[q + 2] = sb / sum;
   }
-  r.data = out;
+  return out;
+}
+function dnApply(r) { r.data = dnCore(r.data, r.w, r.h, r.dk); } /* main-thread path: used when no worker is available */
+/* P5 follow-up: with a worker, getRaster() hands out the unfiltered raster marked pending and the worker cleans a copy. One job at a time; when it
+   lands and the raster is still the current one, the cleaned pixels replace the data (then Remove background runs on them) and everything refreshes.
+   A newer raster (slider moved, geometry changed) simply supersedes: its job starts when the running one ends, and a stale answer is dropped. */
+let dnBusy = false;
+function dnPending() { const r = getRaster(); return !!(r && r.pending); }
+function dnFinish(r, data) {
+  if (raster !== r || !r.pending) return; /* superseded while the worker ran */
+  r.data = data; r.tint = null; r.removed = null; r.pending = false; r.gen = ++rasterGen;
+  if (bgRem.on) bgApply(r);
+  dnMsgSync(); refreshTraceUi(); renderColorList(); render();
+}
+function dnKick() {
+  const r = raster;
+  if (dnBusy || !r || !r.pending || r.jobSent) return;
+  const wk = getTraceWorker();
+  if (!wk) { r.pending = true; dnFinish(r, dnCore(r.data, r.w, r.h, r.dk)); return; }
+  r.jobSent = true; dnBusy = true;
+  const copy = r.data.slice(), j = ++jobSeq;
+  function after() { dnBusy = false; dnKick(); }
+  jobHandlers[j] = {
+    progress: function () {},
+    done: function (res) { dnFinish(r, new Uint8ClampedArray(res)); after(); },
+    fail: function () { dnFinish(r, dnCore(r.data, r.w, r.h, r.dk)); after(); } /* worker died: same result on the main thread */
+  };
+  wk.postMessage({ dn: 1, j: j, w: r.w, h: r.h, lvl: r.dk, data: copy }, [copy.buffer]);
 }
 let dnCv = null, dnGen = -1;
-function dnCanvas(r) { /* the cleaned raster as an image, rebuilt only when the raster is */
+function dnCanvas(r) { /* the cleaned raster as an image, rebuilt only when the raster is; while pending the last ready image stays */
+  if (r.pending) return dnCv && dnCv.width === r.w && dnCv.height === r.h ? dnCv : null;
   if (dnCv && dnGen === r.gen) return dnCv;
   if (!dnCv) dnCv = document.createElement('canvas');
   dnCv.width = r.w; dnCv.height = r.h;
@@ -2311,6 +2343,7 @@ function dnCanvas(r) { /* the cleaned raster as an image, rebuilt only when the 
 const dnUi = {};
 let dnStart = null, dnTimer = 0;
 function dnSyncUi() { if (dnUi.sl) dnUi.sl.set(dn.lvl); }
+function dnMsgSync() { if (dnUi.msg) dnUi.msg.hidden = !(raster && raster.pending); }
 function dnChanged() { markDirty(); refreshTraceUi(); render(); }
 function dnPut(v) { dn.lvl = v; dnSyncUi(); dnChanged(); }
 (function buildDnUi() {
@@ -2320,6 +2353,7 @@ function dnPut(v) { dn.lvl = v; dnSyncUi(); dnChanged(); }
     dn.lvl = v; clearTimeout(dnTimer); dnTimer = setTimeout(dnChanged, 150); /* the filter is slow on big images: wait for the drag to settle */
   } });
   host.appendChild(dnUi.sl.el);
+  dnUi.msg = document.createElement('p'); dnUi.msg.className = 'sub'; dnUi.msg.hidden = true; dnUi.msg.textContent = 'Cleaning image...'; host.appendChild(dnUi.msg);
   host.addEventListener('change', function () { /* one undo step per slider drag */
     const prev = dnStart; dnStart = null;
     if (prev !== null && prev !== dn.lvl) pushUndo('Denoise', function () { dnPut(prev); });
@@ -2616,6 +2650,7 @@ function sampleTap(sx, sy) {
   if (!e) return;
   const fx = (sx - view.tx) / view.scale, fy = (sy - view.ty) / view.scale; /* the frame is level, so no rotation or flip to undo */
   if (Math.abs(fx) > appState.canvasW / 2 || Math.abs(fy) > appState.canvasH / 2) return;
+  if (dn.lvl > 0 && dnPending()) return; /* P5: the cleaned pixels are not ready */
   const r = getRaster(), idx = rasterIndex(r, fx, fy);
   if (idx < 0 || r.data[idx * 4 + 3] < 128) return;
   if (colors.mode === 'subtract' && !e.taps.length) return; /* nothing to remove from yet */
@@ -2886,6 +2921,7 @@ function openAutoPick() {
 }
 function autoPick() {
   if (!srcImg) return;
+  if (dn.lvl > 0 && dnPending()) { apMsg.textContent = 'Cleaning image... try again in a moment.'; return; }
   const r = getRaster(), manuals = colors.entries.filter(function (e) { return !e.auto; }), room = MAX_COLORS - manuals.length;
   if (room < 1) { apMsg.textContent = 'No room: ' + MAX_COLORS + ' colors max.'; return; }
   const claimed = unionMasks(manuals, r), want = Math.min(Math.round(cui.apCount.get()), room), skin = Math.min(Math.round(cui.apSkin.get()), want - 1), res = pickCenters(r, claimed, want, skin);
@@ -3266,7 +3302,7 @@ const jobHandlers = {};
 function getTraceWorker() {
   if (traceWorker || traceWorkerBroken) return traceWorker;
   try {
-    const srcText = 'var traceCore=' + traceCore.toString() + ';self.onmessage=function(e){var j=e.data;var res=traceCore(j,function(f){self.postMessage({t:"p",j:j.j,f:f});});' +
+    const srcText = 'var traceCore=' + traceCore.toString() + ';var dnCore=' + dnCore.toString() + ';self.onmessage=function(e){var j=e.data;if(j.dn){var o=dnCore(j.data,j.w,j.h,j.lvl);self.postMessage({t:"d",j:j.j,res:o.buffer},[o.buffer]);return;}var res=traceCore(j,function(f){self.postMessage({t:"p",j:j.j,f:f});});' +
       'self.postMessage({t:"d",j:j.j,res:res},res.rings.map(function(r){return r.p.buffer;}).concat(res.rings.filter(function(r){return r.k;}).map(function(r){return r.k.buffer;})));};';
     traceWorker = new Worker(URL.createObjectURL(new Blob([srcText], { type: 'text/javascript' })));
     traceWorker.onmessage = function (ev) {
@@ -3353,12 +3389,14 @@ function setTraceProgress(f, label) {
 }
 function refreshTraceUi() {
   const sampled = colors.entries.some(isSampled);
-  runTraceBtn.disabled = trace.running || !sampled || !srcImg;
+  const cleaning = dn.lvl > 0 && dnPending(); /* P5: no trace from a half-cleaned image */
+  runTraceBtn.disabled = trace.running || !sampled || !srcImg || cleaning;
   clearTraceBtn.disabled = !trace.running && !trace.layers.length;
   traceProg.hidden = !trace.running;
   document.getElementById('trace-view').hidden = !trace.layers.length;
   const st = document.getElementById('trace-status');
   if (trace.running) st.textContent = 'Tracing...';
+  else if (cleaning) st.textContent = 'Cleaning image...';
   else if (!trace.layers.length) st.textContent = sampled ? 'No trace yet. Tap Run Trace.' : 'Pick colors on the Colors tab first.';
   else st.textContent = trace.layers.length + ' layers, ' + tracePoints().toLocaleString() + ' points. ' + (trace.sig === traceSig() ? 'Up to date.' : 'Out of date: run again.');
 }
@@ -3378,7 +3416,7 @@ function runTrace() {
   doRunTrace();
 }
 function doRunTrace() {
-  if (trace.running || !srcImg) return;
+  if (trace.running || !srcImg || (dn.lvl > 0 && dnPending())) return;
   const ents0 = colors.entries.filter(isSampled);
   if (!ents0.length) return;
   const r = getRaster(), runId = ++trace.runId, sig = traceSig(), prev = { layers: trace.layers, sig: trace.sig };

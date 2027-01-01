@@ -68,3 +68,6 @@
 
 ### 37. Fit shape on parts with several rings (v0.33)
 `index.html`: `openFit()` fits every closed ring of the part on its own (holes too, hole flag kept); rings that do not fit, open rings and rings with nothing to gain stay as they are; text "N of M rings fit: A points to B. Max error X px."; early reject by the analytic distance keeps a 6,000-ring part at 0.8 s. Hole part 64 to 20 points; mixed part 2 of 4 fit with the square and open Line untouched; one undo step restores all rings. Open question: the 1.5 px rule is absolute, so tiny noisy rings (radius under about 10 px) can pass as ellipses (157 of 6,000 random specks did). Worked? Yes, 0 JS errors.
+
+### 38. Fit shape: relative tolerance (v0.34)
+`index.html`: `fitShape()` accepts a ring only when its error is within 1.5 px and within 8% of the smaller axis (`FIT_REL`). Clean circles r 3, 6, 60 still fit; noisy specks r 8 and r 10 are refused; the 6,000-speck part now fits 0 rings (was 157) in 0.13 s. Worked? Yes, 0 JS errors.

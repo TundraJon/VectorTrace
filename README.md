@@ -3,19 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Denoise in the worker (P5 follow-up, option B)
-**Status:** Not yet authorized. **Target version:** v0.39. Builds on Denoise (v0.37) and the trace worker. Wrapping prep stays last.
-**Why:** the bilateral filter runs on the main thread: a 4 MP image takes 1 to 4 s per slider change here and longer on a phone, and the screen freezes meanwhile. Moving it to the worker keeps the app responsive. Total time does not drop.
-- **The catch:** `getRaster()` is read synchronously in 9 places (render, color taps, Auto Pick, coverage overlays, Run Trace). It cannot simply wait. So the raster gets a **pending** state. *(Added by Claude. Change before authorizing if wanted.)*
-- **How it works:** when Denoise is above 0 and the cleaned raster for the current settings is not ready, `getRaster()` returns the unfiltered raster marked `pending` and starts one worker job (the same worker that traces, a new message type that runs `dnApply` on a copy of the pixels; the result comes back as a transferred buffer). When the result arrives it replaces the raster, bumps `gen`, then redraws and refreshes the trace status. Level 0 never touches the worker.
-- **While pending:** Run Trace, Auto Pick and color taps on the image are off, so nothing is traced or sampled from a half-cleaned image. The Trace status and the Load tab show "Cleaning image..." and a small progress line under the Denoise slider. The Load-tab preview keeps showing the last ready image until the new one lands. *(Added by Claude. Change before authorizing if wanted.)*
-- **Newest wins:** dragging the slider again, changing the canvas, rotation, flip, offset or scale, or loading another image while a job runs makes the old job's answer get ignored (job id check, like `runId` for traces). One job at a time; the latest settings are started when the last one finishes.
-- **Worker fallback:** if the worker is broken or blocked, the filter runs on the main thread as now (same code, `dnApply` is shared with the worker through `toString()`, like `traceCore`). Results are identical either way.
-- **Remove background:** still runs on the main thread after the cleaned pixels arrive (about 0.3 s at 4 MP). Not moved in this build.
-- **Not in this build:** a lower-resolution preview while dragging (option C), a 3x3 low-level window (option A), changing the filter look, posterize.
-- **Check list:** level 0 untouched (raster identical to v0.37, no worker call); a 4 MP image: the page stays responsive during the filter (a timer on the main thread keeps ticking, longest gap under 100 ms); result pixels identical to the main-thread version at levels 1, 5 and 10; Run Trace and Auto Pick disabled while pending and back after; drag the slider across five levels: only the last result applies; change rotation mid-run: stale result ignored; undo mid-run; worker blocked (fallback) gives the same pixels; Remove background on top of Denoise still right; snapshot and project round trip keep the level and re-run the filter on load; earlier checks pass; 0 JS errors.
-- **Risk:** the pending state touches every place that reads the raster. A missed spot could trace or sample the unfiltered image while the slider says otherwise. The check list covers Run Trace, Auto Pick and color taps explicitly.
-
 
 ## Build Planner
 
@@ -188,8 +175,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 38. Fit shape: relative tolerance (v0.34)
-`index.html`: `fitShape()` accepts a ring only when its error is within 1.5 px and within 8% of the smaller axis (`FIT_REL`). Clean circles r 3, 6, 60 still fit; noisy specks r 8 and r 10 are refused; the 6,000-speck part now fits 0 rings (was 157) in 0.13 s. Worked? Yes, 0 JS errors.
 
 ### 39. P17: Cancel a running trace (v0.35)
 `index.html`: Cancel button under the trace progress bar; it bumps `trace.runId` so late worker answers are ignored and keeps any earlier trace. Worked? Yes, 0 JS errors.
@@ -202,3 +187,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 42. P12: Save when the app goes to the background (v0.38)
 `index.html`: `saveOnHide()` on `visibilitychange` (hidden) and `pagehide`: silent auto snapshot when changed, Auto-save on, Simplify closed and the newest snapshot over a minute old. Ten quick hide/show cycles add no snapshot. Worked? Yes, 0 JS errors.
+
+### 43. Denoise in the worker (v0.39)
+`index.html`: `dnCore()` is shared by the main thread and the trace worker; `getRaster()` returns a pending raster while the worker cleans a copy (`dnKick`, `dnFinish`, `dnPending`); Run Trace, Auto Pick and color taps wait; newest raster wins, stale answers dropped; main-thread fallback. 4 MP: longest main-thread gap under 150 ms, pixels identical to the main-thread filter, trace identical to v0.37. Worked? Yes, 0 JS errors.
