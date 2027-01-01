@@ -56,3 +56,6 @@
 
 ### 33. Open-path guard (v0.29)
 `index.html`: `afterModel()` forces fill off on any part whose rings are all open. Scratch test ran flip, duplicate, move to group, undo, point edit and save/restore on a Line; none left a fill. Worked? Yes, 0 JS errors.
+
+### 34. Stage 2 gap — back to Projects and a true New Project (v0.30)
+`index.html`: Projects button in Settings (`openProjects()`: silent manual save, then the list; failed save asks "Leave anyway?"), Back to project button on the Projects screen, `newBlankState()` (Start New Project mid-session gives the first-open empty app), `resetWork()` shared with `beginProject()`, Load Image over an open project saves it first. Worked? Yes, 0 JS errors.

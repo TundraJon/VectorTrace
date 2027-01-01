@@ -171,8 +171,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 34. Stage 2 gap — back to Projects and a true New Project (v0.30)
-`index.html`: Projects button in Settings (`openProjects()`: silent manual save, then the list; failed save asks "Leave anyway?"), Back to project button on the Projects screen, `newBlankState()` (Start New Project mid-session gives the first-open empty app), `resetWork()` shared with `beginProject()`, Load Image over an open project saves it first. Worked? Yes, 0 JS errors.
 
 ### 35. Auto Pick: Skin tones (v0.31)
 `index.html`: Skin tones slider (0-4, default 0) in the Auto Pick panel; `isSkinRgb()` (YCbCr rule with a brightness floor); `pickCenters()` seeds reserved skin centers first, they average only skin-range colors and are exempt from the small-cluster drop; "No skin tones found" message. Skin 0 gives byte-identical centers to v0.30. Synthetic test: a small dark skin patch gets its own center with Skin 2 and none without. Hunter: no clear gain (tan fur and leather are mostly in the skin range, so the centers only reshuffle). Worked? Yes, 0 JS errors.
@@ -185,3 +183,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 38. Fit shape: relative tolerance (v0.34)
 `index.html`: `fitShape()` accepts a ring only when its error is within 1.5 px and within 8% of the smaller axis (`FIT_REL`). Clean circles r 3, 6, 60 still fit; noisy specks r 8 and r 10 are refused; the 6,000-speck part now fits 0 rings (was 157) in 0.13 s. Worked? Yes, 0 JS errors.
+
+### 39. P17: Cancel a running trace (v0.35)
+`index.html`: Cancel button under the trace progress bar; it bumps `trace.runId` so late worker answers are ignored and keeps any earlier trace. Worked? Yes, 0 JS errors.

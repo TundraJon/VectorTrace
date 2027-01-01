@@ -630,6 +630,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
       <div class="tprog" id="trace-prog" hidden>
         <div class="tbar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="trace-bar"><div class="tfill" id="trace-fill"></div></div>
         <div class="sub" id="trace-stage"></div>
+        <button class="btn hit" id="btn-cancel-trace" type="button">Cancel</button>
       </div>
       <p class="sub" id="trace-status" role="status"></p>
     </div>
@@ -666,7 +667,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.34';
+const APP_VERSION = 'v0.35';
 
 /* =====================================================================================
    State
@@ -3335,6 +3336,11 @@ function doClearTrace() {
 }
 runTraceBtn.addEventListener('click', runTrace);
 clearTraceBtn.addEventListener('click', clearTrace);
+/* P17: stop a running trace and keep whatever was there before. Bumping runId makes every late answer from the worker get ignored. */
+document.getElementById('btn-cancel-trace').addEventListener('click', function () {
+  if (!trace.running) return;
+  trace.runId++; trace.running = false; refreshTraceUi(); flashNote('Trace cancelled');
+});
 
 /* Lines settings: global, saved in snapshots, one undo step per drag or typed commit (same grouping as the tolerance slider). */
 const lineStart = {};

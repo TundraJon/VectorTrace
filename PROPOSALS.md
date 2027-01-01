@@ -84,8 +84,6 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 ### P16. Show / hide the traced layers
 - Proposed in: Stage 4B. An eye toggle plus a 0–100% opacity slider on the Trace tab, so you can flip between your image and the trace to judge it. Competing tracers all have a before/after view.
 
-### P17. Cancel button while a trace runs
-- Proposed in: Stage 4B. Clear Trace stops a run today, but a dedicated Cancel is clearer on a slow phone.
 
 ### P18. Live low-resolution preview while you drag the Lines sliders
 - Proposed in: Stage 4B. Re-trace a small copy as you move Point density or Smoothing, so you see the effect without pressing Run Trace.
@@ -135,6 +133,9 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - Proposed in: Boxy SVG review. A selection box with corner and edge handles for drag-scaling, alongside the existing pinch and Scale % field. Overlaps the one-finger-versus-pinch rules from 5B, so design the touch handling first.
 
 ## Done
+
+### D4. Cancel button while a trace runs (was P17)
+- Proposed in: Stage 4B. Built in v0.35: Cancel under the progress bar, keeps the earlier trace.
 
 ### D3. Flip image H / V (was P15)
 - Proposed in: Stage 4A planning. Built as its own small build before 4A: screen-space mirror, icon buttons on the Load tab.
