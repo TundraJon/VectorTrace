@@ -38,3 +38,6 @@
 
 ### 27. Stage 7A — Output preview and SVG export (v0.23)
 `index.html`: `drawParts(preview)` (no editing overlays), Output tab draws the parts only, clipped to the frame, no source image; `buildSvg()` / `svgRingsD()` / `svgNum()` / `xmlEsc()` (one `<g>` per group, one `<path>` per part, `L` and `C` from `nodesToSegments()`, open rings without `Z` or fill, hidden `vt-reference` group with reference points and the axis), `exportParts()`, `downloadText()`, Export zone on the Output tab (Export SVG, Decimals 1 / 2, Square viewBox). Hunter curve trace: 398 KB, 16 paths; renders within 0.12 mean difference of the preview. Not done: Open-path guard in `afterModel`, reference points in PNG, JONP, JONV (later 7 items). Worked? Yes, 0 JS errors.
+
+### 28. Load tab: Remove background and Edge trim (v0.24)
+`index.html`: `bgRem`, `bgApply()` (border flood, Edge trim growth, alpha 0 in `getRaster()`), `bgAutoColor()`, `bgTint()`, `bgPickTap()`, Load tab controls (switch, Tolerance, Edge trim, swatch, Pick background, Auto), snapshot field `bg`, `bg` part in `traceSig()`, tint in `render()`. 4 MP mask builds under 300 ms. Worked? Yes, 0 JS errors.

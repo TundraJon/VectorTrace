@@ -660,7 +660,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.28';
+const APP_VERSION = 'v0.29';
 
 /* =====================================================================================
    State
@@ -3453,7 +3453,7 @@ function dropEmptyGroups() { model.groups = model.groups.filter(function (g) { r
 
 function afterModel() {
   let total = 0, count = 0;
-  model.groups.forEach(function (g) { g.parts.forEach(function (p) { total += partPoints(p); count++; }); });
+  model.groups.forEach(function (g) { g.parts.forEach(function (p) { if (partOpen(p)) p.fill.on = false; /* guard: an all-open part (a Line) never has a fill, whatever path got here */ total += partPoints(p); count++; }); });
   const sp = selPart();
   appState.layers = count; appState.ptsTotal = total; appState.ptsSelected = sp ? partPoints(sp) : null;
   if (pe.on && sp) { peEnsure(sp); appState.ptsSelected = pe.nsel; } /* 5C: in point mode the strip counts selected points */

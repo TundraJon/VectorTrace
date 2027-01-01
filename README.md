@@ -130,7 +130,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [ ] State-based opcode behavior; mirror stored once with setMirrorAxis, decoder reflects at runtime (Sec 10)
 - [ ] Reference points (name, position, visibility) and the symmetry axis go into every export that carries project data (Sec 8, Sec 10; both are already saved in the snapshot as `refs` and `sym`).
 - [ ] Open paths (Line, from 6A): SVG, PNG, JONV and JONP skip the closing segment and the fill for any ring with `open`; check each exporter with a Line and a mixed open/closed part.
-- [ ] Open-path guard: force fill off on any part whose rings are all open, in `afterModel` / `restoreParts`, so a missed code path can never show a fill. Plus a scratch regression test that runs every operation on an open part. (Overrides a deliberate filled arc; needs an explicit exception if that is ever wanted.)
+- [x] Open-path guard (v0.29): force fill off on any part whose rings are all open, in `afterModel` / `restoreParts`, so a missed code path can never show a fill. Plus a scratch regression test that runs every operation on an open part. (Overrides a deliberate filled arc; needs an explicit exception if that is ever wanted.)
 
 ### Needs Decision (logged inconsistencies, not fixed)
 - [x] JONP body: hybrid built in 7C3 (shapes, palette, reference points and groups as binary; settings and trace data as JSON plus one array block). Float32 coordinates, version byte 2. Sec 10 still says Int16 x10 for coordinates and lists a separate group-name list; update the spec text to match.
@@ -165,8 +165,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 28. Load tab: Remove background and Edge trim (v0.24)
-`index.html`: `bgRem`, `bgApply()` (border flood, Edge trim growth, alpha 0 in `getRaster()`), `bgAutoColor()`, `bgTint()`, `bgPickTap()`, Load tab controls (switch, Tolerance, Edge trim, swatch, Pick background, Auto), snapshot field `bg`, `bg` part in `traceSig()`, tint in `render()`. 4 MP mask builds under 300 ms. Worked? Yes, 0 JS errors.
 
 ### 29. Stage 7B — PNG export with resolution chooser (v0.25)
 `index.html`: Export PNG button and chooser panel (1x-4x, custom width, live output size, Transparent / White), `pngDims()`, `pngBlob()` (draws the `buildSvg()` text into an offscreen canvas), 16 MP cap. Hunter at 4x in under 3 s; matches the Output preview. Worked? Yes, 0 JS errors.
@@ -179,3 +177,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 32. Stage 7C3 — JONP hybrid body (v0.28)
 `index.html`: JONP version 2. Palette, reference points, groups and parts are binary (`jonpPartsOut()` / `jonpPartsIn()`: JONV opcodes with Float32 coordinates plus JONP-only part and ring records); settings, color taps and the trace result stay JSON plus the array block. Round trip exact (fractional points, 10,000 px canvas, locked, hidden, stroke width, kinds). Not smaller: hunter without image is 389 KB against 350 KB in 7C2 (one opcode byte per point). A version 1 file is refused. Worked? Yes, 0 JS errors.
+
+### 33. Open-path guard (v0.29)
+`index.html`: `afterModel()` forces fill off on any part whose rings are all open. Scratch test ran flip, duplicate, move to group, undo, point edit and save/restore on a Line; none left a fill. Worked? Yes, 0 JS errors.
