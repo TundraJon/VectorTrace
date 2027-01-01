@@ -3,6 +3,22 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### Fit shape (P24 option A): circles and ellipses
+**Status:** Not yet authorized. **Target version:** v0.32. Source: P24 in PROPOSALS.md (option A); builds on the Curves C1 to C3 nodes. Wrapping prep stays last.
+**Why:** a traced or hand-drawn circle or ellipse (a die pip, a wheel, an eye) is hundreds of points or a lumpy polygon. One tap replaces it with a few smooth nodes that draw as a true oval, so it is smaller, cleaner and easy to edit.
+- **Button:** **Fit shape** in the Fine Edit context bar next to Simplify (same size, same enabled rules: a part is selected, not locked, not open). Tooltip and label "Fit shape". Point Edit mode is not needed; it works on the whole part.
+- **What it looks at:** a part with exactly one closed ring. Parts with holes or several rings: the button shows "Fit shape works on single-outline parts" (v1 keeps it simple). *(Added by Claude: single ring only in v1. Change before authorizing if wanted.)*
+- **The fit:** find the best ellipse through the ring's points (least-squares ellipse fit, any rotation; a circle is just an ellipse with equal axes and is reported as "Circle" when the axes are within 2%). Then measure how far the ring's points are from that ellipse.
+- **Accept rule:** the largest distance must be 1.5 px or less (about 1% of a 150 px shape), otherwise the message says "No circle or ellipse fits (off by N px)" and nothing changes. Tolerance is fixed, no slider. *(Added by Claude: 1.5 px, fixed. Change before authorizing if wanted.)*
+- **The result:** smooth auto-handle nodes (kind 1) spaced evenly around the ellipse. The count is the smallest of 6, 8, 12, 16 or 24 for which the drawn curve stays within 0.5 px of the true ellipse. A circle of radius 100 should need about 8 to 12. The part keeps its id, name, colors, stroke and opacity; only the ring is replaced. Start point and direction follow the original ring, so nothing flips.
+- **Preview and Confirm:** tapping Fit shape shows the fitted outline over the part (dashed accent line, the old outline stays) and a small bar: "Circle: 214 points to 8. Max error 0.4 px." with **Confirm** and **Cancel** (same bar style as Simplify). Nothing changes until Confirm. Escape or tapping elsewhere cancels.
+- **Undo:** one step, "Fit shape". Point counts and the layer panel update through the usual path.
+- **Exports and saves:** nothing new; the ring is an ordinary smooth ring (SVG `C`, JONV `moveToSmooth` and `smoothTo`, JONP kinds).
+- **Not in this build:** lines and rectangles, multi-ring parts, a tolerance slider, auto-detect at trace time (P24 options B and C).
+- **Check list:** a traced circle, a traced ellipse (rotated 30 degrees), a hand-drawn polygon circle and a drawn ellipse all fit; node count and measured max error printed for each; a star, a square and a kidney shape are refused with the message and stay untouched; part with a hole is refused with the single-outline message; open Line is disabled; locked part is disabled; Cancel and Escape change nothing; Confirm is one undo step and undo restores the exact old ring; curve ring and flipped part work; the fitted part exports (SVG, JONV round trip, JONP) and matches the Output preview; layouts 390x844 and 360x640 (context bar still scrolls, 40 px buttons like the rest); earlier checks pass; 0 JS errors.
+- **Risk:** the ellipse fit is numerical; a noisy or very thin shape can give a bad fit. The accept rule (max distance 1.5 px) is the guard, and Confirm is the second.
+
+
 
 ## Build Planner
 
