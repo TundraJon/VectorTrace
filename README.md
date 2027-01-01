@@ -173,8 +173,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 36. Fit shape (P24 option A) (v0.32)
-`index.html`: Fit shape button in the Actions tab of the Fine Edit bar; `fitShape()` (centroid, principal axes, least-squares semi-axes, node count 6-24 within 0.5 px, max error measured against the original outline, accepted at 1.5 px or less), preview panel with dashed outline, Confirm (one undo step "Fit shape"), Cancel, Escape, tap elsewhere. Circle 64 points to 12 nodes at 0.2 px; rotated ellipse 40 to 12 at 0.3 px; traced disc 16 to 12 at 1.0 px. Star, square, kidney, multi-ring parts refused. Worked? Yes, 0 JS errors.
 
 ### 37. Fit shape on parts with several rings (v0.33)
 `index.html`: `openFit()` fits every closed ring of the part on its own (holes too, hole flag kept); rings that do not fit, open rings and rings with nothing to gain stay as they are; text "N of M rings fit: A points to B. Max error X px."; early reject by the analytic distance keeps a 6,000-ring part at 0.8 s. Hole part 64 to 20 points; mixed part 2 of 4 fit with the square and open Line untouched; one undo step restores all rings. Open question: the 1.5 px rule is absolute, so tiny noisy rings (radius under about 10 px) can pass as ellipses (157 of 6,000 random specks did). Worked? Yes, 0 JS errors.
@@ -187,3 +185,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 40. P16: Show / hide the trace, trace opacity (v0.36)
 `index.html`: on the Trace tab, Hide/Show trace eye button and a 0-100% Trace opacity slider (`traceView`, `drawTrace()`); layers are faded as one group through a scratch canvas so they do not show through each other. View only: not saved, not exported, Fine Edit and Output unaffected. Worked? Yes, 0 JS errors.
+
+### 41. P5: Denoise before tracing (v0.37)
+`index.html`: Load tab slider "Denoise (0 = off)", 0-10 (`dn`, `dnApply()`): 5x5 edge-preserving bilateral filter on the sampling raster, before Remove background; part of the trace signature and the project snapshot; Load tab previews the cleaned image. Default 0 leaves the raster byte-identical. Noisy test image: 3,398 rings / 15,908 points down to 215 / 976 at level 5; flat-patch noise halves, edge contrast kept. Full 4 MP raster: 0.9 to 3.7 s per change (drag is debounced). Worked? Yes, 0 JS errors.

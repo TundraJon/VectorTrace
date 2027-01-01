@@ -30,13 +30,6 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - What: let the user pick their own accent color within a theme; everything else stays as designed.
 - Suggested home: Settings, appearance. Can reuse the hex field from Stage 1B.
 
-### P5. Denoise + posterize pre-pass before tracing
-- Proposed in: auto-trace research discussion
-- What: a cheap local clean-up step before the tracer runs, so photos behave more like flat art.
-- Why it might be gold: VTracer-style tracing is great on flat art and messy on photos; this narrows the gap without any online service.
-- Also seen in: Boxy SVG review. Its Vectorize panel has a blur pre-pass (blur radius 0, blur delta 20, an edge-preserving threshold) and a "line filter for noise reduction" checkbox. A model for the blur half of this idea.
-- Note: you answered "No" when I offered to add it to the Planner at the time. Kept here so the idea isn't lost.
-- Suggested home: Stage 4 (Auto Trace).
 
 ### P6. Corner-aware cleanup after trace
 - Proposed in: research on what top vectorizers do (my inference, not confirmed by any vendor)
@@ -130,6 +123,9 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - Proposed in: Boxy SVG review. A selection box with corner and edge handles for drag-scaling, alongside the existing pinch and Scale % field. Overlaps the one-finger-versus-pinch rules from 5B, so design the touch handling first.
 
 ## Done
+
+### D6. Denoise before tracing (was P5)
+- Proposed in: auto-trace research discussion. Built in v0.37 as the blur half only (slider on the Load tab); posterize left out, Auto Pick already merges colors.
 
 ### D5. Show / hide the traced layers (was P16)
 - Proposed in: Stage 4B. Built in v0.36: eye button and opacity slider on the Trace tab.

@@ -62,3 +62,6 @@
 
 ### 35. Auto Pick: Skin tones (v0.31)
 `index.html`: Skin tones slider (0-4, default 0) in the Auto Pick panel; `isSkinRgb()` (YCbCr rule with a brightness floor); `pickCenters()` seeds reserved skin centers first, they average only skin-range colors and are exempt from the small-cluster drop; "No skin tones found" message. Skin 0 gives byte-identical centers to v0.30. Synthetic test: a small dark skin patch gets its own center with Skin 2 and none without. Hunter: no clear gain (tan fur and leather are mostly in the skin range, so the centers only reshuffle). Worked? Yes, 0 JS errors.
+
+### 36. Fit shape (P24 option A) (v0.32)
+`index.html`: Fit shape button in the Actions tab of the Fine Edit bar; `fitShape()` (centroid, principal axes, least-squares semi-axes, node count 6-24 within 0.5 px, max error measured against the original outline, accepted at 1.5 px or less), preview panel with dashed outline, Confirm (one undo step "Fit shape"), Cancel, Escape, tap elsewhere. Circle 64 points to 12 nodes at 0.2 px; rotated ellipse 40 to 12 at 0.3 px; traced disc 16 to 12 at 1.0 px. Star, square, kidney, multi-ring parts refused. Worked? Yes, 0 JS errors.

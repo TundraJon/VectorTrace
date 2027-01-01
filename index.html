@@ -541,6 +541,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
     </div>
     <div id="fine-rot-host"></div>
     <div id="img-scale-host"></div>
+    <div id="dn-host"></div>
     <div id="bg-host"></div>
     <div class="load-row">
       <button class="btn btn-fixed hit" id="btn-center-image" disabled>Center image</button>
@@ -671,7 +672,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.36';
+const APP_VERSION = 'v0.37';
 
 /* =====================================================================================
    State
@@ -896,6 +897,10 @@ function render() {
      image but stays LEVEL on screen while the image rotates or flips beneath it, so straightening a crooked scan changes
      what the frame holds (Stage 4A samples exactly the frame). The line stays 2 screen px wide. */
   ctx.setTransform(k, 0, 0, k, view.tx * dpr, view.ty * dpr);
+  if (dn.lvl && currentTab === 0 && !bgBusy()) { /* P5: the Load tab shows the cleaned image so the slider can be judged by eye */
+    const dr = getRaster(), dc = dr && dnCanvas(dr);
+    if (dc) { ctx.imageSmoothingEnabled = false; ctx.drawImage(dc, -dc.width / (2 * dr.s), -dc.height / (2 * dr.s), dc.width / dr.s, dc.height / dr.s); ctx.imageSmoothingEnabled = true; }
+  }
   if (bgRem.on && (currentTab === 0 || currentTab === 1) && !bgBusy()) { /* Remove background: pink tint on what the trace will skip */
     const br = getRaster(), bt = br && bgTint(br);
     if (bt) {
@@ -1733,7 +1738,7 @@ function resetWork() { /* the one list of what a new or empty project starts wit
   resetParts();
   resetPalette();
   resetSym();
-  resetBg();
+  resetBg(); dn.lvl = 0; dnSyncUi();
   clearUndo();
 }
 
@@ -1780,7 +1785,7 @@ function saveSnapshot(kind) {
 }
 function snapObject(kind) { /* the whole working state; the snapshot store and the project file both write this */
   return { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
-    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, imgScale: imgScale, bg: bgSnap(), viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap, curves: lines.curves, curveSmooth: lines.curveSmooth, cornerAngle: lines.cornerAngle }, trace: serializeTrace(), parts: serializeParts(), sym: symSnap(), refs: refSnap(), schema: 1 };
+    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, imgScale: imgScale, bg: bgSnap(), dn: dn.lvl, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap, curves: lines.curves, curveSmooth: lines.curveSmooth, cornerAngle: lines.cornerAngle }, trace: serializeTrace(), parts: serializeParts(), sym: symSnap(), refs: refSnap(), schema: 1 };
 }
 function doSave(kind) {
   if (!srcImg || !session.imageBlob) return Promise.reject(new Error('nothing to save'));
@@ -2026,6 +2031,7 @@ function resumeSnapshot(en, sn) {
     imgScale = (isFinite(sn.imgScale) && sn.imgScale > 0) ? Math.min(IMG_SCALE_MAX, Math.max(IMG_SCALE_MIN, +sn.imgScale)) : 1; /* snapshots saved before image scale load at 100% */
     syncScaleUi();
     Object.assign(bgRem, sn.bg); bgSyncUi();
+    dn.lvl = sn.dn | 0; dnSyncUi();
     clampImgOff();
     centerBtn.disabled = false; fitBtn.disabled = false;
     restoreColors(sn.colors);
@@ -2097,7 +2103,7 @@ let raster = null, rasterGen = 0;
 function getRaster() {
   if (!srcImg) return null;
   const W = appState.canvasW, H = appState.canvasH;
-  if (raster && raster.src === srcImg && raster.W === W && raster.H === H && raster.q === rot.quarters && raster.f === rot.fine && raster.fx === flip.x && raster.fy === flip.y && raster.ox === imgOff.x && raster.oy === imgOff.y && raster.is === imgScale && raster.bk === bgKey()) return raster;
+  if (raster && raster.src === srcImg && raster.W === W && raster.H === H && raster.q === rot.quarters && raster.f === rot.fine && raster.fx === flip.x && raster.fy === flip.y && raster.ox === imgOff.x && raster.oy === imgOff.y && raster.is === imgScale && raster.bk === bgKey() && raster.dk === dn.lvl) return raster;
   const s = Math.min(1, Math.sqrt(SAMPLE_MAX_PIXELS / (W * H)));
   const w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
   const c = document.createElement('canvas');
@@ -2112,7 +2118,8 @@ function getRaster() {
   g.scale(imgScale, imgScale);
   g.imageSmoothingQuality = 'high';
   g.drawImage(srcImg, -srcImg.naturalWidth / 2, -srcImg.naturalHeight / 2);
-  raster = { src: srcImg, W: W, H: H, q: rot.quarters, f: rot.fine, fx: flip.x, fy: flip.y, ox: imgOff.x, oy: imgOff.y, is: imgScale, s: s, w: w, h: h, data: g.getImageData(0, 0, w, h).data, gen: ++rasterGen, bk: bgKey() };
+  raster = { src: srcImg, W: W, H: H, q: rot.quarters, f: rot.fine, fx: flip.x, fy: flip.y, ox: imgOff.x, oy: imgOff.y, is: imgScale, s: s, w: w, h: h, data: g.getImageData(0, 0, w, h).data, gen: ++rasterGen, bk: bgKey(), dk: dn.lvl };
+  if (dn.lvl) dnApply(raster); /* P5: smooth the noise first, so Remove background and every sampler see the cleaned pixels */
   if (bgRem.on) bgApply(raster); /* Remove background: alpha 0 on the background, so every reader of the raster skips it */
   return raster;
 }
@@ -2248,6 +2255,62 @@ function bgPickTap(sx, sy) {
   bgUi.pick.addEventListener('click', function () { bgPickSet(!bgPick.armed); });
   bgUi.auto.addEventListener('click', function () { bgPickOff(); bgEdit('Auto background', function () { bgRem.auto = true; }); });
   document.addEventListener('keydown', function (e) { if (e.key === 'Escape') bgPickOff(); });
+})();
+
+/* ---------- Denoise (P5, Load tab). Edge-preserving bilateral filter, 5x5, on the sampling raster: pixels are averaged with neighbours
+   that are close in position AND in color, so flat areas smooth out but outlines stay sharp. Level 0 = off (raster untouched).
+   It only touches the raster the trace and samplers read; the image you see and export is never altered. ---------- */
+const dn = { lvl: 0 };
+const DN_MAX = 10, DN_SPATIAL = [1, 0.8, 0.4]; /* weight by distance 0, 1, 2 px along an axis: a small gaussian */
+function dnApply(r) {
+  const w = r.w, h = r.h, src = r.data, out = new Uint8ClampedArray(src.length), sig = r.dk * 6; /* color sigma 6..60 (average channel difference) */
+  const rw = new Float32Array(256); for (let i = 0; i < 256; i++) rw[i] = Math.exp(-(i * i) / (2 * sig * sig));
+  const sw = []; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) sw.push(DN_SPATIAL[Math.abs(dx)] * DN_SPATIAL[Math.abs(dy)]);
+  for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
+    const q = (y * w + x) * 4;
+    out[q + 3] = src[q + 3];
+    if (src[q + 3] < 128) { out[q] = src[q]; out[q + 1] = src[q + 1]; out[q + 2] = src[q + 2]; continue; } /* outside the image stays outside */
+    const r0 = src[q], g0 = src[q + 1], b0 = src[q + 2];
+    let sr = 0, sg = 0, sb = 0, sum = 0, k = 0;
+    for (let dy = -2; dy <= 2; dy++) {
+      const yy = y + dy;
+      for (let dx = -2; dx <= 2; dx++, k++) {
+        const xx = x + dx;
+        if (yy < 0 || yy >= h || xx < 0 || xx >= w) continue;
+        const p = (yy * w + xx) * 4;
+        if (src[p + 3] < 128) continue;
+        const d = ((Math.abs(src[p] - r0) + Math.abs(src[p + 1] - g0) + Math.abs(src[p + 2] - b0)) / 3) | 0, wt = sw[k] * rw[d];
+        sr += src[p] * wt; sg += src[p + 1] * wt; sb += src[p + 2] * wt; sum += wt;
+      }
+    }
+    out[q] = sr / sum; out[q + 1] = sg / sum; out[q + 2] = sb / sum;
+  }
+  r.data = out;
+}
+let dnCv = null, dnGen = -1;
+function dnCanvas(r) { /* the cleaned raster as an image, rebuilt only when the raster is */
+  if (dnCv && dnGen === r.gen) return dnCv;
+  if (!dnCv) dnCv = document.createElement('canvas');
+  dnCv.width = r.w; dnCv.height = r.h;
+  dnCv.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(r.data), r.w, r.h), 0, 0);
+  dnGen = r.gen; return dnCv;
+}
+const dnUi = {};
+let dnStart = null, dnTimer = 0;
+function dnSyncUi() { if (dnUi.sl) dnUi.sl.set(dn.lvl); }
+function dnChanged() { markDirty(); refreshTraceUi(); render(); }
+function dnPut(v) { dn.lvl = v; dnSyncUi(); dnChanged(); }
+(function buildDnUi() {
+  const host = document.getElementById('dn-host');
+  dnUi.sl = createSliderPair({ label: 'Denoise (0 = off)', min: 0, max: DN_MAX, step: 1, value: 0, onChange: function (v) {
+    if (dnStart === null) dnStart = dn.lvl;
+    dn.lvl = v; clearTimeout(dnTimer); dnTimer = setTimeout(dnChanged, 150); /* the filter is slow on big images: wait for the drag to settle */
+  } });
+  host.appendChild(dnUi.sl.el);
+  host.addEventListener('change', function () { /* one undo step per slider drag */
+    const prev = dnStart; dnStart = null;
+    if (prev !== null && prev !== dn.lvl) pushUndo('Denoise', function () { dnPut(prev); });
+  });
 })();
 
 /* ---------- Flood fill (4-connected scanline). Similarity: redmean-weighted RGB distance to the SEED pixel's color,
@@ -3227,6 +3290,7 @@ function traceSig() {
   if (lines.curves) parts.push('cv' + lines.curveSmooth + ',' + lines.cornerAngle); /* only when on, so straight traces stay current */
   if (imgOff.x || imgOff.y) parts.push('off' + imgOff.x.toFixed(1) + ',' + imgOff.y.toFixed(1));
   if (imgScale !== 1) parts.push('sc' + imgScale.toFixed(4)); /* only when not 100%, so old traces stay current */
+  if (dn.lvl) parts.push('dn' + dn.lvl); /* only when on, so existing traces stay current */
   if (bgRem.on) parts.push('bg' + (bgRem.auto ? 'a' : bgRem.color) + ',' + bgRem.tol + ',' + bgRem.trim); /* only when on */
   colors.entries.forEach(function (e) {
     if (e.auto) parts.push(e.id + ':auto:' + e.center.join(','));
