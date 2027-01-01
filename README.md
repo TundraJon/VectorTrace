@@ -3,6 +3,20 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### P26: Snap drawn points onto the axis
+**Status:** Not yet authorized. **Target version:** v0.41. Source: P26 in PROPOSALS.md; uses the Symmetry axis from Stage 6B and the drawing tools from Stage 6A. Wrapping prep stays last.
+**Why:** with symmetry on, a half outline drawn to "about" the centerline leaves a hairline gap or a tiny overlap where the two halves meet. Snapping the points that are near the line onto it makes the join clean.
+- **When:** only while the symmetry axis is on and a drawing tool is active (Polygon, Rectangle, Ellipse, Line). No new switch and no new setting. Turn symmetry off and nothing snaps.
+- **The rule:** a point you place within **10 screen pixels** of the centerline moves onto the line. Only the coordinate across the line changes (vertical axis: x becomes the axis x; horizontal axis: y becomes the axis y); the other coordinate stays where you tapped. 10 screen px so it feels the same at any zoom, like the tap tolerance. *(Added by Claude. Change before authorizing if wanted.)*
+- **Which points:** every point a tool places: each Polygon vertex, both corners of a Rectangle, the Ellipse center and its two radius taps, both ends of a Line. *(Added by Claude. Change before authorizing if wanted.)*
+- **Closing a polygon:** tapping near the first point still closes the outline as today; that test uses the tap itself, not the snapped spot, so snapping never blocks or triggers a close.
+- **Why it closes the gap:** the mirror step already merges points closer than 0.5 px. Two points both sitting on the line are 0 px apart across it, so they merge into one node and the outline joins with no seam.
+- **Feedback:** none new. The snapped point simply appears on the line in the live preview. *(Added by Claude. Change before authorizing if wanted.)*
+- **Not in this build:** snapping while dragging Point Edit nodes, snapping to the reference points, snapping an existing part (Mirror across axis copies are exact already), a switch to turn snapping off.
+- **Undo and saves:** nothing new; it only changes where a placed point lands.
+- **Check list:** vertical axis at x = 0: a polygon vertex tapped 6 px left of the line lands at x = 0 exactly, y unchanged; tapped 14 px away it does not move; same for a horizontal axis and an off-center dragged axis; 10 px at zoom 1x and at 4x (the limit follows the screen, not the canvas); a half polygon with two points snapped gives a mirrored outline with no duplicate node on the axis and no gap (node count and area measured); Rectangle, Ellipse and Line with symmetry on snap their points; symmetry off: no snapping at all; tapping the first point still closes a polygon, including when that point is also near the axis; the double-bounce rule still works; one undo removes the drawn part as before; earlier symmetry and drawing checks pass; 0 JS errors.
+- **Risk:** low. It only moves points you place within 10 px of a line you turned on. The one surprise: a point you meant to place 8 px off the line still jumps onto it. Turning symmetry off, or placing it 11 px away, avoids that.
+
 
 ## Build Planner
 
