@@ -3,6 +3,21 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### Nudge arrows for the reference points
+**Status:** Not yet authorized. **Target version:** v0.43. Builds on Reference points (Stage 6B) and Straighten to A and B (v0.42). Wrapping prep stays last.
+**Why:** dragging a point by finger is imprecise. Getting Point A onto the exact tip of the nose or tail takes a few pixels either way, and a drag can overshoot. Four arrow buttons move the chosen point one pixel per tap.
+- **Where:** in the Reference points panel, under the two point rows and above the Straighten to A and B button. Nothing new on the canvas.
+- **Which point:** a two-button choice showing the points' current names (for example "Tail | Nose"). The choice is remembered. Dragging a point on the canvas also selects it. A hidden point cannot be chosen (its button is disabled); if neither point is shown, the arrows are disabled and the note reads "Show a point first". *(Added by Claude. Change before authorizing if wanted.)*
+- **The arrows:** Up, Down, Left, Right, each 40 px, laid out as a small cross. One tap moves the chosen point **1 frame pixel** (one canvas pixel, so on screen it is finer the more you zoom in). Up is up on screen, Left is left on screen, whatever the image rotation. *(Added by Claude. Change before authorizing if wanted.)*
+- **Position readout:** one small line shows the chosen point's position, for example "Tail: x -120.0, y -26.5", updating with every tap or drag, so you can see the value change. No typing into it in this build. *(Added by Claude. Change before authorizing if wanted.)*
+- **Hold to repeat:** not in this build. Tap, tap, tap.
+- **Undo:** taps on the same point that follow each other within 2 seconds count as one undo step, "Nudge Point A" (named with the point's name), so ten taps are one Undo, not ten. A tap after a pause, or on the other point, starts a new step. *(Added by Claude. Change before authorizing if wanted.)*
+- **Straighten and the axis:** nudging does not move the image or the axis. After nudging, tap **Straighten to A and B** again to turn the image by the small remaining angle; the panel note says so.
+- **Not in this build:** typing X and Y, a finer 0.1 px step, hold to repeat, nudging parts or the axis, keyboard arrow keys.
+- **Saved and exported:** nothing new; the point positions are already saved and exported.
+- **Check list:** each arrow moves the chosen point exactly 1 frame px in the right screen direction at rotations 0, 90 and 17 degrees and with Flip H (measured); the other point does not move; the choice follows a canvas drag; a hidden point's button is disabled and both hidden disables the arrows with the note; the readout matches the stored position after taps, drags, undo and redo; ten quick taps make one undo step, a tap after 2 seconds or on the other point makes a new one; undo restores the exact earlier position; the marker on screen moves with each tap at 1x and 4x zoom; tapping an arrow does not close the panel; rename still works with the arrows present; Straighten after a nudge turns by a small angle and ends straight; 360x640 and 390x844 layouts (panel fits, 40 px buttons); earlier reference-point, symmetry and straighten checks pass; 0 JS errors.
+- **Risk:** low. It only changes a point's position by 1 px per tap. The one thing to get right is the screen direction of each arrow when the image is rotated or flipped, which is why the check list measures four rotations and a flip.
+
 
 ## Build Planner
 
