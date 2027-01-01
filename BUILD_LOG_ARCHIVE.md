@@ -74,3 +74,6 @@
 
 ### 39. P17: Cancel a running trace (v0.35)
 `index.html`: Cancel button under the trace progress bar; it bumps `trace.runId` so late worker answers are ignored and keeps any earlier trace. Worked? Yes, 0 JS errors.
+
+### 40. P16: Show / hide the trace, trace opacity (v0.36)
+`index.html`: on the Trace tab, Hide/Show trace eye button and a 0-100% Trace opacity slider (`traceView`, `drawTrace()`); layers are faded as one group through a scratch canvas so they do not show through each other. View only: not saved, not exported, Fine Edit and Output unaffected. Worked? Yes, 0 JS errors.

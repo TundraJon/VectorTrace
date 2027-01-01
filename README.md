@@ -3,20 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### P26: Snap drawn points onto the axis
-**Status:** Not yet authorized. **Target version:** v0.41. Source: P26 in PROPOSALS.md; uses the Symmetry axis from Stage 6B and the drawing tools from Stage 6A. Wrapping prep stays last.
-**Why:** with symmetry on, a half outline drawn to "about" the centerline leaves a hairline gap or a tiny overlap where the two halves meet. Snapping the points that are near the line onto it makes the join clean.
-- **When:** only while the symmetry axis is on and a drawing tool is active (Polygon, Rectangle, Ellipse, Line). No new switch and no new setting. Turn symmetry off and nothing snaps.
-- **The rule:** a point you place within **10 screen pixels** of the centerline moves onto the line. Only the coordinate across the line changes (vertical axis: x becomes the axis x; horizontal axis: y becomes the axis y); the other coordinate stays where you tapped. 10 screen px so it feels the same at any zoom, like the tap tolerance. *(Added by Claude. Change before authorizing if wanted.)*
-- **Which points:** every point a tool places: each Polygon vertex, both corners of a Rectangle, the Ellipse center and its two radius taps, both ends of a Line. *(Added by Claude. Change before authorizing if wanted.)*
-- **Closing a polygon:** tapping near the first point still closes the outline as today; that test uses the tap itself, not the snapped spot, so snapping never blocks or triggers a close.
-- **Why it closes the gap:** the mirror step already merges points closer than 0.5 px. Two points both sitting on the line are 0 px apart across it, so they merge into one node and the outline joins with no seam.
-- **Feedback:** none new. The snapped point simply appears on the line in the live preview. *(Added by Claude. Change before authorizing if wanted.)*
-- **Not in this build:** snapping while dragging Point Edit nodes, snapping to the reference points, snapping an existing part (Mirror across axis copies are exact already), a switch to turn snapping off.
-- **Undo and saves:** nothing new; it only changes where a placed point lands.
-- **Check list:** vertical axis at x = 0: a polygon vertex tapped 6 px left of the line lands at x = 0 exactly, y unchanged; tapped 14 px away it does not move; same for a horizontal axis and an off-center dragged axis; 10 px at zoom 1x and at 4x (the limit follows the screen, not the canvas); a half polygon with two points snapped gives a mirrored outline with no duplicate node on the axis and no gap (node count and area measured); Rectangle, Ellipse and Line with symmetry on snap their points; symmetry off: no snapping at all; tapping the first point still closes a polygon, including when that point is also near the axis; the double-bounce rule still works; one undo removes the drawn part as before; earlier symmetry and drawing checks pass; 0 JS errors.
-- **Risk:** low. It only moves points you place within 10 px of a line you turned on. The one surprise: a point you meant to place 8 px off the line still jumps onto it. Turning symmetry off, or placing it 11 px away, avoids that.
-
 
 ## Build Planner
 
@@ -191,8 +177,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 40. P16: Show / hide the trace, trace opacity (v0.36)
-`index.html`: on the Trace tab, Hide/Show trace eye button and a 0-100% Trace opacity slider (`traceView`, `drawTrace()`); layers are faded as one group through a scratch canvas so they do not show through each other. View only: not saved, not exported, Fine Edit and Output unaffected. Worked? Yes, 0 JS errors.
 
 ### 41. P5: Denoise before tracing (v0.37)
 `index.html`: Load tab slider "Denoise (0 = off)", 0-10 (`dn`, `dnApply()`): 5x5 edge-preserving bilateral filter on the sampling raster, before Remove background; part of the trace signature and the project snapshot; Load tab previews the cleaned image. Default 0 leaves the raster byte-identical. Noisy test image: 3,398 rings / 15,908 points down to 215 / 976 at level 5; flat-patch noise halves, edge contrast kept. Full 4 MP raster: 0.9 to 3.7 s per change (drag is debounced). Worked? Yes, 0 JS errors.
@@ -205,3 +189,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 44. P25: Mirror part across the axis (v0.40)
 `index.html`: Mirror across axis button next to Duplicate (`mirrorPart()`, `mirrorRing()`, `mirrorSync()`); reflects every ring with `symMirrorPt`, reverses point order and smooth flags; copy named "<name> mirror", unlocked, selected, one undo step. Vertical, dragged and horizontal axes exact to 0.0001 px; holes, curves and open Lines checked. **Differs from the Queue:** a locked part cannot be mirrored (the whole Actions pane is disabled for locked parts, same as Duplicate); the Queue said it would work. Worked? Yes, 0 JS errors.
+
+### 45. P26: Snap drawn points onto the axis (v0.41)
+`index.html`: `symSnapToAxis()` in `drawPlace()`; with symmetry on, a placed point within 10 screen px of the centerline moves onto it (across-line coordinate only); the polygon close test still uses the raw tap. Half outline with two near-axis ends: 6 nodes and no gap, against 8 nodes and a 3 px gap each side without. Worked? Yes, 0 JS errors.

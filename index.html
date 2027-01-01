@@ -672,7 +672,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.40';
+const APP_VERSION = 'v0.41';
 
 /* =====================================================================================
    State
@@ -4733,12 +4733,21 @@ function drawStop(discard) {
 }
 function ptsToArray(pts) { const q = new Float32Array(pts.length * 2); pts.forEach(function (p, i) { q[2 * i] = p.x; q[2 * i + 1] = p.y; }); return q; }
 function drawTap(sx, sy) { drawPlace(scrToFrame(sx, sy)); }
+/* P26: with symmetry on, a placed point within SYM_SNAP_PX screen pixels of the centerline moves onto it (only the coordinate across the line changes),
+   so the two mirrored halves meet on one node instead of leaving a hairline gap. */
+function symSnapToAxis(f) {
+  if (!symOn()) return f;
+  const tol = SYM_SNAP_PX / view.scale;
+  if (symAxis.ang === 90) return Math.abs(f.x - symAxis.cx) <= tol ? { x: symAxis.cx, y: f.y } : f;
+  return Math.abs(f.y - symAxis.cy) <= tol ? { x: f.x, y: symAxis.cy } : f;
+}
 function drawPlace(f) {
-  const k = drawTool, pts = draw.pts, last = pts[pts.length - 1];
+  const k = drawTool, pts = draw.pts, last = pts[pts.length - 1], raw = f;
   if (!k) return;
   if (last && Math.hypot(f.x - last.x, f.y - last.y) * view.scale < 2) return; /* a double bounce is not a second point */
+  f = symSnapToAxis(f); /* the close test below keeps using the tap itself (raw) */
   if (k === 'polygon') {
-    if (pts.length >= 3 && Math.hypot(f.x - pts[0].x, f.y - pts[0].y) * view.scale <= TAP_TOLERANCE_PX) { drawComplete([{ h: 0, p: ptsToArray(pts) }], 'polygon'); return; }
+    if (pts.length >= 3 && Math.hypot(raw.x - pts[0].x, raw.y - pts[0].y) * view.scale <= TAP_TOLERANCE_PX) { drawComplete([{ h: 0, p: ptsToArray(pts) }], 'polygon'); return; }
     drawAdd(f);
   } else if (k === 'rect') {
     if (!pts.length) { drawAdd(f); return; }
@@ -4853,7 +4862,7 @@ document.addEventListener('pointerdown', function (e) { if (!drawFly.hidden && !
    ===================================================================================== */
 const symAxis = { on: false, cx: 0, cy: 0, ang: 90 };
 const refPts = [{ name: 'Point A', x: null, y: null, vis: false }, { name: 'Point B', x: null, y: null, vis: false }]; /* x / y null = the default spot, so it follows the canvas size until dragged */
-const SYM_HIT_PX = 24, SYM_SNAP_DEG = 44, SYM_HANDLE_GAP = 80, SYM_COLOR = '#d6247a', REF_COLOR = '#e08a00', REF_NAME_MAX = 24;
+const SYM_SNAP_PX = 10, SYM_HIT_PX = 24, SYM_SNAP_DEG = 44, SYM_HANDLE_GAP = 80, SYM_COLOR = '#d6247a', REF_COLOR = '#e08a00', REF_NAME_MAX = 24;
 let axDrag = null; /* a finger drag on an axis dot or a reference point: { k, x0, y0, before, moved, piv, pf, cur, snap } */
 const symBtn = document.getElementById('tool-sym'), refBtn = document.getElementById('tool-ref'), symPanel = document.getElementById('sympanel'), refPanel = document.getElementById('refpanel');
 const symPos = document.getElementById('sym-pos'), symLab = document.getElementById('sym-lab'), symNote = document.getElementById('sym-note');
