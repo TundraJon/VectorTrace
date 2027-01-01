@@ -53,3 +53,6 @@
 
 ### 32. Stage 7C3 — JONP hybrid body (v0.28)
 `index.html`: JONP version 2. Palette, reference points, groups and parts are binary (`jonpPartsOut()` / `jonpPartsIn()`: JONV opcodes with Float32 coordinates plus JONP-only part and ring records); settings, color taps and the trace result stay JSON plus the array block. Round trip exact (fractional points, 10,000 px canvas, locked, hidden, stroke width, kinds). Not smaller: hunter without image is 389 KB against 350 KB in 7C2 (one opcode byte per point). A version 1 file is refused. Worked? Yes, 0 JS errors.
+
+### 33. Open-path guard (v0.29)
+`index.html`: `afterModel()` forces fill off on any part whose rings are all open. Scratch test ran flip, duplicate, move to group, undo, point edit and save/restore on a Line; none left a fill. Worked? Yes, 0 JS errors.

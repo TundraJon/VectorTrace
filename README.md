@@ -170,8 +170,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 33. Open-path guard (v0.29)
-`index.html`: `afterModel()` forces fill off on any part whose rings are all open. Scratch test ran flip, duplicate, move to group, undo, point edit and save/restore on a Line; none left a fill. Worked? Yes, 0 JS errors.
 
 ### 34. Stage 2 gap — back to Projects and a true New Project (v0.30)
 `index.html`: Projects button in Settings (`openProjects()`: silent manual save, then the list; failed save asks "Leave anyway?"), Back to project button on the Projects screen, `newBlankState()` (Start New Project mid-session gives the first-open empty app), `resetWork()` shared with `beginProject()`, Load Image over an open project saves it first. Worked? Yes, 0 JS errors.
@@ -184,3 +182,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 37. Fit shape on parts with several rings (v0.33)
 `index.html`: `openFit()` fits every closed ring of the part on its own (holes too, hole flag kept); rings that do not fit, open rings and rings with nothing to gain stay as they are; text "N of M rings fit: A points to B. Max error X px."; early reject by the analytic distance keeps a 6,000-ring part at 0.8 s. Hole part 64 to 20 points; mixed part 2 of 4 fit with the square and open Line untouched; one undo step restores all rings. Open question: the 1.5 px rule is absolute, so tiny noisy rings (radius under about 10 px) can pass as ellipses (157 of 6,000 random specks did). Worked? Yes, 0 JS errors.
+
+### 38. Fit shape: relative tolerance (v0.34)
+`index.html`: `fitShape()` accepts a ring only when its error is within 1.5 px and within 8% of the smaller axis (`FIT_REL`). Clean circles r 3, 6, 60 still fit; noisy specks r 8 and r 10 are refused; the 6,000-speck part now fits 0 rings (was 157) in 0.13 s. Worked? Yes, 0 JS errors.

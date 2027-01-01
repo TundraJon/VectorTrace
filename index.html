@@ -666,7 +666,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.33';
+const APP_VERSION = 'v0.34';
 
 /* =====================================================================================
    State
@@ -4389,7 +4389,7 @@ function simpDrop() { simp.open = false; simpEl.hidden = true; } /* the shape it
    Fit shape (P24 option A): replace a single closed ring that is a circle or ellipse with a few smooth nodes.
    Center = centroid of the outline, axes = principal directions, semi-axes = least squares on (u/a)^2 + (v/b)^2 = 1.
    ===================================================================================== */
-const FIT_TOL = 1.5, FIT_NODES = [6, 8, 12, 16, 24], FIT_NODE_ERR = 0.5; /* px */
+const FIT_REL = 0.08, FIT_TOL = 1.5, FIT_NODES = [6, 8, 12, 16, 24], FIT_NODE_ERR = 0.5; /* px */
 const fit = { open: false, id: null, rings: null, path: null };
 const fitEl = document.getElementById('fitp');
 function fitSamples(P, N) { /* N points evenly spaced by arc length along a closed polygon */
@@ -4462,8 +4462,9 @@ function fitShape(ring) { /* returns { ring, kind, n, err } or { fail: text } */
   const probe = fitNodes(e, 24, t0, 1); let area1 = 0; for (let i = 0; i < 24; i++) { const j = (i + 1) % 24; area1 += probe.p[i * 2] * probe.p[j * 2 + 1] - probe.p[j * 2] * probe.p[i * 2 + 1]; }
   const dir = (area0 >= 0) === (area1 >= 0) ? 1 : -1; /* same winding as the original */
   const ell = function (x, y) { const u = (x - e.cx) * c + (y - e.cy) * sn, v = -(x - e.cx) * sn + (y - e.cy) * c, f = (u / e.a) * (u / e.a) + (v / e.b) * (v / e.b) - 1, g = 2 * Math.hypot(u / (e.a * e.a), v / (e.b * e.b)); return g > 0 ? Math.abs(f) / g : 0; };
+  const tol = Math.min(FIT_TOL, FIT_REL * Math.min(e.a, e.b)); /* 1.5 px, and never more than 8% of the smaller axis: a noisy speck is not an ellipse */
   let early = 0; for (let i = 0; i < S.length; i += 2) early = Math.max(early, ell(S[i], S[i + 1]));
-  if (early > FIT_TOL * 1.5) return { fail: 'No circle or ellipse fits (off by ' + early.toFixed(1) + ' px).', off: early };
+  if (early > tol * 1.5) return { fail: 'No circle or ellipse fits (off by ' + early.toFixed(1) + ' px).', off: early };
   let res = null;
   for (let q = 0; q < FIT_NODES.length && !res; q++) {
     const r = fitNodes(e, FIT_NODES[q], t0, dir), cp = fitCurvePts(r, 16);
@@ -4471,7 +4472,7 @@ function fitShape(ring) { /* returns { ring, kind, n, err } or { fail: text } */
     if (w <= FIT_NODE_ERR || q === FIT_NODES.length - 1) res = r;
   }
   const err = Math.max(fitDist(S, fitCurvePts(res, 32)), fitDist(fitCurvePts(res, 8), Array.from(S)));
-  if (err > FIT_TOL) return { fail: 'No circle or ellipse fits (off by ' + err.toFixed(1) + ' px).' };
+  if (err > tol) return { fail: 'No circle or ellipse fits (off by ' + err.toFixed(1) + ' px).' };
   res.h = ring.h ? 1 : 0;
   return { ring: res, kind: circle ? 'Circle' : 'Ellipse', n: res.p.length / 2, err: err };
 }
