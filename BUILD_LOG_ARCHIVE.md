@@ -44,3 +44,6 @@
 
 ### 29. Stage 7B — PNG export with resolution chooser (v0.25)
 `index.html`: Export PNG button and chooser panel (1x-4x, custom width, live output size, Transparent / White), `pngDims()`, `pngBlob()` (draws the `buildSvg()` text into an offscreen canvas), 16 MP cap. Hunter at 4x in under 3 s; matches the Output preview. Worked? Yes, 0 JS errors.
+
+### 30. Stage 7C1 — JONV export (v0.26)
+`index.html`: Export JONV button, `jonWriter()` (shared byte writer: Int16 x10, null-terminated and length-byte strings, RGB), `buildJonv()` (header, ref points, optional `setMirrorAxis`, groups and parts as draw codes; version 2 only with smooth nodes; clamped points counted). Scratch decoder round trips the hunter (nodes, smooth kinds equal the model; re-drawn file matches the preview). Notes: stroke width is a whole number (1 byte); holes use even-odd. Worked? Yes, 0 JS errors.

@@ -593,6 +593,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
         </div>
         <div class="slide away" id="autopick-slide" inert><div class="slide-in"><div class="ap-panel">
           <div id="ap-count-host"></div>
+          <div id="ap-skin-host"></div>
           <div class="sub ap-msg" id="ap-msg" role="status"></div>
           <div class="colors-bar"><button class="btn btn-primary hit" id="btn-ap-pick">Pick</button><button class="btn hit" id="btn-ap-cancel">Cancel</button></div>
         </div></div></div>
@@ -664,7 +665,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.30';
+const APP_VERSION = 'v0.31';
 
 /* =====================================================================================
    State
@@ -2637,7 +2638,12 @@ function ensureAutoMasks(r) {
    updates weight each bin by the square root of its pixel count, so a small distinct area (a face) still earns a center next to big
    ones (a coat). Returns null when none are left, else the centers sorted largest region first. Clusters under 0.1% of the pixels
    (true counts) are dropped. */
-function pickCenters(r, claimed, want) {
+/* Skin range (P23 option B): the widely used YCbCr rule, with a brightness floor so dark leather and shadow are left out. */
+function isSkinRgb(r, g, b) {
+  const y = 0.299 * r + 0.587 * g + 0.114 * b, cb = 128 - 0.168736 * r - 0.331264 * g + 0.5 * b, cr = 128 + 0.5 * r - 0.418688 * g - 0.081312 * b;
+  return y > 35 && cb >= 77 && cb <= 127 && cr >= 133 && cr <= 173;
+}
+function pickCenters(r, claimed, want, skin) {
   const d = r.data, n = r.w * r.h, cnt = new Uint32Array(262144), sr = new Uint32Array(262144), sg = new Uint32Array(262144), sb = new Uint32Array(262144);
   let remaining = 0;
   for (let p = 0; p < n; p++) {
@@ -2657,9 +2663,31 @@ function pickCenters(r, claimed, want) {
   function rnd() { seed = (seed + 0x6D2B79F5) | 0; let t = Math.imul(seed ^ (seed >>> 15), 1 | seed); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
   const cr = [], cg = [], cb = [], cl = [], ca = [], cB = [], near = new Float64Array(m).fill(Infinity);
   function addCenter(i) { cr.push(R[i]); cg.push(G[i]); cb.push(B[i]); cl.push(LL[i]); ca.push(LA[i]); cB.push(LB[i]); for (let j = 0; j < m; j++) { const dd = labDist2(LL[j], LA[j], LB[j], LL[i], LA[i], LB[i]); if (dd < near[j]) near[j] = dd; } }
-  let target = rnd() * swTot, first = 0;
-  for (let j = 0; j < m; j++) { target -= SW[j]; if (target <= 0) { first = j; break; } }
-  addCenter(first);
+  /* Skin tones: reserve the first centers from skin-range colors, so a small face is not swallowed by the big areas around it. */
+  let reserved = 0;
+  const skinBin = new Uint8Array(m); /* skin-range colors; a reserved center only averages these, so big neighbours cannot pull it off skin */
+  if (skin > 0) {
+    const si = [];
+    let sk = 0;
+    for (let j = 0; j < m; j++) if (isSkinRgb(R[j], G[j], B[j])) { si.push(j); sk += W[j]; }
+    if (sk >= remaining * 0.003) {
+      si.forEach(function (j) { skinBin[j] = 1; });
+      const want2 = Math.min(skin, k - 1, si.length), sn = new Float64Array(m).fill(Infinity);
+      for (let n2 = 0; n2 < want2; n2++) {
+        let tot = 0;
+        for (let q = 0; q < si.length; q++) tot += SW[si[q]] * (n2 ? sn[si[q]] : 1);
+        let t = rnd() * tot, pick = si[si.length - 1];
+        for (let q = 0; q < si.length; q++) { t -= SW[si[q]] * (n2 ? sn[si[q]] : 1); if (t <= 0) { pick = si[q]; break; } }
+        addCenter(pick); reserved++;
+        for (let q = 0; q < si.length; q++) sn[si[q]] = Math.min(sn[si[q]], labDist2(LL[si[q]], LA[si[q]], LB[si[q]], LL[pick], LA[pick], LB[pick]));
+      }
+    }
+  }
+  if (!reserved) {
+    let target = rnd() * swTot, first = 0;
+    for (let j = 0; j < m; j++) { target -= SW[j]; if (target <= 0) { first = j; break; } }
+    addCenter(first);
+  }
   while (cr.length < k) {
     let tot = 0;
     for (let j = 0; j < m; j++) tot += SW[j] * near[j];
@@ -2681,11 +2709,11 @@ function pickCenters(r, claimed, want) {
   for (let it = 0; it < 10; it++) {
     assignAll();
     const sw = new Float64Array(kk), mr = new Float64Array(kk), mg = new Float64Array(kk), mb = new Float64Array(kk);
-    for (let j = 0; j < m; j++) { const c = assign[j]; sw[c] += SW[j]; mr[c] += R[j] * SW[j]; mg[c] += G[j] * SW[j]; mb[c] += B[j] * SW[j]; }
+    for (let j = 0; j < m; j++) { const c = assign[j]; if (c < reserved && !skinBin[j]) continue; sw[c] += SW[j]; mr[c] += R[j] * SW[j]; mg[c] += G[j] * SW[j]; mb[c] += B[j] * SW[j]; }
     for (let c = 0; c < kk; c++) if (sw[c] > 0) { cr[c] = mr[c] / sw[c]; cg[c] = mg[c] / sw[c]; cb[c] = mb[c] / sw[c]; const lab = rgbToLab(cr[c], cg[c], cb[c]); cl[c] = lab[0]; ca[c] = lab[1]; cB[c] = lab[2]; }
   }
   const wsum = assignAll(), keep = [];
-  for (let c = 0; c < kk; c++) if (wsum[c] >= remaining * 0.001) keep.push(c);
+  for (let c = 0; c < kk; c++) if (wsum[c] >= remaining * 0.001 || c < reserved) keep.push(c); /* a reserved skin center stays even when small */
   if (!keep.length) keep.push(0);
   /* the dropped clusters' pixels fall to the nearest kept center, so recount against the kept ones only */
   const kr = keep.map(function (c) { return Math.round(cr[c]); }), kg = keep.map(function (c) { return Math.round(cg[c]); }), kb = keep.map(function (c) { return Math.round(cb[c]); }), kw = keep.map(function () { return 0; }), kl = keep.map(function (_, i) { return rgbToLab(kr[i], kg[i], kb[i]); });
@@ -2695,7 +2723,7 @@ function pickCenters(r, claimed, want) {
     kw[bi] += W[j];
   }
   const order = keep.map(function (_, i) { return i; }).sort(function (a, b) { return kw[b] - kw[a]; });
-  return { centers: order.map(function (i) { return [kr[i], kg[i], kb[i]]; }), remaining: remaining };
+  return { centers: order.map(function (i) { return [kr[i], kg[i], kb[i]]; }), remaining: remaining, skinReserved: reserved };
 }
 
 /* ---------- Coverage: which pixels some color (manual or auto) has claimed ---------- */
@@ -2755,6 +2783,8 @@ function setPanel(slide, open) {
 }
 cui.apCount = createSliderPair({ label: 'Number of colors', min: 2, max: MAX_COLORS, step: 1, value: 16 });
 document.getElementById('ap-count-host').appendChild(cui.apCount.el);
+cui.apSkin = createSliderPair({ label: 'Skin tones', min: 0, max: 4, step: 1, value: 0 });
+document.getElementById('ap-skin-host').appendChild(cui.apSkin.el);
 const apMsg = document.getElementById('ap-msg');
 function apRoom() { return MAX_COLORS - colors.entries.filter(function (e) { return !e.auto; }).length; }
 function openAutoPick() {
@@ -2767,6 +2797,8 @@ function openAutoPick() {
   [cui.apCount.el.querySelector('input[type=range]'), cui.apCount.el.querySelector('input[type=number]')].forEach(function (i) { i.max = max; });
   cui.apCount.set(Math.min(cui.apCount.get(), max));
   cui.apCount.setDisabled(room < 2);
+  [cui.apSkin.el.querySelector('input[type=range]'), cui.apSkin.el.querySelector('input[type=number]')].forEach(function (i) { i.max = Math.min(4, max - 1); });
+  cui.apSkin.set(Math.min(cui.apSkin.get(), max - 1)); cui.apSkin.setDisabled(room < 2);
   apMsg.textContent = room < 1 ? 'No room: ' + MAX_COLORS + ' colors max.' : room < 2 ? 'Only 1 free slot (' + MAX_COLORS + ' colors max).' : '';
   document.getElementById('btn-ap-pick').disabled = room < 1;
 }
@@ -2774,7 +2806,7 @@ function autoPick() {
   if (!srcImg) return;
   const r = getRaster(), manuals = colors.entries.filter(function (e) { return !e.auto; }), room = MAX_COLORS - manuals.length;
   if (room < 1) { apMsg.textContent = 'No room: ' + MAX_COLORS + ' colors max.'; return; }
-  const claimed = unionMasks(manuals, r), want = Math.min(Math.round(cui.apCount.get()), room), res = pickCenters(r, claimed, want);
+  const claimed = unionMasks(manuals, r), want = Math.min(Math.round(cui.apCount.get()), room), skin = Math.min(Math.round(cui.apSkin.get()), want - 1), res = pickCenters(r, claimed, want, skin);
   if (!res) { apMsg.textContent = 'Everything is already selected.'; return; }
   const prev = colors.entries.slice(), prevSeq = colors.seq;
   colors.entries.filter(function (e) { return e.auto; }).reverse().forEach(releaseName); /* pressing Auto Pick again replaces the old group */
@@ -2784,6 +2816,7 @@ function autoPick() {
   pushUndo('Auto Pick', function () { colors.entries = prev; colors.seq = prevSeq; markDirty(); renderColorList(); syncColorStats(); render(); });
   markDirty(); renderColorList(); syncColorStats(); render();
   if (res.centers.length < want) apMsg.textContent = 'Picked ' + res.centers.length + ': the image has no more distinct colors left.';
+  else if (skin > 0 && !res.skinReserved) apMsg.textContent = 'No skin tones found. Picked as usual.';
   else setPanel(apSlide, false);
 }
 function restoreAuto(c) {

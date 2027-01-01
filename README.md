@@ -3,17 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Auto Pick: Skin tones (P23 option B)
-**Status:** Not yet authorized. **Target version:** v0.31. Source: the Stage 4 Planner item "Skin tones option for Auto Pick" (P23 option B).
-**Why:** Auto Pick spends its centers where the pixels are, so a small face gets swallowed by the coat and background colors around it (the hunter's face is a handful of pixels next to acres of snow and fur). Reserving a few centers for skin keeps faces and hands as their own colors, which is where a traced character looks wrong first.
-- **Control:** a **Skin tones** slider with a number box in the Auto Pick panel, under Number of colors. Range 0 to 4. **Default 0 (off).** The count is part of the total, not extra: 16 colors with Skin tones 2 means 2 skin centers and 14 others. The slider's maximum follows the total (never more than the total minus 1). Not saved with the project, like Number of colors today. *(Added by Claude: default 0, not the Planner's 2. Turning it on by default would change every existing Auto Pick result, and tan coats and brown leather fall in the same range. Change before authorizing if wanted.)*
-- **What counts as skin:** a fixed rule on each pixel's YCbCr values: Cb 77 to 127 and Cr 133 to 173 (the widely used skin range), with brightness above 35 so dark leather and shadows are left out. *(Added by Claude: the rule and the brightness floor; no slider for them.)*
-- **How it works:** in `pickCenters()`, before the normal seeding, group the skin-range colors with a small weighted clustering into the requested number of centers and place those first. The usual seeding then fills the remaining slots from the unclaimed colors, and the normal refinement runs. The skin centers are exempt from the "drop a center under 0.1% of pixels" rule, because a face is small by nature. If fewer than 0.3% of the pixels are in the skin range, nothing is reserved and the message says "No skin tones found."
-- **Unchanged:** with Skin tones 0 the function follows exactly today's path, same colors, same order, same seed. Determinism stays (the same image gives the same colors).
-- **Check list:** Skin tones 0 gives byte-identical centers to v0.30 on the hunter and the test images; a synthetic image with two skin-tone patches (light and dark) among large non-skin areas: with 0 no center lands in the skin range, with 2 two centers do, one near each patch; a skin-free image says "No skin tones found" and picks as usual; the hunter with 1 to 4 (report what the centers are, because tan coat and leather may be caught: this is the test of the idea); total count stays equal to Number of colors; Skin tones never exceeds total minus 1; same result twice in a row; Auto Pick time within 20% of today on the hunter; undo of Auto Pick; layouts 390x844 and 360x640 (panel still fits, 44 px targets); all earlier checks pass; 0 JS errors.
-- **Risk:** the skin rule also matches tan, beige and some brown leather, so on some images a reserved center lands on clothing. If the hunter test shows this, the fallback is a stricter rule or dropping the idea, and with the default at 0 nothing changes for anyone who leaves it off.
-
-
 
 ## Build Planner
 
@@ -78,7 +67,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Color entry: base swatch, tolerance gradient bar, tolerance slider + input, delete
 - [x] Max 32 entries; Clear All; Add New Color
 - [x] Focus mode: other entries slide away, controls expand, compact pinned swatch, larger viewport, Done button
-- [ ] Skin tones option for Auto Pick (P23 option B): a "Skin tones" count (default 2) reserves centers from pixels in a skin-hue range before the rest are picked. Tan coats and brown leather fall in the same range, so decide after P23 option A is tested
+- [x] Skin tones option for Auto Pick (P23 option B) (v0.31; default 0, see Build Log 35): a "Skin tones" count (default 2) reserves centers from pixels in a skin-hue range before the rest are picked. Tan coats and brown leather fall in the same range, so decide after P23 option A is tested
 
 **Lines sub-tab (Sec 7B)**
 - [x] Point density slider + input
@@ -178,8 +167,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 30. Stage 7C1 — JONV export (v0.26)
-`index.html`: Export JONV button, `jonWriter()` (shared byte writer: Int16 x10, null-terminated and length-byte strings, RGB), `buildJonv()` (header, ref points, optional `setMirrorAxis`, groups and parts as draw codes; version 2 only with smooth nodes; clamped points counted). Scratch decoder round trips the hunter (nodes, smooth kinds equal the model; re-drawn file matches the preview). Notes: stroke width is a whole number (1 byte); holes use even-odd. Worked? Yes, 0 JS errors.
 
 ### 31. Stage 7C2 — JONP project file, Save Project / Load Project (v0.27)
 `index.html`: Save Project (Include source image? Yes / No) and Load Project in the Save zone; `snapObject()` (shared with the snapshot store), `buildJonp()`, `parseJonp()`, `jonpPack()` / `jonpUnpack()` (typed arrays in one block, shared arrays stored once), `jonpLoad()` (replace prompt when dirty, gray stand-in without an image). Fixes from my own earlier builds: the file-name stamp in 7A to 7C1 shadowed the project-name `fmtStamp(ms)` (now `fileStamp()`), and JONV canvas size is a plain Int16. Hunter project: 2.3 MB with image, 350 KB without. Worked? Yes, 0 JS errors.
@@ -192,3 +179,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 34. Stage 2 gap — back to Projects and a true New Project (v0.30)
 `index.html`: Projects button in Settings (`openProjects()`: silent manual save, then the list; failed save asks "Leave anyway?"), Back to project button on the Projects screen, `newBlankState()` (Start New Project mid-session gives the first-open empty app), `resetWork()` shared with `beginProject()`, Load Image over an open project saves it first. Worked? Yes, 0 JS errors.
+
+### 35. Auto Pick: Skin tones (v0.31)
+`index.html`: Skin tones slider (0-4, default 0) in the Auto Pick panel; `isSkinRgb()` (YCbCr rule with a brightness floor); `pickCenters()` seeds reserved skin centers first, they average only skin-range colors and are exempt from the small-cluster drop; "No skin tones found" message. Skin 0 gives byte-identical centers to v0.30. Synthetic test: a small dark skin patch gets its own center with Skin 2 and none without. Hunter: no clear gain (tan fur and leather are mostly in the skin range, so the centers only reshuffle). Worked? Yes, 0 JS errors.
