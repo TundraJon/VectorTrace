@@ -92,3 +92,6 @@
 
 ### 45. P26: Snap drawn points onto the axis (v0.41)
 `index.html`: `symSnapToAxis()` in `drawPlace()`; with symmetry on, a placed point within 10 screen px of the centerline moves onto it (across-line coordinate only); the polygon close test still uses the raw tap. Half outline with two near-axis ends: 6 nodes and no gap, against 8 nodes and a 3 px gap each side without. Worked? Yes, 0 JS errors.
+
+### 46. P27: Straighten the image to Point A and Point B (v0.42)
+`index.html`: **Straighten to A and B** button in the Reference points panel (`straightenToPoints()`, `straightenApply()`): turns the image by the smallest angle (at most 45 degrees) that makes the A to B line vertical or horizontal, carries both points with it, switches symmetry on and puts the axis through both; confirm when a trace or parts exist; one undo step. 17, 70 and 45 degree skews, flip, offset and scale, and a roll into a quarter turn all end straight within 0.5 px; axis through both points under 0.001 px. Worked? Yes, 0 JS errors.

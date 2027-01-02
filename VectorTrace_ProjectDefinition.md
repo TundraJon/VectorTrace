@@ -1,5 +1,5 @@
 # VectorTrace App — Project Definition Document
-**Version:** 1.8  
+**Version:** 1.9  
 **Date:** January 2, 2027  
 **Status:** Build phase — Stages 0 to 7 built
 
@@ -20,7 +20,7 @@ This is a standalone app, separate from Ship Builder, and a complete rewrite —
 Clean and modern — explicitly NOT a continuation of Ship Builder's dark terminal/blue-outline aesthetic. Full visual design (typography, color system, spacing, iconography) to be defined separately before build. Dark mode and Light mode are both required (see Settings, Section 13).
 
 ### Tech Stack
-- Single HTML file (HTML/CSS/JavaScript)
+- HTML, CSS and JavaScript: one file or several separate files, all bundled with the app (no CDN links, works offline)
 - No server required
 - Canvas-based rendering
 - Runs on mobile (primary) and desktop
