@@ -3,6 +3,28 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### Tolerance floor for a working size
+**Status:** Not yet authorized. **Target version:** v0.52. Follow-up to P37 (v0.51). One line in `doRunTrace` (`const eps = traceEps() * r.s`), plus a named constant.
+**Why:** with a working size on, the simplify tolerance is set in canvas px and then multiplied by the raster scale, so at 256 on a 1264 px image it is a fraction of a raster pixel (about 0.2 px). It does almost nothing, so the trace keeps pixel-staircase points. A floor of 0.7 raster px removes them. (The v0.51 Queue table had this floor in its prototype; the build did not, which is why real counts were higher.)
+**Measured (real app plus the one-line floor; straight-edged trace; points / SVG gzip):**
+
+| Image, working size | No floor (v0.51) | Floor 0.7 | Floor 1.0 |
+|---|---|---|---|
+| Hunter 512 | 51,380 / 93 KB | 48,435 / 65 KB | 38,478 / 45 KB |
+| Hunter 256 | 29,444 / 34 KB | 24,179 / 30 KB | 19,404 / 27 KB |
+| Moon 512 | 54,387 / 114 KB | 43,874 / 64 KB | 35,910 / 53 KB |
+| Moon 256 | 19,112 / 23 KB | 13,215 / 18 KB | 10,490 / 16 KB |
+| City 256 | 5,540 / 6.6 KB | 4,909 / 6.0 KB | 4,086 / 5.6 KB |
+| City 128 | 2,301 / 4.0 KB | 1,751 / 3.3 KB | 1,435 / 3.1 KB |
+
+At a glance the hunter at 256 looks the same with no floor, 0.7 and 1.0 (screenshots on request). 0.5 is nearly useless at 512 (identical to no floor on the hunter).
+- **Rule:** `eps = max(traceEps() * r.s, WORK_EPS_FLOOR * 1)` **only when a working size is on and the raster is actually reduced** (`workEff() > 0 && r.s < 1`). Value **0.7** raster px. *(Added by Claude. Change before authorizing if wanted. 1.0 is a harder cut: about 20% fewer points again, and rounder shapes.)*
+- **Does not apply** with Working size at 0, including the over-4 MP cap case: those traces stay exactly as in v0.51 (which matches v0.50). *(Added by Claude. The prototype also floored the 4 MP case; I would leave today's big-canvas traces alone.)*
+- **Curves on:** not needed (the curve fit ignores the tolerance; it only uses the 0.25 px pre-pass in raster units already).
+- **No new control.** The floor is a constant, not a slider. A slider would be a later proposal.
+- **Not in this build:** Fine Edit Simplify, exports, or any UI text.
+- **Check list:** working size 0 gives the v0.51 point counts exactly (hunter 56,005, city 8,134, moon 110,300); with it on, the six rows above match the 0.7 column (within 2%); a working size above the canvas (no reduction) changes nothing; curves-on counts unchanged; saved project and trace-out-of-date check unchanged; earlier checks pass; 0 JS errors; a 256 screenshot of the hunter attached.
+- **Risk:** low. One expression, guarded so it only runs when a working size is reducing the raster. The visible cost is slightly rounder shapes at small working sizes.
 
 ## Build Planner
 
