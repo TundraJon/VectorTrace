@@ -3,6 +3,25 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### P29: Snap toggle (magnet button)
+**Status:** Not yet authorized. **Target version:** v0.49. Source: P29 in PROPOSALS.md (Boxy SVG review), which asks to be built with P26 (done in v0.41). Builds on `symSnapToAxis`, `drawPlace`, the Point Edit Move tool (`peMvBegin`, `peMvMove`) and the tool strip.
+**Why:** today the only snap is onto the symmetry axis, it is always on, and it works only when placing points. There is no way to land exactly on another shape's corner or on the canvas edge, and no way to turn it off for free placement.
+**Where it works now, and what changes:** placing points with the Draw tools (Polygon, Rectangle, Ellipse, Line) snaps to the axis when symmetry is on (P26). Dragging points with Point Edit's Move tool does not snap at all. After this build both snap, and one button turns snapping off.
+- **Button:** a magnet icon on the tool strip, under Symmetry, 40 px like the others, pressed = snapping on. It shows on Fine Edit only. *(Added by Claude. Change before authorizing if wanted.)* The strip grows from 8 to 9 buttons; the build measures that it still fits at 360x640 with the bottom sheet open, and if it does not, the button moves to the Draw fly-out.
+- **Default:** on, and **not saved** (on at every start), the same rule as the Zoom canvas with image box. On keeps today's axis snap exactly as it is. *(Added by Claude. Change before authorizing if wanted.)*
+- **Off means off:** with the button off, nothing snaps, including the axis snap from P26. Symmetry mirroring itself is not affected.
+- **Targets, in priority order:** (1) a **point** (corner or node) of any visible part, the one you are drawing included; (2) the **symmetry axis** line; (3) the **canvas edges** (the four sides of the frame). A point wins over lines. The pull radius is 10 screen pixels (same as P26), so it feels the same at any zoom.
+- **How it snaps:** onto a point, both coordinates jump to it. Onto the axis or a canvas edge, only the coordinate across that line changes. The nearest target inside the radius wins. *(Added by Claude. Change before authorizing if wanted.)*
+- **Not snapped to:** points of the shape you are moving (it cannot snap to itself), hidden parts, and the corners of the selection handles (P36).
+- **What it applies to:** new points placed with the Draw tools, and points dragged with Point Edit's Move tool. The polygon close test still uses the raw tap, as it does today. **Not** applied to: the P36 resize handles, Scale % and pinch, the axis and reference-point drags, nudge arrows, or the Layers panel.
+- **Feedback:** while you drag a point with the Move tool and it is snapped, a small ring (magenta, like the axis) shows on the target. Placed points land on the target at once and show no ring. *(Added by Claude. Change before authorizing if wanted.)*
+- **Undo:** unchanged. A snapped drag is still one step "Move points" and a placed point is still one step.
+- **Speed:** the point search runs over all visible points each drag frame and over only the ones within the radius for the result; on the 10,395-point hunter it must stay under 2 ms per frame (measured).
+- **Not in this build:** snap to a grid, angle or 45 degree snap, alignment guides between shapes, midpoints and edge crossings, a radius setting, saving the button state, and snapping in the Layers panel or the numeric fields.
+- **Spec:** a line in Sec 8 Manual Drawing Tools (spec v2.1).
+- **Check list:** button shows on Fine Edit only, pressed at start, and is 40 px at 390x844 and 360x640 with every panel; with it on: a drawn point within 10 px of another part's corner lands exactly on it (same float coordinates), within 10 px of the axis it lands on the axis (as v0.41), within 10 px of a canvas edge it lands on the edge, just outside 10 px it does not move, a point near both a corner and the axis goes to the corner; with it off: none of those happen, including the axis; a Move-tool drag snaps the same way and shows the ring, and the selected points do not snap to each other; hidden parts are ignored; one undo step per drag, and undo restores exactly; the polygon still closes when you tap its first point; P26 check (half outline 6 nodes and no gap) still passes with it on; zoomed 4x the snap stays 10 screen pixels; performance under 2 ms per frame on the hunter; the button state is not in saved projects and resets on reload; earlier checks pass; 0 JS errors.
+- **Risk:** medium. It sits on the drawing and point-drag paths, so a wrong radius or a snap that grabs when you want a free point can make precise placement annoying; the Off button is the escape. Snapping to other shapes is new behavior that is on by default, which is why the default is a choice for you.
+
 
 ## Build Planner
 
