@@ -221,7 +221,9 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 .lp-sw{flex:none;display:flex;gap:3px}
 .lp-sw i{display:block;width:14px;height:22px;border:1px solid var(--vt-border);border-radius:3px}
 .lp-sw i.off{background:repeating-linear-gradient(135deg,transparent 0 3px,var(--vt-border) 3px 5px)!important}
-.lp-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:13px var(--vt-font-ui);padding:0 var(--vt-space-1);height:40px;display:flex;align-items:center;cursor:pointer}
+.lp-name{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:13px var(--vt-font-ui);padding:0 var(--vt-space-1);height:40px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;cursor:pointer}
+.lp-name .nm{max-width:100%;overflow:hidden;text-overflow:ellipsis}
+.lp-name .pts{font:400 11px var(--vt-font-mono);color:var(--vt-ink-muted);line-height:1.1} /* P20: points per layer */
 .lp-t{flex:none;color:var(--vt-ink-muted);display:flex;align-items:center;padding-right:var(--vt-space-1)}
 .lp-row.drop-above{box-shadow:0 -3px 0 0 var(--vt-accent)}
 .lp-row.drop-below{box-shadow:0 3px 0 0 var(--vt-accent)}
@@ -681,7 +683,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.43';
+const APP_VERSION = 'v0.44';
 
 /* =====================================================================================
    State
@@ -3770,7 +3772,7 @@ function renderLayers() {
     h.type = 'button'; h.className = 'lp-gh'; h.dataset.g = g.id; h.setAttribute('aria-expanded', g.collapsed ? 'false' : 'true');
     h.innerHTML = svgIcon('i-tri');
     const nm = document.createElement('span'); nm.textContent = groupName(g); h.appendChild(nm);
-    const c = document.createElement('span'); c.className = 'cnt'; c.textContent = String(g.parts.length); h.appendChild(c);
+    const c = document.createElement('span'); c.className = 'cnt'; c.textContent = g.parts.length + ' \u00b7 ' + g.parts.reduce(function (a, q) { return a + partPoints(q); }, 0).toLocaleString() + ' pts'; h.appendChild(c);
     lpList.appendChild(h);
     if (g.collapsed) continue;
     for (let pi = g.parts.length - 1; pi >= 0; pi--) lpList.appendChild(partRow(g.parts[pi]));
@@ -3784,7 +3786,8 @@ function partRow(p) {
     '<button type="button" class="lp-b lp-lock" aria-label="' + (p.locked ? 'Unlock' : 'Lock') + '" aria-pressed="' + (p.locked ? 'true' : 'false') + '">' + svgIcon(p.locked ? 'i-lock' : 'i-unlock') + '</button>' +
     '<span class="lp-sw" aria-hidden="true"><i class="' + (p.fill.on ? '' : 'off') + '" style="background:' + p.fill.color + '"></i><i class="' + (p.stroke.on ? '' : 'off') + '" style="background:' + p.stroke.color + '"></i></span>' +
     '<span class="lp-name"></span><span class="lp-t" aria-hidden="true">' + svgIcon(p.type === 'drawn' ? 'i-draw' : 'i-shape') + '</span>';
-  r.querySelector('.lp-name').textContent = p.name;
+  r.querySelector('.lp-name').innerHTML = '<span class="nm"></span><span class="pts"></span>';
+  r.querySelector('.nm').textContent = p.name; r.querySelector('.pts').textContent = partPoints(p).toLocaleString() + ' pts';
   return r;
 }
 lpList.addEventListener('click', function (e) {
@@ -3917,6 +3920,25 @@ function mirrorSync() { /* the button needs the symmetry axis; the label says wh
   const on = symOn();
   b.textContent = on ? 'Mirror across axis' : 'Turn symmetry on first';
   b.disabled = !on || (selPart() ? selPart().locked : true);
+}
+/* P20: the part directly behind this one (same group, else the last part of the group behind). Traced layers are a growing union, so a
+   traced layer's area is already covered by the one below: Merge down is a delete that hands the area to that layer. */
+function partBelow(f) {
+  if (f.pi > 0) return f.g.parts[f.pi - 1];
+  const pg = model.groups[f.gi - 1];
+  return pg ? pg.parts[pg.parts.length - 1] : null;
+}
+function mergeOk(f) { const b = f && partBelow(f); return !!b && f.p.type !== 'drawn' && b.type !== 'drawn' && !f.p.locked && !b.locked; }
+function mergeSync() {
+  const b = document.getElementById('ctx-merge'), sp = selPart();
+  if (b) b.disabled = !mergeOk(sp && findPart(sp.id));
+}
+function mergeDown(id) {
+  const f = findPart(id);
+  if (!mergeOk(f)) return;
+  const below = partBelow(f);
+  modelEdit('Merge down', function () { const s = findPart(id); s.g.parts.splice(s.pi, 1); model.sel = below.id; dropEmptyGroups(); });
+  flashNote('Merged into ' + below.name);
 }
 function deletePart(id) {
   if (!findPart(id)) return;
@@ -4198,7 +4220,7 @@ function ctxBuild() {
     '<p class="sub">Type a percent and press Enter, or pinch on the shape.</p></div>');
   const p3 = el('<div class="ctx-grid"><button type="button" class="btn hit" id="ctx-name">Name</button><button type="button" class="btn hit" id="ctx-dup">Duplicate</button><button type="button" class="btn hit" id="ctx-mirror">Mirror across axis</button>' +
     '<button type="button" class="btn hit" id="ctx-simplify">Simplify Path</button><button type="button" class="btn hit" id="ctx-fit">Fit shape</button><button type="button" class="btn hit" id="ctx-group">Move to Group</button>' +
-    '<button type="button" class="btn hit" id="ctx-del">Delete</button></div>');
+    '<button type="button" class="btn hit" id="ctx-del">Delete</button><button type="button" class="btn hit" id="ctx-merge">Merge down</button></div>');
   const p4 = el('<div><p class="sub pe-count" id="pe-count"></p>' +
     '<div class="ctx-grid3" id="pe-tools"><button type="button" class="btn hit" data-t="select" aria-pressed="true">Select</button><button type="button" class="btn hit" data-t="deselect" aria-pressed="false">Deselect</button><button type="button" class="btn hit" data-t="remove" aria-pressed="false">Remove</button><button type="button" class="btn hit" data-t="move" aria-pressed="false">Move</button><button type="button" class="btn hit" data-t="add" aria-pressed="false">Add Node</button></div>' +
     '<div class="ctx-grid3"><button type="button" class="btn hit" id="pe-smooth">Smooth</button><button type="button" class="btn hit" id="pe-corner">Corner</button></div>' +
@@ -4221,6 +4243,7 @@ function ctxBuild() {
   $('ctx-flip-v').addEventListener('click', function () { flipPart('v'); });
   $('ctx-scale').addEventListener('change', function (e) { const v = parseFloat(e.target.value); e.target.value = '100'; if (isFinite(v)) scalePart(Math.min(1000, Math.max(1, v))); });
   $('ctx-name').addEventListener('click', function () { const sp = selPart(); if (sp) renamePart(sp.id); });
+  $('ctx-merge').addEventListener('click', function () { const sp = selPart(); if (sp) mergeDown(sp.id); });
   $('ctx-dup').addEventListener('click', function () { const sp = selPart(); if (sp) duplicatePart(sp.id); });
   $('ctx-mirror').addEventListener('click', function () { const sp = selPart(); if (sp) mirrorPart(sp.id); });
   $('ctx-del').addEventListener('click', function () { const sp = selPart(); if (sp) deletePart(sp.id); });
@@ -4268,7 +4291,7 @@ function syncCtx() {
     const op = partOpen(sp); /* an open path: the Fill controls and Match are off */
     $('ctx-fill-sw').disabled = op; $('ctx-fill-on').disabled = op; $('ctx-match').disabled = op;
     $('ctx-fit').disabled = sp.locked || op; /* Fit shape: an open path has no shape to fit */
-    mirrorSync(); ctxShowPane(); peSync();
+    mirrorSync(); mergeSync(); ctxShowPane(); peSync();
   } else { closePalette(); closeGmenu(); ctxWarn.hidden = true; peSync(); }
   if (open !== ctxWasOpen) { ctxWasOpen = open; measureWorkspace(); }
 }

@@ -86,3 +86,6 @@
 
 ### 43. Denoise in the worker (v0.39)
 `index.html`: `dnCore()` is shared by the main thread and the trace worker; `getRaster()` returns a pending raster while the worker cleans a copy (`dnKick`, `dnFinish`, `dnPending`); Run Trace, Auto Pick and color taps wait; newest raster wins, stale answers dropped; main-thread fallback. 4 MP: longest main-thread gap under 150 ms, pixels identical to the main-thread filter, trace identical to v0.37. Worked? Yes, 0 JS errors.
+
+### 44. P25: Mirror part across the axis (v0.40)
+`index.html`: Mirror across axis button next to Duplicate (`mirrorPart()`, `mirrorRing()`, `mirrorSync()`); reflects every ring with `symMirrorPt`, reverses point order and smooth flags; copy named "<name> mirror", unlocked, selected, one undo step. Vertical, dragged and horizontal axes exact to 0.0001 px; holes, curves and open Lines checked. **Differs from the Queue:** a locked part cannot be mirrored (the whole Actions pane is disabled for locked parts, same as Duplicate); the Queue said it would work. Worked? Yes, 0 JS errors.

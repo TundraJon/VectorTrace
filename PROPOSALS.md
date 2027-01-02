@@ -74,11 +74,6 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 ### P18. Live low-resolution preview while you drag the Lines sliders
 - Proposed in: Stage 4B. Re-trace a small copy as you move Point density or Smoothing, so you see the effect without pressing Run Trace.
 
-### P20. Per-layer point count and merge
-- Proposed in: Stage 4B. Show points per layer, and merge a tiny layer into its neighbor.
-
----
-
 ### P24. Shape fitting: circles, ellipses, lines, curves
 - Proposed in: Stage 5C. Detect when a ring is a circle or ellipse (or a straight run, or a smooth curve) and offer to replace its hundreds of points with a few exact ones. Options: (A) "Fit shape" button in the context bar, per part, with a preview and Confirm; (B) Simplify Path gains a "curves" mode that refits runs of points with Bezier segments; (C) detection at trace time. Pick A first, B later. Needs a curve-capable part model, which the 5A parts model (polygon rings only) does not have yet, so Output (Stage 7) decides how exact shapes export.
 
@@ -115,6 +110,9 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - Proposed in: Boxy SVG review. A selection box with corner and edge handles for drag-scaling, alongside the existing pinch and Scale % field. Overlaps the one-finger-versus-pinch rules from 5B, so design the touch handling first.
 
 ## Done
+
+### D10. Points per layer and Merge down (was P20)
+- Proposed in: Stage 4B. Built in v0.44: point counts on rows and group headers; Merge down removes a traced layer into the traced layer below (one undo step).
 
 ### D9. Snap drawn points onto the axis (was P26)
 - Proposed in: Stage 6B. Built in v0.41: 10 screen px, across-line coordinate only, no new setting.
