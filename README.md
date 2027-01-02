@@ -3,6 +3,20 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### P20: Points per layer, and Merge down
+**Status:** Not yet authorized. **Target version:** v0.44. Source: P20 in PROPOSALS.md ("show points per layer, and merge a tiny layer into its neighbor"). Builds on the Layers panel (Stage 5A). Wrapping prep stays last.
+**Why:** the stats strip shows only the grand total of points. When a trace is heavy you cannot tell which layer is to blame, and you cannot quickly get rid of a layer that is only a few specks.
+**A fact that shapes the merge:** the tracer builds the layers as a growing union (each layer's shape already covers the area of every layer above it). So the layer below always fills the spot where a tiny layer sits. "Merging" a traced layer into the one below it is therefore the same as removing it: the area turns into the below layer's color with no new geometry. No boolean union is needed, so none is built.
+- **Points per layer:** each row in the Layers panel shows its point count as a small second line under the name (for example "1,204 pts"). Each group header shows the group's total next to its part count. Counts update after every edit, Simplify, Fit shape and undo. Uses the existing `partPoints`. *(Added by Claude. Change before authorizing if wanted.)*
+- **Narrow screens:** the count line is small (11 px) and the row keeps its height, so the 360 px layout still fits; names may truncate as they do today.
+- **Merge down button:** in the Actions pane next to Delete. Enabled when the selected part is a **traced** part, not locked, and the part directly below it in the stack (same group, or the last part of the group behind it) is also a traced part and not locked. Otherwise disabled. Drawn parts are never merged (their shapes do not come from the union stacking). *(Added by Claude. Change before authorizing if wanted.)*
+- **What it does:** removes the selected part. The note reads "Merged into <name of the part below>". Its area now shows the below part's color. Nothing else changes: the below part keeps its own rings, name and color. One undo step, "Merge down"; undo brings the part back in the same place.
+- **Group left empty:** if the removed part was the only one in its group, the group goes too (same as Delete today).
+- **Selection:** the part below becomes the selected part, so you can keep pressing Merge down to fold several tiny layers down in a row.
+- **Not in this build:** merging drawn parts, merging two parts into one part (union), choosing a different target, merging several at once, a "find the tiny layers" list. Delete stays as it is.
+- **Check list:** a traced hunter (16 layers): every row and group header shows a count and the numbers add up to the stats strip total; counts change after Simplify, Fit shape, Delete and undo; Merge down on a small top layer removes it and the canvas there shows the below layer's color (pixel check at a point inside the removed layer equals the below color); the part below keeps its rings untouched (same arrays); one Undo restores the part at its old position and selection; the button is disabled for the back-most layer, a drawn part, a locked part and a part whose below neighbor is drawn or locked; the selection moves to the part below; pressing twice folds two layers; group empties when its only part goes; exports (SVG, PNG, JONV, JONP) after a merge match the Output preview; 390x844 and 360x640 layouts (row height, button 40 px); earlier checks pass; 0 JS errors.
+- **Risk:** low. The only new destructive action is Merge down, and it is one Undo. The thing to keep straight is that it deletes, so the note and the button name must make the "folds into the layer below" effect clear, and the disabled rules must stop it on parts where the union idea does not hold (drawn parts, or after edits that moved a below layer). After heavy manual edits the below layer may no longer cover the removed area; the button does not check for that.
+
 
 ## Build Planner
 
