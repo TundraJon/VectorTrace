@@ -448,6 +448,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
   <symbol id="i-grip" viewBox="0 0 24 24"><path d="M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01" stroke-width="3"/></symbol>
   <symbol id="i-tri" viewBox="0 0 24 24"><path d="M9 6l7 6-7 6z"/></symbol>
   <symbol id="i-sym" viewBox="0 0 24 24"><path d="M12 2v20" stroke-dasharray="2.5 2.5"/><path d="M9 7l-6 10h6z"/><path d="M15 7l6 10h-6z"/></symbol>
+  <symbol id="i-magnet" viewBox="0 0 24 24"><path d="M5 3h4v9a3 3 0 006 0V3h4v9a7 7 0 01-14 0z"/><path d="M5 7h4M15 7h4"/></symbol>
   <symbol id="i-ref" viewBox="0 0 24 24"><path d="M12 21s-6-6.2-6-11a6 6 0 0112 0c0 4.8-6 11-6 11z"/><circle cx="12" cy="10" r="2.2"/></symbol>
   <symbol id="i-draw" viewBox="0 0 24 24"><path d="M5 19l2-10 9-4 3 9-8 7z"/><circle cx="5" cy="19" r="1.6"/><circle cx="7" cy="9" r="1.6"/><circle cx="16" cy="5" r="1.6"/></symbol>
   <symbol id="i-shape" viewBox="0 0 24 24"><path d="M4 18l4-12 6 4 6-2-3 10z"/></symbol>
@@ -488,6 +489,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
   <button class="btn btn-icon hit" id="tool-draw" aria-label="Draw" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-draw"/></svg></button>
   <button class="btn btn-icon hit" id="tool-layers" aria-label="Layers" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-layers"/></svg></button>
   <button class="btn btn-icon hit" id="tool-sym" aria-label="Symmetry" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-sym"/></svg></button>
+  <button class="btn btn-icon hit" id="tool-snap" aria-label="Snapping" aria-pressed="true"><svg class="icon" aria-hidden="true"><use href="#i-magnet"/></svg></button>
   <button class="btn btn-icon hit" id="tool-ref" aria-label="Reference points" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-ref"/></svg></button>
   <button class="btn btn-icon hit" id="tool-eyedrop" aria-label="Eyedropper" aria-pressed="false"><svg class="icon" aria-hidden="true"><use href="#i-dropper"/></svg></button>
   <button class="btn btn-icon hit" id="tool-settings" aria-label="Settings"><svg class="icon" aria-hidden="true"><use href="#i-settings"/></svg></button>
@@ -683,7 +685,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.48';
+const APP_VERSION = 'v0.49';
 
 /* =====================================================================================
    State
@@ -3712,6 +3714,7 @@ function drawParts(preview) { /* 7A: preview = the finished vector only, none of
     if (fit.open && fit.path) { ctx.save(); ctx.strokeStyle = '#ff00ff'; ctx.setLineDash([8 / view.scale, 6 / view.scale]); ctx.stroke(fit.path); ctx.restore(); } /* Fit shape preview */
     if (pe.on) drawPe(sp);
   }
+  if (!preview && peMv && snapHit) { const k = 1 / view.scale; ctx.save(); ctx.strokeStyle = SYM_COLOR; ctx.lineWidth = 2 * k; ctx.beginPath(); ctx.arc(snapHit.x, snapHit.y, SNAP_PX * k, 0, 6.2832); ctx.stroke(); ctx.restore(); } /* P29: the target of a snapped drag */
   if (!preview) { if (drawTool) drawPreview(); drawSym(); drawRefs(); }
 }
 
@@ -4508,12 +4511,17 @@ function peMvBegin(sx, sy) {
   if (!sp || sp.locked || !sp.visible) return;
   peEnsure(sp);
   if (!pe.nsel) return;
-  peMv = { id: sp.id, before: snapModel(), rings0: sp.rings, st: pe.state, sx: sx, sy: sy, moved: false };
+  let an = null, bd = Infinity; const tf = scrToFrame(sx, sy); /* the selected point nearest the finger is the one that snaps (P29) */
+  sp.rings.forEach(function (r, ri) { const st = pe.state[ri]; for (let i = 0; i < st.length; i++) if (st[i] === 1) { const d = Math.hypot(r.p[2 * i] - tf.x, r.p[2 * i + 1] - tf.y); if (d < bd) { bd = d; an = { x: r.p[2 * i], y: r.p[2 * i + 1] }; } } });
+  snapHit = null;
+  peMv = { id: sp.id, before: snapModel(), rings0: sp.rings, st: pe.state, sx: sx, sy: sy, moved: false, an: an };
 }
 function peMvMove(x, y) {
   const f = findPart(peMv.id);
   if (!f || !touchMoved) return;
-  const dx = (x - peMv.sx) / view.scale, dy = (y - peMv.sy) / view.scale, p = f.p;
+  let dx = (x - peMv.sx) / view.scale, dy = (y - peMv.sy) / view.scale;
+  if (peMv.an) { const t = snapTo({ x: peMv.an.x + dx, y: peMv.an.y + dy }, peMv.id, peMv.st); dx = t.x - peMv.an.x; dy = t.y - peMv.an.y; }
+  const p = f.p;
   p.rings = peMv.rings0.map(function (r, ri) {
     const st = peMv.st[ri];
     let any = false, i;
@@ -4526,7 +4534,7 @@ function peMvMove(x, y) {
   p.path = null; p.box = null; p.src = null; pe.rings = p.rings; peMv.moved = true;
 }
 function peMvEnd(commit) {
-  const m = peMv; peMv = null;
+  const m = peMv; peMv = null; snapHit = null;
   if (!m || !m.moved) return;
   if (!commit) { const f = findPart(m.id); if (f) { f.p.rings = m.rings0; f.p.path = null; f.p.box = null; f.p.src = null; pe.rings = f.p.rings; } render(); return; }
   model.dirty = true;
@@ -4871,19 +4879,38 @@ function drawStop(discard) {
 }
 function ptsToArray(pts) { const q = new Float32Array(pts.length * 2); pts.forEach(function (p, i) { q[2 * i] = p.x; q[2 * i + 1] = p.y; }); return q; }
 function drawTap(sx, sy) { drawPlace(scrToFrame(sx, sy)); }
-/* P26: with symmetry on, a placed point within SYM_SNAP_PX screen pixels of the centerline moves onto it (only the coordinate across the line changes),
-   so the two mirrored halves meet on one node instead of leaving a hairline gap. */
-function symSnapToAxis(f) {
-  if (!symOn()) return f;
-  const tol = SYM_SNAP_PX / view.scale;
-  if (symAxis.ang === 90) return Math.abs(f.x - symAxis.cx) <= tol ? { x: symAxis.cx, y: f.y } : f;
-  return Math.abs(f.y - symAxis.cy) <= tol ? { x: f.x, y: symAxis.cy } : f;
+/* P29: one snap for placing and dragging points. Within SNAP_PX screen pixels: a corner or node of any visible part wins (both coordinates jump to
+   it); otherwise each coordinate is pulled onto the nearest line: the symmetry axis (P26) or a canvas edge. The button turns all of it off.
+   skipId/skipSt leave out the points being dragged (st[ri][i] === 1) so a point never snaps to itself. snapHit remembers the target for the drag ring. */
+const SNAP_PX = 10;
+let snapOn = true, snapHit = null;
+function snapTo(f, skipId, skipSt) {
+  snapHit = null;
+  if (!snapOn) return f;
+  const tol = SNAP_PX / view.scale;
+  let best = null, bd = tol * tol;
+  const test = function (x, y) { const dx = x - f.x; if (dx > tol || dx < -tol) return; const dy = y - f.y, d = dx * dx + dy * dy; if (d <= bd) { bd = d; best = { x: x, y: y }; } };
+  model.groups.forEach(function (g) {
+    g.parts.forEach(function (p) {
+      if (!p.visible) return;
+      p.rings.forEach(function (r, ri) { const q = r.p, st = p.id === skipId && skipSt ? skipSt[ri] : null; for (let i = 0; i < q.length; i += 2) { if (st && st[i / 2] === 1) continue; test(q[i], q[i + 1]); } });
+    });
+  });
+  draw.pts.forEach(function (p) { test(p.x, p.y); });
+  if (best) { snapHit = best; return best; }
+  const W = appState.canvasW / 2, H = appState.canvasH / 2, xs = [-W, W], ys = [-H, H];
+  if (symOn()) { if (symAxis.ang === 90) xs.push(symAxis.cx); else ys.push(symAxis.cy); }
+  let x = f.x, y = f.y, bx = tol, by = tol;
+  xs.forEach(function (v) { const d = Math.abs(v - f.x); if (d <= bx) { bx = d; x = v; } });
+  ys.forEach(function (v) { const d = Math.abs(v - f.y); if (d <= by) { by = d; y = v; } });
+  if (x !== f.x || y !== f.y) snapHit = { x: x, y: y };
+  return snapHit ? { x: x, y: y } : f;
 }
 function drawPlace(f) {
   const k = drawTool, pts = draw.pts, last = pts[pts.length - 1], raw = f;
   if (!k) return;
   if (last && Math.hypot(f.x - last.x, f.y - last.y) * view.scale < 2) return; /* a double bounce is not a second point */
-  f = symSnapToAxis(f); /* the close test below keeps using the tap itself (raw) */
+  f = snapTo(f); /* the close test below keeps using the tap itself (raw) */
   if (k === 'polygon') {
     if (pts.length >= 3 && Math.hypot(raw.x - pts[0].x, raw.y - pts[0].y) * view.scale <= TAP_TOLERANCE_PX) { drawComplete([{ h: 0, p: ptsToArray(pts) }], 'polygon'); return; }
     drawAdd(f);
@@ -5172,6 +5199,7 @@ function drawRefs() {
 }
 
 /* ---------- Strip buttons and panels ---------- */
+document.getElementById('tool-snap').addEventListener('click', function () { snapOn = !snapOn; this.setAttribute('aria-pressed', snapOn ? 'true' : 'false'); flashNote(snapOn ? 'Snapping on' : 'Snapping off'); });
 symBtn.addEventListener('click', function () {
   hideQmenu(); refPanel.hidden = true; drawFly.hidden = true;
   if (!symAxis.on) { symEdit('Symmetry on', function () { symAxis.on = true; }); placePanel(symPanel, symBtn); return; }

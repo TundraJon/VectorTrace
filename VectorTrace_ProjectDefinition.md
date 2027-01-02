@@ -1,5 +1,5 @@
 # VectorTrace App — Project Definition Document
-**Version:** 2.0  
+**Version:** 2.1  
 **Date:** January 2, 2027  
 **Status:** Build phase — Stages 0 to 7 built
 
@@ -379,7 +379,7 @@ Manual vector editing. Fully optional — use it to clean up auto-trace results 
 - Visible centerline on canvas when active, hidden when off
 - Centerline is draggable to any position
 - Snaps to perfect vertical or horizontal with visual indicator when dragging near 0° or 90°
-- Points placed within 10 screen pixels of the centerline snap onto it, so mirrored halves meet without a gap
+- A magnet button in the tool strip turns snapping on or off (on at every start). With it on, a point you place or drag with the Move tool within 10 screen pixels of another shape's corner, the centerline or a canvas edge snaps onto it (a corner wins over a line), so mirrored halves meet without a gap
 - A **Mirror across axis** button in the selected part's Actions pane copies the part to the other side of the centerline (one undo step)
 - Precise position settable via number input
 - Draw one half of a shape — mirrored half appears simultaneously on other side of centerline

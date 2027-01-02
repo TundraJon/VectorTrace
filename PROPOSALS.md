@@ -85,9 +85,6 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 ### P28. History panel
 - Proposed in: Boxy SVG review. A list of undo steps (the labels already exist, e.g. "Add rectangle", "Move axis") where a tap jumps back to that point. Boxy has this as a clock button.
 
-### P29. Snap toggle
-- Proposed in: Boxy SVG review. A magnet button that snaps placed and dragged points to the axis, other points and the canvas edges. Overlaps P26 (snap onto the axis); build them together.
-
 ### P30. Align and flip bar
 - Proposed in: Boxy SVG review. Align the selected part to the canvas or to another part (left, center, right, top, middle, bottom), plus distribute. Flip H/V already exists in the Transform pane.
 
@@ -107,6 +104,9 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 - Proposed in: Boxy SVG review. Type to filter parts by name. Traces can produce hundreds of parts, so finding "Color 12" or "Wing" by scrolling gets slow.
 
 ## Done
+
+### D12. Snap toggle (was P29)
+- Proposed in: Boxy SVG review. Built in v0.49: magnet button; snaps drawn and Move-tool points to part corners, the axis and canvas edges.
 
 ### D11. Corner and edge drag handles (was P36)
 - Proposed in: Boxy SVG review. Built in v0.45: 8 handles on the selected shape, uniform corner scale, one-axis edge stretch; pinch and Scale % unchanged.
