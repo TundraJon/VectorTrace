@@ -3,6 +3,30 @@ App to Trace images to Vectors
 
 ## Build Queue
 
+### Size tip on the Load tab
+**Status:** Not yet authorized. **Target version:** v0.50. Source: the Planner item "Size tip". Text only; no change to tracing, canvas size or Match Image. Builds on `syncSizeInputs`, `setCanvasSize` and the Load tab canvas size row.
+**Confirmed first (the Planner item asked):** the trace samples at the **canvas size**, capped at 4 megapixels (`getRaster()`: `SAMPLE_MAX_PIXELS`), so the canvas size *is* the trace resolution. Above 4 MP the image is read at a reduced size and shapes stay in canvas units.
+**Measured on the hunter (848x1264 photo art, 16 colors, image fitted to the canvas each time):**
+
+| Canvas width | Points | SVG raw | SVG gzip | Trace time |
+|---|---|---|---|---|
+| 128 | 2,752 | 19 KB | 3.6 KB | 0.16 s |
+| 256 | 8,510 | 56 KB | 9.6 KB | 0.17 s |
+| 512 | 26,334 | 173 KB | 27.5 KB | 0.35 s |
+| 1024 | 87,347 | 566 KB | 189 KB | 1.1 s |
+| 2048 | 273,016 | 2.1 MB | 700 KB | 3.1 s |
+
+Each doubling of the canvas makes the file about 3 times bigger. This is why "trace at about 2x the largest size the art will be shown" matters: the same art shown at 128 px needs no more than a 256 px canvas.
+- **Where:** one small line of text under the Canvas size row on the Load tab, shown only when an image is loaded. It sits in the same style as "Drag to slide the image under the frame." *(Added by Claude. Change before authorizing if wanted.)*
+- **Always-on text:** "Tip: set the canvas to about 2x the largest size the art will be shown. Each doubling makes the trace and the file about 3x bigger." No pop-up, no button, nothing to dismiss.
+- **Live note, canvas longest side over 1,024:** adds "This is a large canvas: expect a big file and a slower trace." *(Added by Claude. Change before authorizing if wanted.)*
+- **Live note, canvas over 4 megapixels (width x height over 4,000,000):** adds "Over 4 MP the trace reads the image at a reduced size." So the cap stops being a hidden rule.
+- **After Match Image:** if the image's own size is over 1,024 px on its longest side, the note adds "Match Image uses the image's own size, which is often more than you need." Shown only on the Load tab, only while the canvas still equals the image size. *(Added by Claude. Change before authorizing if wanted.)*
+- **Updates:** the notes follow the canvas size as you type, slide or press Match Image, Fit to canvas, or undo. They are not saved and not in any export.
+- **Not in this build:** a "Working size" setting that traces at a smaller size than the canvas (moved to PROPOSALS as P37; it reuses the scale that `getRaster()` already applies), auto-resize, any change to the 4 MP cap, and any warning on other tabs.
+- **Check list:** text hidden with no image and shown once one loads; the three notes appear at 1,024 (no), 1,025 (yes) and at 2,001 x 2,001 (over 4 MP) and disappear when the size comes back down; Match Image on the 848x1264 hunter shows no "large" note (under 1,024? 1,264 is over: the image note shows) and on a 4000 px photo shows large, over 4 MP and Match Image notes; the notes follow typing, Fit to canvas, Match Image and Undo; line wraps cleanly at 360x640 and 390x844 without pushing the controls under the bottom bar; the tip line does not change the layout of the row above it; no effect on trace output (same point counts as v0.49 on the hunter); earlier checks pass; 0 JS errors.
+- **Risk:** very low. It is text on one tab. The one thing to watch is layout: a 2 to 3 line note at 360 px wide must not push the Load tab controls behind the fixed bottom bar.
+
 
 ## Build Planner
 
@@ -84,7 +108,6 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Traced parts available in Fine Edit with no Accept step; Output reachable directly (stored in the project; Fine Edit and Output read it in Stages 5 and 7)
 - [x] Background removal by border flood fill (not in the spec; idea from a VTracer-based workflow). Flood-fill near-white pixels connected to the image border and drop only those, so interior whites (teeth, cut-outs) survive; a global white threshold would punch holes. Today flood fill exists only for color sampling, nothing removes a background. Simpler alternative seen in Boxy SVG: an "Ignore white" checkbox that skips all white; easy, but it punches holes in interior whites, so border flood fill stays the real answer. Open choices: Load tab or Auto Trace tab, tolerance control, whether the removed area is excluded from the trace or made transparent. Reference values from the Muse script: "near-white" = R, G and B all above 242; 4-connected flood (up, down, left, right) seeded from every border pixel; then crop to the foreground bounding box plus 12 px padding.
 - [x] Edge erosion against JPEG halo (not in the spec; same source). Shave 1-2 px off the edge of the foreground mask before tracing so the pale fringe where the art met the white background is not traced as a speckled outline. Pairs with the item above. Reference method from the Muse script: scale 2x, erode the alpha edge with a 5x5 minimum filter (about 1 px at original size), scale back. Needs a real alpha/mask stage in our trace pipeline first.
-- [ ] Size tip: trace at about 2x the largest size the art will be shown, not at the source size (the 256 px icon above is 6x smaller than the detailed one with no visible loss at dice sizes). Size comparison on one image at 128 px and 64 px, white and dark faces: source-size trace 175 KB; traced at 256 px wide with default clustering 67 KB (nearly identical at dice sizes); 256 px with looser clustering 30 KB (slightly flatter shading at 128 px, indistinguishable at 64 px). So the resize does most of the saving and loosening the clustering is an optional second step. Our canvas size is already independent of the image size, so this is mostly guidance: a short hint near the canvas size fields on the Load tab, or a README note. To confirm first: whether the trace samples at exactly the canvas size or higher (4 MP cap in `getRaster()`). Better version, from Boxy SVG's Vectorize panel: a "Working size" setting on Auto Trace (Boxy defaults to 512) that resizes the image for tracing only, independent of the canvas, so a large canvas can still trace small and fast with a small file. Would need its own build and a check of how the trace raster is chosen today.
 
 
 ### Stage 5 — Fine Edit Core
