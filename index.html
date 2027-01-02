@@ -683,7 +683,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.46';
+const APP_VERSION = 'v0.47';
 
 /* =====================================================================================
    State
@@ -4587,7 +4587,7 @@ function drawPe(sp) {
 
 /* ----- Simplify Path: walk each ring; a point goes when the turn at it, measured from the LAST KEPT point, is under the angle.
    Slow curves collapse (the measured turn is small), sharp corners stay. With selected points only those can go. ----- */
-const simp = { open: false, id: null, before: null, rings0: null, st0: null, deg: 5, mode: 'dist', dist: 1, ui: null, uiD: null, seg: null, text: null }; /* 5 deg and 1 px defaults, Distance first: Added by Claude. */
+const simp = { open: false, id: null, before: null, rings0: null, st0: null, deg: 5, mode: 'dist', dist: 2, ui: null, uiD: null, seg: null, text: null }; /* 5 deg and 2 px defaults (2 px: a fresh trace is already simplified at about 1 px), Distance first: Added by Claude. */
 const simpEl = document.getElementById('simp');
 function simplifyRing(q, st, deg, open) {
   const n = q.length / 2, th = deg * Math.PI / 180, keep = new Uint8Array(n);
