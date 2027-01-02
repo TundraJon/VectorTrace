@@ -569,6 +569,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
       <label class="size-field hit-pad"><input class="num" id="canvas-h" type="number" inputmode="numeric" min="1" max="10000" step="1" aria-label="Canvas height"></label>
       <button class="btn hit" id="btn-match-image" disabled>Match Image</button>
     </div>
+    <span class="sub" id="size-tip" hidden></span>
   </div>
   <div class="output-controls" id="output-controls" hidden>
     <div class="out-label">Save</div>
@@ -685,7 +686,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.49';
+const APP_VERSION = 'v0.50';
 
 /* =====================================================================================
    State
@@ -969,6 +970,7 @@ fileInput.addEventListener('change', function (e) {
         imgOff.x = 0; imgOff.y = 0; imgScale = 1; syncScaleUi();
         centerBtn.disabled = false; fitBtn.disabled = false;
         matchBtn.disabled = false;
+        sizeTipSync();
         saveBtn.disabled = false;
         fitView();
       };
@@ -1191,11 +1193,25 @@ function setCanvasSize(w, h) {
   appState.canvasH = h;
   markDirty();
   updateStats();
+  sizeTipSync();
   render();
 }
 function pushSizeUndo(before) {
   if (before.w === appState.canvasW && before.h === appState.canvasH) return;
   pushUndo('Canvas size', function () { setCanvasSize(before.w, before.h); syncSizeInputs(); });
+}
+/* Size tip: the trace samples at the canvas size (capped at 4 MP), so the canvas size is the trace resolution and every doubling is about 3x the
+   file (measured on the hunter). One line under the size fields, with notes that follow the size; shown only while an image is loaded. */
+function sizeTipSync() {
+  const el = document.getElementById('size-tip');
+  if (!el) return;
+  if (!srcImg) { el.hidden = true; return; }
+  const W = appState.canvasW, H = appState.canvasH;
+  let t = 'Tip: set the canvas to about 2x the largest size the art will be shown. Each doubling makes the trace and the file about 3x bigger.';
+  if (Math.max(W, H) > 1024) t += ' This is a large canvas: expect a big file and a slower trace.';
+  if (W * H > SAMPLE_MAX_PIXELS) t += ' Over 4 MP the trace reads the image at a reduced size.';
+  if (W === srcImg.naturalWidth && H === srcImg.naturalHeight && Math.max(W, H) > 1024) t += " Match Image uses the image's own size, which is often more than you need.";
+  el.textContent = t; el.hidden = false;
 }
 function syncSizeInputs() {
   canvasWEl.value = appState.canvasW;
@@ -2019,7 +2035,7 @@ function newBlankState() { /* the app as on first open: no image, no parts, defa
   resetWork(); resetRotation();
   imgOff.x = 0; imgOff.y = 0; imgScale = 1; syncScaleUi();
   appState.canvasW = 400; appState.canvasH = 300; syncSizeInputs();
-  centerBtn.disabled = true; fitBtn.disabled = true; matchBtn.disabled = true; saveBtn.disabled = true;
+  centerBtn.disabled = true; fitBtn.disabled = true; matchBtn.disabled = true; saveBtn.disabled = true; sizeTipSync();
   selectTab(0); updateStats(); refreshTraceUi(); render();
 }
 function showLanding() { landingView = 'list'; landingEl.classList.remove('gone'); refreshProjects(); }
@@ -2072,6 +2088,7 @@ function resumeSnapshot(en, sn) {
     syncSizeInputs();
     updateStats();
     matchBtn.disabled = false;
+    sizeTipSync();
     saveBtn.disabled = false;
     fitView();
     if (isFinite(sn.viewScale) && sn.viewScale > 0 && isFinite(sn.viewOffsetX) && isFinite(sn.viewOffsetY)) {

@@ -107,3 +107,6 @@
 
 ### 50. P36: drag handles on the selected shape (v0.45)
 `index.html`: `hdOn`, `hdList`, `drawHandles`, `hdBegin/hdMove/hdEnd/hdCancel`, hooks in `onTouchStart/Move/End` and `drawParts`. Corners scale uniformly about the opposite corner, edges stretch one axis; 40 px grab area; small shapes get 4 outward corners; zero-size axes get no handle; clamp 0.02 to 50; one undo step "Resize part"; a handle drag never pans; a second finger cancels it; tap on a handle is consumed. Worked? Yes, 0 JS errors.
+
+### 51. Single-file rule lifted (docs only)
+`CLAUDE.md` Target environment and spec Sec 1 Tech Stack (spec v1.9): separate HTML, CSS and JS files are allowed; offline, no CDN and no frameworks still apply. The app stays one file for now. No app code changed (v0.45). Worked? Yes, text checked.

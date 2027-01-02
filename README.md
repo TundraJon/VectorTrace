@@ -3,30 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Size tip on the Load tab
-**Status:** Not yet authorized. **Target version:** v0.50. Source: the Planner item "Size tip". Text only; no change to tracing, canvas size or Match Image. Builds on `syncSizeInputs`, `setCanvasSize` and the Load tab canvas size row.
-**Confirmed first (the Planner item asked):** the trace samples at the **canvas size**, capped at 4 megapixels (`getRaster()`: `SAMPLE_MAX_PIXELS`), so the canvas size *is* the trace resolution. Above 4 MP the image is read at a reduced size and shapes stay in canvas units.
-**Measured on the hunter (848x1264 photo art, 16 colors, image fitted to the canvas each time):**
-
-| Canvas width | Points | SVG raw | SVG gzip | Trace time |
-|---|---|---|---|---|
-| 128 | 2,752 | 19 KB | 3.6 KB | 0.16 s |
-| 256 | 8,510 | 56 KB | 9.6 KB | 0.17 s |
-| 512 | 26,334 | 173 KB | 27.5 KB | 0.35 s |
-| 1024 | 87,347 | 566 KB | 189 KB | 1.1 s |
-| 2048 | 273,016 | 2.1 MB | 700 KB | 3.1 s |
-
-Each doubling of the canvas makes the file about 3 times bigger. This is why "trace at about 2x the largest size the art will be shown" matters: the same art shown at 128 px needs no more than a 256 px canvas.
-- **Where:** one small line of text under the Canvas size row on the Load tab, shown only when an image is loaded. It sits in the same style as "Drag to slide the image under the frame." *(Added by Claude. Change before authorizing if wanted.)*
-- **Always-on text:** "Tip: set the canvas to about 2x the largest size the art will be shown. Each doubling makes the trace and the file about 3x bigger." No pop-up, no button, nothing to dismiss.
-- **Live note, canvas longest side over 1,024:** adds "This is a large canvas: expect a big file and a slower trace." *(Added by Claude. Change before authorizing if wanted.)*
-- **Live note, canvas over 4 megapixels (width x height over 4,000,000):** adds "Over 4 MP the trace reads the image at a reduced size." So the cap stops being a hidden rule.
-- **After Match Image:** if the image's own size is over 1,024 px on its longest side, the note adds "Match Image uses the image's own size, which is often more than you need." Shown only on the Load tab, only while the canvas still equals the image size. *(Added by Claude. Change before authorizing if wanted.)*
-- **Updates:** the notes follow the canvas size as you type, slide or press Match Image, Fit to canvas, or undo. They are not saved and not in any export.
-- **Not in this build:** a "Working size" setting that traces at a smaller size than the canvas (moved to PROPOSALS as P37; it reuses the scale that `getRaster()` already applies), auto-resize, any change to the 4 MP cap, and any warning on other tabs.
-- **Check list:** text hidden with no image and shown once one loads; the three notes appear at 1,024 (no), 1,025 (yes) and at 2,001 x 2,001 (over 4 MP) and disappear when the size comes back down; Match Image on the 848x1264 hunter shows no "large" note (under 1,024? 1,264 is over: the image note shows) and on a 4000 px photo shows large, over 4 MP and Match Image notes; the notes follow typing, Fit to canvas, Match Image and Undo; line wraps cleanly at 360x640 and 390x844 without pushing the controls under the bottom bar; the tip line does not change the layout of the row above it; no effect on trace output (same point counts as v0.49 on the hunter); earlier checks pass; 0 JS errors.
-- **Risk:** very low. It is text on one tab. The one thing to watch is layout: a 2 to 3 line note at 360 px wide must not push the Load tab controls behind the fixed bottom bar.
-
 
 ## Build Planner
 
@@ -212,8 +188,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 51. Single-file rule lifted (docs only)
-`CLAUDE.md` Target environment and spec Sec 1 Tech Stack (spec v1.9): separate HTML, CSS and JS files are allowed; offline, no CDN and no frameworks still apply. The app stays one file for now. No app code changed (v0.45). Worked? Yes, text checked.
 
 ### 52. Simplify Path: Distance mode (v0.46)
 `index.html`: `simplifyDist` (Ramer-Douglas-Peucker), `simplifyRings(..., mode)`, `simpMode`, Distance/Angle switch and 0.1 to 20 px slider in the Simplify panel. Angle mode gives the v0.45 counts exactly. Measured on the hunter's biggest part (1,310 points, already simplified at trace time): Angle 5 deg 1,308; Distance 1 px 1,306, 2 px 1,024, 5 px 609; worst deviation stays within the setting. Worked? Yes, 0 JS errors.
@@ -226,3 +200,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 55. P29: snap toggle (v0.49)
 `index.html`: `snapTo` (replaces `symSnapToAxis`), `snapOn`, `snapHit`, magnet button `#tool-snap` under Symmetry, snap in `drawPlace` and the Point Edit Move drag (`peMvBegin/peMvMove`, ring drawn in `drawParts`). Targets: corners of visible parts, then the axis, then canvas edges, 10 screen px; off means off. 0.06 ms per search on the 10,395-point hunter. At 360x640 the strip's Settings button is tucked away (it also lives in the stats strip). Worked? Yes, 0 JS errors.
+
+### 56. Size tip on the Load tab (v0.50)
+`index.html`: `sizeTipSync()` and `#size-tip` under the canvas size row (always-on tip, notes for over 1,024 px, over 4 MP and Match Image); called from `setCanvasSize` and where an image loads or clears. Text only; trace output unchanged. The Load sheet already scrolled, and the tip scrolls into view (worst case six lines at 390 px). Worked? Yes, 0 JS errors.
