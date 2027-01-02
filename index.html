@@ -683,7 +683,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.44';
+const APP_VERSION = 'v0.45';
 
 /* =====================================================================================
    State
@@ -995,6 +995,7 @@ function onTouchStart(e) {
     touchMoved = false;
     twoFingerUsed = false;
     axBegin(lastTouch.x, lastTouch.y); /* 6B: a finger on the axis dot or a reference point drags that instead */
+    hdTap = false; hd = null; if (!axDrag) hdBegin(lastTouch.x, lastTouch.y); /* P36: a finger on a resize handle of the selected shape (the axis and the points keep priority) */
     draw.cur = (currentTab === 2 && drawTool && draw.pts.length && !axDrag) ? scrToFrame(lastTouch.x, lastTouch.y) : null; /* 6A: with a shape under way, a one-finger drag steers the preview instead of panning */
     if (draw.cur) render();
     peMv = null;
@@ -1003,7 +1004,7 @@ function onTouchStart(e) {
     offDrag = (currentTab === 0 && srcImg) ? { x: imgOff.x, y: imgOff.y, s: imgScale } : null;
   } else if (e.touches.length === 2) {
     twoFingerUsed = true;
-    axCancel(); peMvEnd(false);
+    axCancel(); peMvEnd(false); hdCancel(); /* a second finger: drop a handle drag, put the shape back, then the pinch takes over */
     pe.rect = null; draw.cur = null;
     lastTouch.dist = Math.hypot(e.touches[0].clientX - e.touches[1].clientX, e.touches[0].clientY - e.touches[1].clientY);
     lastTouch.midX = (e.touches[0].clientX + e.touches[1].clientX) / 2;
@@ -1018,6 +1019,7 @@ function onTouchMove(e) {
   if (e.touches.length === 1) {
     if (Math.hypot(e.touches[0].clientX - touchStartX, e.touches[0].clientY - touchStartY) > 8) touchMoved = true;
     if (axDrag) axMove(e.touches[0].clientX, e.touches[0].clientY);
+    else if (hd) hdMove(e.touches[0].clientX, e.touches[0].clientY);
     else if (peMv) peMvMove(e.touches[0].clientX, e.touches[0].clientY);
     else if (pe.rect) { pe.rect.x1 = e.touches[0].clientX; pe.rect.y1 = e.touches[0].clientY; }
     else if (draw.cur) draw.cur = scrToFrame(e.touches[0].clientX, e.touches[0].clientY);
@@ -1063,6 +1065,7 @@ function onTouchMove(e) {
 function onTouchEnd(e) {
   if (pinch && e.touches.length < 2) pinchEnd();
   if (axDrag && e.touches.length === 0) axEnd(e.type === 'touchend');
+  if (hd && e.touches.length === 0) hdEnd(e.type === 'touchend');
   if (peMv && e.touches.length === 0) peMvEnd(e.type === 'touchend');
   if (draw.cur && e.touches.length === 0) { const dc = draw.cur; draw.cur = null; if (e.type === 'touchend' && touchMoved && !twoFingerUsed) drawPlace(dc); else render(); } /* drag then release places the point where the finger lifted */
   if (pe.rect && e.touches.length === 0) { const rc = pe.rect; pe.rect = null; if (e.type === 'touchend' && touchMoved) peRectApply(rc); else render(); }
@@ -1080,6 +1083,7 @@ function onTouchEnd(e) {
   }
   if (e.type === 'touchend' && e.touches.length === 0 && e.changedTouches.length === 1 && !touchMoved && !twoFingerUsed) {
     const t = e.changedTouches[0], now = performance.now();
+    if (hdTap) { hdTap = false; lastTapTime = 0; return; } /* P36: a tap on a handle is consumed (no select, no double-tap reset) */
     if (bgPick.armed && currentTab === 0 && srcImg) { lastTapTime = 0; bgPickTap(t.clientX, t.clientY); return; } /* Remove background: Pick background */
     if (colorsSampling()) { /* focus mode: a tap samples immediately, so double-tap reset view is off here */
       lastTapTime = 0;
@@ -3704,6 +3708,7 @@ function drawParts(preview) { /* 7A: preview = the finished vector only, none of
     if (!frameColor) frameColor = getComputedStyle(root).getPropertyValue('--vt-canvas-path-stroke').trim() || '#0055D4';
     ctx.strokeStyle = frameColor; ctx.lineWidth = 3 / view.scale; ctx.lineJoin = 'round';
     ctx.stroke(partPath(sp));
+    if (hdOn(sp)) drawHandles(sp);
     if (fit.open && fit.path) { ctx.save(); ctx.strokeStyle = '#ff00ff'; ctx.setLineDash([8 / view.scale, 6 / view.scale]); ctx.stroke(fit.path); ctx.restore(); } /* Fit shape preview */
     if (pe.on) drawPe(sp);
   }
@@ -4092,6 +4097,66 @@ function pinchEnd() {
   pushUndo('Scale part', function () { restoreModel(b); });
   markDirty(); afterModel();
 }
+
+/* ----- P36: drag handles on the selected shape. Corners scale uniformly about the opposite corner, edges stretch one axis about the
+   opposite edge. Like the pinch, every frame remaps from the rings as they were at touch start (no drift), and one drag is one undo step. ----- */
+const HD_VIS = 12, HD_HIT = 20, HD_SMALL = 40, HD_MIN = 0.02, HD_MAX = 50;
+let hd = null, hdTap = false;
+function hdOn(sp) { return !!sp && currentTab === 2 && sp.visible && !sp.locked && !pe.on && !drawTool && !eyedrop.armed && !fit.open && !simp.open; }
+function hdList(sp) { /* frame coordinates of each handle and the anchor it scales about; edges need a non-zero size on their axis, corners on both */
+  const b = partBox(sp), s = view.scale, okW = b[2] - b[0] > 1e-6, okH = b[3] - b[1] > 1e-6;
+  const small = Math.min(okW ? (b[2] - b[0]) * s : Infinity, okH ? (b[3] - b[1]) * s : Infinity) < HD_SMALL; /* too small for 8 handles: corners only, pushed outward */
+  const xs = [b[0], (b[0] + b[2]) / 2, b[2]], ys = [b[1], (b[1] + b[3]) / 2, b[3]], out = [];
+  for (let iy = 0; iy < 3; iy++) for (let ix = 0; ix < 3; ix++) {
+    if (ix === 1 && iy === 1) continue;
+    const corner = ix !== 1 && iy !== 1;
+    if (corner ? !(okW && okH) : (small || (ix === 1 ? !okH : !okW))) continue;
+    const push = corner && small ? HD_VIS / 2 / s : 0;
+    out.push({ ix: ix, iy: iy, corner: corner, x: xs[ix] + (ix - 1) * push, y: ys[iy] + (iy - 1) * push, cx: xs[ix], cy: ys[iy], ax: xs[2 - ix], ay: ys[2 - iy] });
+  }
+  return out;
+}
+function drawHandles(sp) {
+  const k = 1 / view.scale, b = partBox(sp), list = hdList(sp);
+  if (!list.length) return;
+  ctx.save(); ctx.lineWidth = 1.5 * k; ctx.setLineDash([6 * k, 4 * k]); ctx.strokeStyle = frameColor;
+  ctx.strokeRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); ctx.setLineDash([]);
+  list.forEach(function (h) { const r = HD_VIS / 2 * k; ctx.fillStyle = '#fff'; ctx.fillRect(h.x - r, h.y - r, 2 * r, 2 * r); ctx.strokeRect(h.x - r, h.y - r, 2 * r, 2 * r); });
+  ctx.restore();
+}
+function hdBegin(sx, sy) {
+  const sp = hdOn(selPart()) ? selPart() : null;
+  if (!sp) return;
+  let best = null, bd = HD_HIT + 0.001;
+  hdList(sp).forEach(function (h) { const d = Math.hypot(view.tx + h.x * view.scale - sx, view.ty + h.y * view.scale - sy); if (d < bd) { bd = d; best = h; } });
+  if (!best) return;
+  hd = { id: sp.id, h: best, rings0: sp.rings, before: snapModel(), x0: sx, y0: sy, kx: 1, ky: 1 };
+  hdTap = true;
+}
+function hdMove(sx, sy) {
+  if (!hd || !touchMoved) return;
+  const f = findPart(hd.id);
+  if (!f) return;
+  const h = hd.h, tx = h.cx + (sx - hd.x0) / view.scale, ty = h.cy + (sy - hd.y0) / view.scale, cl = function (v) { return Math.min(HD_MAX, Math.max(HD_MIN, v)); };
+  let kx = 1, ky = 1;
+  if (h.corner) { const vx = h.cx - h.ax, vy = h.cy - h.ay; kx = ky = cl(((tx - h.ax) * vx + (ty - h.ay) * vy) / (vx * vx + vy * vy)); } /* along the diagonal: proportions kept */
+  else if (h.ix !== 1) kx = cl((tx - h.ax) / (h.cx - h.ax));
+  else ky = cl((ty - h.ay) / (h.cy - h.ay));
+  hd.kx = kx; hd.ky = ky;
+  const p = f.p, ax = h.ax, ay = h.ay;
+  p.rings = hd.rings0.map(function (r) { const a = r.p, q = new Float32Array(a.length); for (let i = 0; i < a.length; i += 2) { q[i] = ax + (a[i] - ax) * kx; q[i + 1] = ay + (a[i + 1] - ay) * ky; } return { h: r.h, open: r.open, p: q, k: r.k }; });
+  p.path = null; p.box = null; p.src = null;
+}
+function hdEnd(ok) {
+  const d = hd; hd = null;
+  if (!d) return;
+  const f = findPart(d.id);
+  if (!ok || (d.kx === 1 && d.ky === 1)) { if (f && f.p.rings !== d.rings0) { f.p.rings = d.rings0; f.p.path = null; f.p.box = null; f.p.src = null; } render(); return; }
+  model.dirty = true;
+  pushUndo('Resize part', function () { restoreModel(d.before); });
+  markDirty(); afterModel();
+}
+function hdCancel() { if (hd) hdEnd(false); }
 
 /* ----- palette sheet ----- */
 function buildPalette() {

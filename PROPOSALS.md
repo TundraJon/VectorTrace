@@ -106,10 +106,10 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 ### P35. Search box in the Layers panel
 - Proposed in: Boxy SVG review. Type to filter parts by name. Traces can produce hundreds of parts, so finding "Color 12" or "Wing" by scrolling gets slow.
 
-### P36. Corner drag handles on the selected shape
-- Proposed in: Boxy SVG review. A selection box with corner and edge handles for drag-scaling, alongside the existing pinch and Scale % field. Overlaps the one-finger-versus-pinch rules from 5B, so design the touch handling first.
-
 ## Done
+
+### D11. Corner and edge drag handles (was P36)
+- Proposed in: Boxy SVG review. Built in v0.45: 8 handles on the selected shape, uniform corner scale, one-axis edge stretch; pinch and Scale % unchanged.
 
 ### D10. Points per layer and Merge down (was P20)
 - Proposed in: Stage 4B. Built in v0.44: point counts on rows and group headers; Merge down removes a traced layer into the traced layer below (one undo step).

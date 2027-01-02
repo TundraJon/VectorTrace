@@ -89,3 +89,6 @@
 
 ### 44. P25: Mirror part across the axis (v0.40)
 `index.html`: Mirror across axis button next to Duplicate (`mirrorPart()`, `mirrorRing()`, `mirrorSync()`); reflects every ring with `symMirrorPt`, reverses point order and smooth flags; copy named "<name> mirror", unlocked, selected, one undo step. Vertical, dragged and horizontal axes exact to 0.0001 px; holes, curves and open Lines checked. **Differs from the Queue:** a locked part cannot be mirrored (the whole Actions pane is disabled for locked parts, same as Duplicate); the Queue said it would work. Worked? Yes, 0 JS errors.
+
+### 45. P26: Snap drawn points onto the axis (v0.41)
+`index.html`: `symSnapToAxis()` in `drawPlace()`; with symmetry on, a placed point within 10 screen px of the centerline moves onto it (across-line coordinate only); the polygon close test still uses the raw tap. Half outline with two near-axis ends: 6 nodes and no gap, against 8 nodes and a 3 px gap each side without. Worked? Yes, 0 JS errors.

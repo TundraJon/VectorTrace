@@ -3,21 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### P36: Corner and edge drag handles on the selected shape
-**Status:** Not yet authorized. **Target version:** v0.45. Source: P36 in PROPOSALS.md (Boxy SVG review). Builds on `scalePart`, `flipPart`, the 5B pinch (`pinchStart/Move/End`) and the axis/point drag hook `axBegin/axMove/axEnd`.
-**Why:** today a shape scales by pinch or by typing a percent. Neither can stretch one side, and pinch is awkward on a small shape. A handle lets you drag a corner to resize and see it live.
-**What exists now (affects the design):** one finger on a selected shape **pans the view**; there is no drag-to-move for a whole shape (only Point Edit's Move tool moves points). So handles do not clash with a shape drag. They only need to win over panning and over the axis and reference-point drag.
-- **Handles:** when a part is selected on Fine Edit, not locked, not in Point Edit and no draw tool armed, draw a thin dashed box around its bounds with 4 corner handles and 4 edge handles. Visual size 12 px, hit area 40 px (the 12-15 px canvas tap rule is the floor). The box and handles are drawn on the canvas only; never exported. Shown the whole time the part is selected, so you can see what you can grab. *(Added by Claude. Change before authorizing if wanted.)*
-- **Small shapes:** when the box is under 40 px on screen, handles would overlap; only the 4 corners show, pushed outward by half their size, so they stay grabbable. *(Added by Claude. Change before authorizing if wanted.)*
-- **Drag a corner:** scales the part about the **opposite corner**, keeping its proportions (uniform). **Drag an edge handle:** stretches along that axis only, about the opposite edge (non-uniform). *(Added by Claude. Change before authorizing if wanted.)*
-- **Modifier:** none in this build (no Shift on a phone). A **"Keep proportions" switch** is not added; corners are always uniform, edges always one-axis, so both needs are covered without a setting. *(Added by Claude. Change before authorizing if wanted.)*
-- **Limits:** the scale factor is clamped to 0.02 to 50, same as pinch. Dragging past the opposite side flips nothing: the factor stops at the limit (no mirror by accident). Use Flip for mirroring.
-- **Touch rules:** a finger that lands on a handle starts a handle drag and never pans. Reference points and the axis dot keep priority when they sit under the same spot. A second finger during a handle drag cancels it back to the start (same as the axis drag). Mouse and pen use the same hit test.
-- **Live preview and undo:** the shape follows the finger each frame by remapping from the **original rings** (as pinch does, no drift). One undo step per drag, "Resize part", made on release; a tap on a handle with no movement makes no step. Rings keep their `h`, `open` and `k` (smooth nodes).
-- **Not in this build:** rotate handle, drag-to-move the whole shape, multi-select, snapping the box to the axis or other shapes, numeric width and height fields (P-number later if wanted). Scale % and pinch stay as they are.
-- **Check list:** handles appear only for a selected, unlocked part on Fine Edit and vanish in Point Edit, with a draw tool armed, on Load/Auto Trace/Output, and on deselect; corner drag keeps the aspect ratio (box width/height ratio within 0.1%) and the opposite corner does not move (within 0.01 px); edge drag changes one dimension only; clamp holds at both ends; undo restores exactly (same ring values) and one drag is one step; a tap without movement adds no step; a drag that starts on a handle never pans the view; a drag that starts elsewhere still pans; two-finger pinch still scales and zooms as before; rotated and flipped views (0, 90, 17 plus Flip H) give the same result in frame coordinates; a hole ring and an open path scale with the part; smooth-node rings keep `k`; small shape (under 40 px) shows 4 grabbable corners; hit areas at least 40 px at 390x844 and 360x640; locked part shows no handles; export output matches the canvas after a resize; earlier checks pass; 0 JS errors.
-- **Risk:** medium. It touches the touch pipeline (`touchstart/move/end`) next to pan, pinch, axis and reference-point drags, so a wrong priority order could make a shape grab steal a pan. The handle hit area (40 px) may cover nearby shapes' taps; a tap on a handle is consumed, so a tiny neighbor under a handle becomes harder to select (zoom in to get at it).
-
 
 ## Build Planner
 
@@ -198,8 +183,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 45. P26: Snap drawn points onto the axis (v0.41)
-`index.html`: `symSnapToAxis()` in `drawPlace()`; with symmetry on, a placed point within 10 screen px of the centerline moves onto it (across-line coordinate only); the polygon close test still uses the raw tap. Half outline with two near-axis ends: 6 nodes and no gap, against 8 nodes and a 3 px gap each side without. Worked? Yes, 0 JS errors.
 
 ### 46. P27: Straighten the image to Point A and Point B (v0.42)
 `index.html`: **Straighten to A and B** button in the Reference points panel (`straightenToPoints()`, `straightenApply()`): turns the image by the smallest angle (at most 45 degrees) that makes the A to B line vertical or horizontal, carries both points with it, switches symmetry on and puts the axis through both; confirm when a trace or parts exist; one undo step. 17, 70 and 45 degree skews, flip, offset and scale, and a roll into a quarter turn all end straight within 0.5 px; axis through both points under 0.001 px. Worked? Yes, 0 JS errors.
@@ -212,3 +195,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 49. P20: points per layer, Merge down (v0.44)
 `index.html`: `partRow` and `renderLayers` (second line "N pts" per row, "N · X pts" per group header), `partBelow`, `mergeOk`, `mergeSync`, `mergeDown`, button `#ctx-merge` in the Actions pane. Counts add up to the stats total; Merge down removes the part, selects the one below, one undo step; disabled for bottom, locked, drawn parts. Fits at 390 and 360 px. Worked? Yes, 0 JS errors.
+
+### 50. P36: drag handles on the selected shape (v0.45)
+`index.html`: `hdOn`, `hdList`, `drawHandles`, `hdBegin/hdMove/hdEnd/hdCancel`, hooks in `onTouchStart/Move/End` and `drawParts`. Corners scale uniformly about the opposite corner, edges stretch one axis; 40 px grab area; small shapes get 4 outward corners; zero-size axes get no handle; clamp 0.02 to 50; one undo step "Resize part"; a handle drag never pans; a second finger cancels it; tap on a handle is consumed. Worked? Yes, 0 JS errors.
