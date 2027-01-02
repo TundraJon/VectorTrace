@@ -687,7 +687,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.51';
+const APP_VERSION = 'v0.52';
 
 /* =====================================================================================
    State
@@ -2137,7 +2137,7 @@ function initLanding() {
    flipped into W x H, capped at SAMPLE_MAX_PIXELS (scaled down above that; taps stay in frame units).
    ===================================================================================== */
 /* P37 working size: the longest side, in canvas px, that the trace reads (0 = full). Lets a big canvas trace from a smaller copy. */
-const work = { v: 0 };
+const work = { v: 0 }, WORK_EPS_FLOOR = 0.7;
 function workEff() { return work.v ? Math.max(64, work.v) : 0; } /* 1-63 act as 64: a tiny raster traces nothing useful */
 /* One place for how far the sampling raster is scaled down: the 4 MP cap and the working size, whichever is smaller. Never enlarges. */
 function rasterScale(W, H) { return Math.min(1, Math.sqrt(SAMPLE_MAX_PIXELS / (W * H)), workEff() ? workEff() / Math.max(W, H) : 1); }
@@ -3489,7 +3489,8 @@ function doRunTrace() {
   const ents0 = colors.entries.filter(isSampled);
   if (!ents0.length) return;
   const r = getRaster(), runId = ++trace.runId, sig = traceSig(), prev = { layers: trace.layers, sig: trace.sig };
-  const eps = traceEps() * r.s, minArea = lines.minRegion * r.s * r.s;
+  /* With a working size reducing the raster, the canvas-px tolerance shrinks to a fraction of a raster pixel and leaves the pixel staircase in; the floor (raster px) removes it. Not applied at full size or for the 4 MP cap alone, so those traces are unchanged. */
+  const eps = Math.max(traceEps() * r.s, workEff() && r.s < 1 ? WORK_EPS_FLOOR : 0), minArea = lines.minRegion * r.s * r.s;
   trace.running = true; refreshTraceUi(); setTraceProgress(0, 'Starting');
   function fail() { if (runId !== trace.runId) return; trace.running = false; refreshTraceUi(); }
   /* Stacking order: largest layer first (at the back), small details on top. Sizes come from the masks before any speck is moved. */

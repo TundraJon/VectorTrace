@@ -3,28 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Tolerance floor for a working size
-**Status:** Not yet authorized. **Target version:** v0.52. Follow-up to P37 (v0.51). One line in `doRunTrace` (`const eps = traceEps() * r.s`), plus a named constant.
-**Why:** with a working size on, the simplify tolerance is set in canvas px and then multiplied by the raster scale, so at 256 on a 1264 px image it is a fraction of a raster pixel (about 0.2 px). It does almost nothing, so the trace keeps pixel-staircase points. A floor of 0.7 raster px removes them. (The v0.51 Queue table had this floor in its prototype; the build did not, which is why real counts were higher.)
-**Measured (real app plus the one-line floor; straight-edged trace; points / SVG gzip):**
-
-| Image, working size | No floor (v0.51) | Floor 0.7 | Floor 1.0 |
-|---|---|---|---|
-| Hunter 512 | 51,380 / 93 KB | 48,435 / 65 KB | 38,478 / 45 KB |
-| Hunter 256 | 29,444 / 34 KB | 24,179 / 30 KB | 19,404 / 27 KB |
-| Moon 512 | 54,387 / 114 KB | 43,874 / 64 KB | 35,910 / 53 KB |
-| Moon 256 | 19,112 / 23 KB | 13,215 / 18 KB | 10,490 / 16 KB |
-| City 256 | 5,540 / 6.6 KB | 4,909 / 6.0 KB | 4,086 / 5.6 KB |
-| City 128 | 2,301 / 4.0 KB | 1,751 / 3.3 KB | 1,435 / 3.1 KB |
-
-At a glance the hunter at 256 looks the same with no floor, 0.7 and 1.0 (screenshots on request). 0.5 is nearly useless at 512 (identical to no floor on the hunter).
-- **Rule:** `eps = max(traceEps() * r.s, WORK_EPS_FLOOR * 1)` **only when a working size is on and the raster is actually reduced** (`workEff() > 0 && r.s < 1`). Value **0.7** raster px. *(Added by Claude. Change before authorizing if wanted. 1.0 is a harder cut: about 20% fewer points again, and rounder shapes.)*
-- **Does not apply** with Working size at 0, including the over-4 MP cap case: those traces stay exactly as in v0.51 (which matches v0.50). *(Added by Claude. The prototype also floored the 4 MP case; I would leave today's big-canvas traces alone.)*
-- **Curves on:** not needed (the curve fit ignores the tolerance; it only uses the 0.25 px pre-pass in raster units already).
-- **No new control.** The floor is a constant, not a slider. A slider would be a later proposal.
-- **Not in this build:** Fine Edit Simplify, exports, or any UI text.
-- **Check list:** working size 0 gives the v0.51 point counts exactly (hunter 56,005, city 8,134, moon 110,300); with it on, the six rows above match the 0.7 column (within 2%); a working size above the canvas (no reduction) changes nothing; curves-on counts unchanged; saved project and trace-out-of-date check unchanged; earlier checks pass; 0 JS errors; a 256 screenshot of the hunter attached.
-- **Risk:** low. One expression, guarded so it only runs when a working size is reducing the raster. The visible cost is slightly rounder shapes at small working sizes.
 
 ## Build Planner
 
@@ -212,8 +190,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 53. Simplify Path: default distance 2 px (v0.47)
-`index.html`: `simp.dist` 1 to 2. Panel opens at 2.0 px; hunter's biggest part previews 1,310 to 1,024 points. Worked? Yes, 0 JS errors.
 
 ### 54. SVG export: relative coordinates and trimming (v0.48)
 `index.html`: `svgRingsD` (M absolute, then l/h/v/c/z relative, rounded running position), `svgHex`, `buildSvg(dec, square, names)` (no newlines, stroke-linejoin once on the root, optional `data-name`), `gzipSize`, Output status shows the gzip size, "Layer names in the SVG" On/Off switch. Hunter, measured: curves off 96,182 to 71,050 bytes (-26%), gzip 13,793 to 11,434; curves on 1 decimal 170,327 to 123,268, gzip 23,111 to 18,095. All 10,395 points identical to v0.47; rendered pixels match; JONV bytes identical. Worked? Yes, 0 JS errors.
@@ -226,3 +202,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 57. P37 Working size (v0.51)
 `index.html`: `work`, `workEff()`, `rasterScale()` (shared by `getRaster` and the readout), `workReadSync()`, Load tab slider `#work-host` (0-2048, step 16; 1-63 act as 64); in `traceSig` and `snapObject`. 0 matches v0.50 exactly. Real point counts are higher than the Queue table (no tolerance floor in the build): hunter 512 = 51,380, 256 = 29,444 (full 56,005). Worked? Yes, 0 JS errors.
+
+### 58. Tolerance floor for a working size (v0.52)
+`index.html`: `WORK_EPS_FLOOR = 0.7` applied in `doRunTrace` only when a working size reduces the raster. Hunter 256: 29,444 to 24,179 pts; moon 256: 19,112 to 13,215; full size and 4 MP-only traces unchanged. Corrections to the Queue: city rows were measured with leftover state (real city 256: 7,287 to 6,523; 128: 4,294 to 3,427), and curves on is affected slightly (hunter 256: 28,220 to 27,471). Worked? Yes, 0 JS errors.
