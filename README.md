@@ -3,22 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### SVG export: smaller files (relative coordinates and trimming)
-**Status:** Not yet authorized. **Target version:** v0.48. Builds on `buildSvg`, `svgRingsD`, `svgNum` and the Output tab's Decimals switch (Stage 7A). JONV, JONP and PNG are not touched.
-**Measured today (prototype in a scratch script, not in the app), hunter at 16 colors, straight-edged trace:** 95,381 bytes raw, 13,477 gzip. With the changes below: 70,277 raw (-26%), 11,044 gzip (-18%). Curves on, 1 decimal: 169,526 raw / 22,785 gzip down to 122,487 / 17,685 (-28% / -22%). Curves on, 2 decimals: 179,807 / 24,981 down to 132,083 / 19,752 (-27% / -21%). Almost all of it comes from relative coordinates.
-**Why:** the SVG writes every point as an absolute `L123.4 56.7`. Relative moves (`l2 -1`) are shorter because most points are a few pixels from the last one. This is what SVGO's convertPathData does, and it costs nothing in quality.
-- **Relative coordinates:** paths are written as `M` then `l`, `c`, `h`, `v`, `z` (lowercase, relative). A horizontal or vertical step becomes `h` or `v`. The running position is tracked from the **rounded** values, so rounding errors never pile up along a path. Same rule for curve segments (`c`).
-- **Number format:** no leading zero (`.5`, `-.5`), no space before a minus sign or before a second decimal point, no space after a command letter.
-- **Lines:** newlines between elements are dropped. Indentation is already none.
-- **Hex colors:** `#ffffff` written as `#fff` when the pairs repeat (only for fills and strokes we write).
-- **Names:** `data-name` on groups and paths **stays on by default**, because it is how Boxy SVG, Inkscape and Illustrator show your layer and part names. A new switch **"Include names"** (on by default) under Decimals; off drops them (about 0.7% smaller on the hunter). *(Added by Claude. Change before authorizing if wanted.)*
-- **Stroke join:** `stroke-linejoin="round"` moves once to the `<svg>` root instead of every stroked path. Rendering is identical. Only written if at least one part has a stroke. *(Added by Claude. Change before authorizing if wanted.)*
-- **Output tab status:** the line under the file name shows the gzip size too, for example "93 KB, 13 KB gzipped, 16 parts", worked out with the browser's `CompressionStream` (shown after a moment; left out where the browser lacks it). No .svgz download in this build (proposal only). *(Added by Claude. Change before authorizing if wanted.)*
-- **Not in this build:** merging same-color parts into one path (it would destroy your parts and layers in the editor; a "Compact, no parts" mode could come later), Visvalingam or curve refit (done in the app by Simplify), a 0-decimals option, a .svgz download, and any change to what is drawn.
-- **Reference data:** the hidden `vt-reference` group (points and axis) is written with the same number rules; it still reads back the same.
-- **Check list:** render the old and the new SVG of the hunter (curves off, curves on, 1 and 2 decimals) through Chromium at 2x and compare pixels: zero differing pixels beyond 0.01% of the canvas (anti-aliasing at most); a shape with a hole, an open line with a stroke, a smooth-curve shape, an opacity below 100, a part with no fill, and a file with the symmetry axis on all match visually; the reference points and axis read back with the same values; paths contain only `M m l c h v z` letters and end with `z` for closed rings (and no `z` for open ones); sizes measured and printed before and after for all four cases (expect about the numbers above); no `-0`, no double spaces, no `NaN`; "Include names" off removes every `data-name`, on keeps them; gzip figure appears on the Output status line and is within 2% of Node's gzip of the same text; the file opens in Boxy SVG or any SVG viewer with the same artwork (screenshot pair in the reply); PNG and JONV output unchanged (same bytes as v0.47 for the same project); earlier checks pass; 0 JS errors.
-- **Risk:** low to medium. The geometry writer is shared by the SVG download and the Output preview, so a mistake would show up in both at once. Rounding drift is the classic bug in relative paths, which is why the writer tracks rounded positions and the check compares real pixels, not text.
-
 
 ## Build Planner
 
@@ -203,8 +187,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 49. P20: points per layer, Merge down (v0.44)
-`index.html`: `partRow` and `renderLayers` (second line "N pts" per row, "N · X pts" per group header), `partBelow`, `mergeOk`, `mergeSync`, `mergeDown`, button `#ctx-merge` in the Actions pane. Counts add up to the stats total; Merge down removes the part, selects the one below, one undo step; disabled for bottom, locked, drawn parts. Fits at 390 and 360 px. Worked? Yes, 0 JS errors.
 
 ### 50. P36: drag handles on the selected shape (v0.45)
 `index.html`: `hdOn`, `hdList`, `drawHandles`, `hdBegin/hdMove/hdEnd/hdCancel`, hooks in `onTouchStart/Move/End` and `drawParts`. Corners scale uniformly about the opposite corner, edges stretch one axis; 40 px grab area; small shapes get 4 outward corners; zero-size axes get no handle; clamp 0.02 to 50; one undo step "Resize part"; a handle drag never pans; a second finger cancels it; tap on a handle is consumed. Worked? Yes, 0 JS errors.
@@ -217,3 +199,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 53. Simplify Path: default distance 2 px (v0.47)
 `index.html`: `simp.dist` 1 to 2. Panel opens at 2.0 px; hunter's biggest part previews 1,310 to 1,024 points. Worked? Yes, 0 JS errors.
+
+### 54. SVG export: relative coordinates and trimming (v0.48)
+`index.html`: `svgRingsD` (M absolute, then l/h/v/c/z relative, rounded running position), `svgHex`, `buildSvg(dec, square, names)` (no newlines, stroke-linejoin once on the root, optional `data-name`), `gzipSize`, Output status shows the gzip size, "Layer names in the SVG" On/Off switch. Hunter, measured: curves off 96,182 to 71,050 bytes (-26%), gzip 13,793 to 11,434; curves on 1 decimal 170,327 to 123,268, gzip 23,111 to 18,095. All 10,395 points identical to v0.47; rendered pixels match; JONV bytes identical. Worked? Yes, 0 JS errors.
