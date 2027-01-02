@@ -103,10 +103,10 @@ Status: **Open** (not built), **Done** (built), **Set aside** (decided against, 
 ### P35. Search box in the Layers panel
 - Proposed in: Boxy SVG review. Type to filter parts by name. Traces can produce hundreds of parts, so finding "Color 12" or "Wing" by scrolling gets slow.
 
-### P37. "Working size" for tracing
-- Proposed in: Size tip (Boxy SVG Vectorize panel, which defaults to 512). A setting on Auto Trace that sets the resolution the trace reads, independent of the canvas, so a large canvas can still trace small and fast with a small file. `getRaster()` already scales the sampling raster down (`SAMPLE_MAX_PIXELS`, 4 MP) and keeps shapes in canvas units, so this is mostly a user-set cap in place of that constant, plus wording. Trade-off: coarser staircases at a big canvas, so it pairs with Simplify. Measured file sizes per canvas width are in the Size tip Queue entry.
-
 ## Done
+
+### D13. Working size (was P37)
+- Proposed in: Size tip (Boxy SVG Vectorize panel). Built in v0.51: Load tab slider, 0 = full, the trace reads a smaller copy of the image; saved with the project.
 
 ### D12. Snap toggle (was P29)
 - Proposed in: Boxy SVG review. Built in v0.49: magnet button; snaps drawn and Move-tool points to part corners, the axis and canvas edges.

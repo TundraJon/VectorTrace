@@ -3,36 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### P37: Working size (trace at a smaller size than the canvas)
-**Status:** Not yet authorized. **Target version:** v0.51. Source: P37 in PROPOSALS.md (Boxy SVG's Vectorize panel "working size"). Builds on `getRaster()` (it already scales the sampling raster down above 4 MP and keeps everything in canvas units), `traceSig`, the Denoise control on the Load tab, and the snapshot/JONP state (`snapObject`).
-**Why:** today the canvas size is the trace resolution, and a big canvas means a big file (measured in the size tip: each doubling is about 3x). With a working size you keep the big canvas, and the trace reads a smaller copy, so it is faster and the file is smaller.
-**Measured with a scratch prototype (not in the app), canvas = image size, Auto Pick 16 colors (city: 12), straight-edged trace, file = SVG at 1 decimal:**
-
-| Image (canvas) | Working size | Reads at | Points | SVG raw | SVG gzip | Time |
-|---|---|---|---|---|---|---|
-| Moon (2200x2700, over 4 MP) | full | 1805x2216 | 110,300 | 863 KB | 272 KB | 2.1 s |
-| | 1024 | 834x1024 | 75,906 | 591 KB | 171 KB | 0.9 s |
-| | 512 | 417x512 | 43,874 | 387 KB | 64 KB | 0.6 s |
-| | 256 | 209x256 | 13,215 | 128 KB | 18 KB | 0.2 s |
-| Hunter (848x1264) | full | 848x1264 | 56,005 | 369 KB | 108 KB | 0.9 s |
-| | 512 | 343x512 | 48,435 | 378 KB | 65 KB | 0.5 s |
-| | 256 | 172x256 | 24,179 | 208 KB | 30 KB | 0.3 s |
-| City (1080x946, flat art) | full | 1080x946 | 8,134 | 48 KB | 8.0 KB | 0.5 s |
-| | 256 | 256x224 | 6,523 | 51 KB | 7.6 KB | 0.1 s |
-| | 128 | 128x112 | 3,427 | 30 KB | 4.6 KB | 0.1 s |
-
-**What that says (so the decision is honest):** it is a big win on photos (moon at 256: 88% fewer points, gzip 272 KB to 18 KB), a moderate one at 512, and almost nothing on flat art that is already clean (city). Raw size can even grow at mild reductions (hunter at 1024 was 456 KB against 369 KB), because the shapes land on non-whole canvas coordinates; gzip and the new relative-coordinate SVG (v0.48) absorb most of that. At 256 on a 1264 px image the look is a coarse poster, still readable (screenshot in the build reply).
-- **Control:** a slider with number box, **"Working size (0 = full)"**, on the **Load tab**, under the canvas size row and above the size tip, next to Denoise and Remove background (they also prepare the image for the trace). *(Added by Claude: the Planner said Auto Trace; Load fits better because it is image prep and the canvas size is right above it. Change before authorizing if wanted.)*
-- **Range:** 0 to 2048, step 16. **0 means full**: exactly today's behavior, including the 4 MP cap, and the default. A value from 1 to 63 acts as 64. The value is the **longest side** of what the trace reads, in pixels. It never enlarges: if the canvas is already smaller than the value, nothing changes.
-- **Readout under the slider:** "Trace reads at 512 x 448 px (0.47 of the canvas)", or "Trace reads at the full canvas size", or "Reduced by the 4 MP limit: reads at 1,805 x 2,216 px". It updates live as you type or slide.
-- **How it works:** one shared function `rasterScale(W, H)` returns the reduction, `min(1, sqrt(4 MP / (W*H)), working / longest side)`, and `getRaster()` and the readout both use it. The raster's cache key and `traceSig` include the setting, so changing it rebuilds the raster and the color masks, and marks an existing trace out of date (as a canvas size change does). Color picks are stored in canvas units, so they stay valid.
-- **What it changes downstream (all already scaled by the raster factor in the code):** Auto Pick, sampling taps, Remove background, Denoise (fast and stronger per pixel at small sizes), the speck size and simplify tolerance (in canvas px, so the same look of detail loss as other sizes), the corner window in curve mode. Shapes and exports stay in canvas units.
-- **Saved:** with the project and snapshots (in `snapObject`, so also in JONP). Not app-wide. No conversion for old saves (you said none are needed).
-- **Not undoable,** like the other Lines and color sliders (they are settings, not edits).
-- **Not in this build:** an automatic working size, changing the size tip text (a later sentence can point here), sub-pixel or smoothed coordinates to shrink raw files at mild reductions, and any change to Fine Edit or the exports.
-- **Check list:** 0 gives the same point counts as v0.50 on the hunter, city and moon; the three images at 512 and 256 print the table above (within 5%); the readout is correct for under-cap, over-cap (moon) and larger-than-canvas values; changing the value marks the trace out of date and a re-run uses the new size; Auto Pick, a manual tap and Remove background still pick the right pixels at 256 (tap lands on the same canvas point, within one raster pixel); a saved project and a snapshot keep the value and restore it; the canvas-size tip still shows; Denoise at 5 on the moon at 256 is faster than at full (timing printed); undo of a trace still works; slider and number box in sync, 40 px targets at 390x844 and 360x640 with the tip below; earlier checks pass; 0 JS errors.
-- **Risk:** medium. It touches the raster that every color and trace function reads. The default (0) keeps today's numbers exactly, which the check list proves first. The visible cost is a coarser outline at small sizes, which is the point of the setting and why it is a slider you choose.
-
 
 ## Build Planner
 
@@ -219,8 +189,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 52. Simplify Path: Distance mode (v0.46)
-`index.html`: `simplifyDist` (Ramer-Douglas-Peucker), `simplifyRings(..., mode)`, `simpMode`, Distance/Angle switch and 0.1 to 20 px slider in the Simplify panel. Angle mode gives the v0.45 counts exactly. Measured on the hunter's biggest part (1,310 points, already simplified at trace time): Angle 5 deg 1,308; Distance 1 px 1,306, 2 px 1,024, 5 px 609; worst deviation stays within the setting. Worked? Yes, 0 JS errors.
 
 ### 53. Simplify Path: default distance 2 px (v0.47)
 `index.html`: `simp.dist` 1 to 2. Panel opens at 2.0 px; hunter's biggest part previews 1,310 to 1,024 points. Worked? Yes, 0 JS errors.
@@ -233,3 +201,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 56. Size tip on the Load tab (v0.50)
 `index.html`: `sizeTipSync()` and `#size-tip` under the canvas size row (always-on tip, notes for over 1,024 px, over 4 MP and Match Image); called from `setCanvasSize` and where an image loads or clears. Text only; trace output unchanged. The Load sheet already scrolled, and the tip scrolls into view (worst case six lines at 390 px). Worked? Yes, 0 JS errors.
+
+### 57. P37 Working size (v0.51)
+`index.html`: `work`, `workEff()`, `rasterScale()` (shared by `getRaster` and the readout), `workReadSync()`, Load tab slider `#work-host` (0-2048, step 16; 1-63 act as 64); in `traceSig` and `snapObject`. 0 matches v0.50 exactly. Real point counts are higher than the Queue table (no tolerance floor in the build): hunter 512 = 51,380, 256 = 29,444 (full 56,005). Worked? Yes, 0 JS errors.

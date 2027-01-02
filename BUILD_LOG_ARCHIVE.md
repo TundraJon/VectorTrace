@@ -110,3 +110,6 @@
 
 ### 51. Single-file rule lifted (docs only)
 `CLAUDE.md` Target environment and spec Sec 1 Tech Stack (spec v1.9): separate HTML, CSS and JS files are allowed; offline, no CDN and no frameworks still apply. The app stays one file for now. No app code changed (v0.45). Worked? Yes, text checked.
+
+### 52. Simplify Path: Distance mode (v0.46)
+`index.html`: `simplifyDist` (Ramer-Douglas-Peucker), `simplifyRings(..., mode)`, `simpMode`, Distance/Angle switch and 0.1 to 20 px slider in the Simplify panel. Angle mode gives the v0.45 counts exactly. Measured on the hunter's biggest part (1,310 points, already simplified at trace time): Angle 5 deg 1,308; Distance 1 px 1,306, 2 px 1,024, 5 px 609; worst deviation stays within the setting. Worked? Yes, 0 JS errors.

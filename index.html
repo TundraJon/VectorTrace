@@ -569,6 +569,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
       <label class="size-field hit-pad"><input class="num" id="canvas-h" type="number" inputmode="numeric" min="1" max="10000" step="1" aria-label="Canvas height"></label>
       <button class="btn hit" id="btn-match-image" disabled>Match Image</button>
     </div>
+    <div id="work-host"></div>
     <span class="sub" id="size-tip" hidden></span>
   </div>
   <div class="output-controls" id="output-controls" hidden>
@@ -686,7 +687,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.50';
+const APP_VERSION = 'v0.51';
 
 /* =====================================================================================
    State
@@ -1212,6 +1213,20 @@ function sizeTipSync() {
   if (W * H > SAMPLE_MAX_PIXELS) t += ' Over 4 MP the trace reads the image at a reduced size.';
   if (W === srcImg.naturalWidth && H === srcImg.naturalHeight && Math.max(W, H) > 1024) t += " Match Image uses the image's own size, which is often more than you need.";
   el.textContent = t; el.hidden = false;
+  workReadSync();
+}
+/* Readout under the working size slider: what size the trace actually reads, and which limit set it. */
+function workReadSync() {
+  const el = document.getElementById('work-read');
+  if (!el) return;
+  if (!srcImg) { el.hidden = true; return; }
+  const W = appState.canvasW, H = appState.canvasH, s = rasterScale(W, H);
+  const w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
+  const capS = Math.sqrt(SAMPLE_MAX_PIXELS / (W * H)), workS = workEff() ? workEff() / Math.max(W, H) : 1;
+  el.textContent = s >= 1 ? 'Trace reads at the full canvas size.'
+    : capS <= workS ? 'Reduced by the 4 MP limit: reads at ' + w.toLocaleString('en-US') + ' x ' + h.toLocaleString('en-US') + ' px.'
+    : 'Trace reads at ' + w.toLocaleString('en-US') + ' x ' + h.toLocaleString('en-US') + ' px (' + s.toFixed(2) + ' of the canvas).';
+  el.hidden = false;
 }
 function syncSizeInputs() {
   canvasWEl.value = appState.canvasW;
@@ -1771,7 +1786,7 @@ function resetWork() { /* the one list of what a new or empty project starts wit
   resetParts();
   resetPalette();
   resetSym();
-  resetBg(); dn.lvl = 0; dnSyncUi();
+  resetBg(); dn.lvl = 0; dnSyncUi(); work.v = 0; workSyncUi();
   clearUndo();
 }
 
@@ -1818,7 +1833,7 @@ function saveSnapshot(kind) {
 }
 function snapObject(kind) { /* the whole working state; the snapshot store and the project file both write this */
   return { projectId: session.projectId, savedAt: Date.now(), kind: kind, thumb: makeThumb(), canvasW: appState.canvasW, canvasH: appState.canvasH,
-    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, imgScale: imgScale, bg: bgSnap(), dn: dn.lvl, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap, curves: lines.curves, curveSmooth: lines.curveSmooth, cornerAngle: lines.cornerAngle }, trace: serializeTrace(), parts: serializeParts(), sym: symSnap(), refs: refSnap(), schema: 1 };
+    rotQuarters: rot.quarters, rotFine: rot.fine, flipX: flip.x, flipY: flip.y, imgOffX: imgOff.x, imgOffY: imgOff.y, imgScale: imgScale, bg: bgSnap(), dn: dn.lvl, wk: work.v, viewScale: view.scale, viewOffsetX: view.tx - canvasEl.clientWidth / 2, viewOffsetY: view.ty - canvasEl.clientHeight / 2, colors: serializeColors(), palette: { recent: palette.recent.slice() }, lines: { density: lines.density, smoothing: lines.smoothing, minRegion: lines.minRegion, gap: lines.gap, curves: lines.curves, curveSmooth: lines.curveSmooth, cornerAngle: lines.cornerAngle }, trace: serializeTrace(), parts: serializeParts(), sym: symSnap(), refs: refSnap(), schema: 1 };
 }
 let lastSnapAt = 0; /* when the newest snapshot of this session was taken; the background save uses it to stay under the keep-10 limit */
 function doSave(kind) {
@@ -2078,6 +2093,7 @@ function resumeSnapshot(en, sn) {
     syncScaleUi();
     Object.assign(bgRem, sn.bg); bgSyncUi();
     dn.lvl = sn.dn | 0; dnSyncUi();
+    work.v = sn.wk | 0; workSyncUi();
     clampImgOff();
     centerBtn.disabled = false; fitBtn.disabled = false;
     restoreColors(sn.colors);
@@ -2120,6 +2136,11 @@ function initLanding() {
    the same thing to the sampling raster and to the vector output. The raster is the canvas frame: the image rotated and
    flipped into W x H, capped at SAMPLE_MAX_PIXELS (scaled down above that; taps stay in frame units).
    ===================================================================================== */
+/* P37 working size: the longest side, in canvas px, that the trace reads (0 = full). Lets a big canvas trace from a smaller copy. */
+const work = { v: 0 };
+function workEff() { return work.v ? Math.max(64, work.v) : 0; } /* 1-63 act as 64: a tiny raster traces nothing useful */
+/* One place for how far the sampling raster is scaled down: the 4 MP cap and the working size, whichever is smaller. Never enlarges. */
+function rasterScale(W, H) { return Math.min(1, Math.sqrt(SAMPLE_MAX_PIXELS / (W * H)), workEff() ? workEff() / Math.max(W, H) : 1); }
 const MAX_COLORS = 32, SAMPLE_MAX_PIXELS = 4000000, TOL_SCALE = 4, DEFAULT_TOLERANCE = 20, FADE_MS = 250;
 /* A Subtract tap floods at half the tolerance: at the full tolerance a tap on, say, a purple blob inside a blue selection would
    flood straight back into the blue (the two colors are within tolerance of each other, or the purple would not be selected)
@@ -2150,8 +2171,8 @@ let raster = null, rasterGen = 0;
 function getRaster() {
   if (!srcImg) return null;
   const W = appState.canvasW, H = appState.canvasH;
-  if (raster && raster.src === srcImg && raster.W === W && raster.H === H && raster.q === rot.quarters && raster.f === rot.fine && raster.fx === flip.x && raster.fy === flip.y && raster.ox === imgOff.x && raster.oy === imgOff.y && raster.is === imgScale && raster.bk === bgKey() && raster.dk === dn.lvl) return raster;
-  const s = Math.min(1, Math.sqrt(SAMPLE_MAX_PIXELS / (W * H)));
+  if (raster && raster.src === srcImg && raster.W === W && raster.H === H && raster.q === rot.quarters && raster.f === rot.fine && raster.fx === flip.x && raster.fy === flip.y && raster.ox === imgOff.x && raster.oy === imgOff.y && raster.is === imgScale && raster.bk === bgKey() && raster.dk === dn.lvl && raster.wk === workEff()) return raster;
+  const s = rasterScale(W, H);
   const w = Math.max(1, Math.round(W * s)), h = Math.max(1, Math.round(H * s));
   const c = document.createElement('canvas');
   c.width = w; c.height = h;
@@ -2165,7 +2186,7 @@ function getRaster() {
   g.scale(imgScale, imgScale);
   g.imageSmoothingQuality = 'high';
   g.drawImage(srcImg, -srcImg.naturalWidth / 2, -srcImg.naturalHeight / 2);
-  raster = { src: srcImg, W: W, H: H, q: rot.quarters, f: rot.fine, fx: flip.x, fy: flip.y, ox: imgOff.x, oy: imgOff.y, is: imgScale, s: s, w: w, h: h, data: g.getImageData(0, 0, w, h).data, gen: ++rasterGen, bk: bgKey(), dk: dn.lvl };
+  raster = { src: srcImg, W: W, H: H, q: rot.quarters, f: rot.fine, fx: flip.x, fy: flip.y, ox: imgOff.x, oy: imgOff.y, is: imgScale, wk: workEff(), s: s, w: w, h: h, data: g.getImageData(0, 0, w, h).data, gen: ++rasterGen, bk: bgKey(), dk: dn.lvl };
   if (dn.lvl && getTraceWorker()) { raster.pending = true; dnMsgSync(); dnKick(); return raster; } /* cleaned in the worker; see dnKick */
   if (dn.lvl) dnApply(raster); /* P5: smooth the noise first, so Remove background and every sampler see the cleaned pixels */
   if (bgRem.on) bgApply(raster); /* Remove background: alpha 0 on the background, so every reader of the raster skips it */
@@ -2392,6 +2413,19 @@ function dnPut(v) { dn.lvl = v; dnSyncUi(); dnChanged(); }
     const prev = dnStart; dnStart = null;
     if (prev !== null && prev !== dn.lvl) pushUndo('Denoise', function () { dnPut(prev); });
   });
+})();
+
+/* P37 working size slider (Load tab). A setting like Denoise: saved with the project, not an undo step. */
+const workUi = {};
+function workSyncUi() { if (workUi.sl) workUi.sl.set(work.v); workReadSync(); }
+let workTimer = 0;
+(function buildWorkUi() {
+  const host = document.getElementById('work-host');
+  workUi.sl = createSliderPair({ label: 'Working size (0 = full)', min: 0, max: 2048, step: 16, value: 0, onChange: function (v) {
+    work.v = v; workReadSync(); clearTimeout(workTimer); workTimer = setTimeout(function () { markDirty(); refreshTraceUi(); render(); }, 150);
+  } });
+  host.appendChild(workUi.sl.el);
+  workUi.read = document.createElement('p'); workUi.read.className = 'sub'; workUi.read.id = 'work-read'; workUi.read.hidden = true; host.appendChild(workUi.read);
 })();
 
 /* ---------- Flood fill (4-connected scanline). Similarity: redmean-weighted RGB distance to the SEED pixel's color,
@@ -3373,6 +3407,7 @@ function traceSig() {
   if (lines.curves) parts.push('cv' + lines.curveSmooth + ',' + lines.cornerAngle); /* only when on, so straight traces stay current */
   if (imgOff.x || imgOff.y) parts.push('off' + imgOff.x.toFixed(1) + ',' + imgOff.y.toFixed(1));
   if (imgScale !== 1) parts.push('sc' + imgScale.toFixed(4)); /* only when not 100%, so old traces stay current */
+  if (workEff()) parts.push('wk' + workEff()); /* only when on, so full-size traces stay current */
   if (dn.lvl) parts.push('dn' + dn.lvl); /* only when on, so existing traces stay current */
   if (bgRem.on) parts.push('bg' + (bgRem.auto ? 'a' : bgRem.color) + ',' + bgRem.tol + ',' + bgRem.trim); /* only when on */
   colors.entries.forEach(function (e) {

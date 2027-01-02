@@ -1,5 +1,5 @@
 # VectorTrace App — Project Definition Document
-**Version:** 2.1  
+**Version:** 2.2  
 **Date:** January 2, 2027  
 **Status:** Build phase — Stages 0 to 7 built
 
@@ -149,6 +149,8 @@ Input tab. Load and position the source image before any tracing begins.
 - **Canvas Size:**
   - Manual width/height number inputs
   - "Match Image" button — auto-fills canvas dimensions from loaded image dimensions, remains manually editable after
+  - A size tip under the fields (about 2x the display size; notes for canvases over 1,024 px, over 4 MP, and Match Image on big images)
+  - **Working size** slider (0 = full, 64 to 2048 px, longest side): the trace reads a smaller copy of the image while the canvas stays the same size. Saved with the project. The trace never reads above 4 MP
 - One image at a time
 - No built-in crop — user handles cropping externally before loading
 - The viewport acts as the effective crop window — what is visible in viewport is what gets traced
