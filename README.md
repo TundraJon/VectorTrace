@@ -3,22 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Simplify Path: distance mode (Ramer-Douglas-Peucker)
-**Status:** Not yet authorized. **Target version:** v0.46. Source: the Needs Decision note "Simplify Path barely reduces points on real traces" (the distance-based option). Builds on `simplifyRing`, `simplifyRings`, `openSimp`, `simpPreview`, `simpClose` (Stage 5C) and `createSegmented`. The Angle rule stays exactly as it is.
-**Why:** the angle rule measures the turn at each point, and a traced outline turns a little at every point, so it removes about 0.1% at 5 degrees. A distance rule asks a better question: does the outline move by more than N px if this point goes? That is what Ramer-Douglas-Peucker does, and it is the standard way to cut points without changing the look.
-**What exists already (so the gain is honest):** the trace itself already runs a Douglas-Peucker pass (`simplify()` in the worker, 0.25 to 4 px, set by Point density and Smoothing), and with Curves on, Point density is not used. So this helps most on: curve-mode traces, shapes you drew or edited, mirrored and fitted shapes, and any part you want thinner than the trace made it, one part at a time with a preview.
-- **Mode switch:** the Simplify panel gets a two-option switch at the top, **Distance** and **Angle**. Angle is today's slider, unchanged. *(Added by Claude. Change before authorizing if wanted.)*
-- **Default mode:** Distance, because the angle mode does almost nothing on real traces. The chosen mode is remembered while the app is open, not saved. *(Added by Claude. Change before authorizing if wanted.)*
-- **Distance slider:** "Distance (px)", 0.1 to 20, step 0.1, default 1.0, with the usual paired number box. Units are canvas (frame) pixels, so it does not change with zoom. 1 px is the usual starting point for icons and logos. *(Added by Claude. Change before authorizing if wanted.)*
-- **Algorithm:** Douglas-Peucker per ring. A closed ring is split at the point farthest from point 0 and each chain is handled on its own; an open path keeps both ends. Every dropped point is within the distance of the new outline, so the result never strays more than the slider value. Sharp corners survive on their own because they are the farthest points.
-- **Selected points only:** same rule as today. With points selected in Point Edit, unselected points are fixed anchors and only the runs between them are simplified.
-- **Limits:** a closed ring never goes under 3 points and an open path never under 2 (the ring is left as it was, same as Angle mode). Smooth-node rings keep their node kinds with their points, as Angle mode does; the curve can shift a little because the handles are recalculated from the remaining nodes.
-- **Live preview, Confirm, Cancel, one undo step "Simplify path":** as today, including the "N to M points" line.
-- **Not in this build:** a check that the shorter outline does not cross itself or another ring (the trace pass has one; with distance under about 2 px the risk is very small, and Cancel and Undo are there), Visvalingam, a "best fit" auto distance, and any change to the trace-time simplify or its sliders.
-- **Spec:** Sec 8 ("Simplify Path button, slider 0.1 to 45 degrees") gets a line for the Distance mode when built (spec v2.0). The Needs Decision note on Simplify Path is closed.
-- **Check list:** hunter trace, one big part: point counts at 0.5, 1, 2, 5 px, printed next to the Angle result at 5 and 45 degrees; every original point lies within the slider distance of the simplified outline (measured, worst error at or under the setting); a square and a star keep all their corners at 1 px; a 2,000-point circle drops to far fewer points and still looks round at 1 px (screenshot before and after); open path keeps both ends; hole ring simplifies without dropping under 3 points; selected-only leaves unselected points untouched (same coordinates); smooth-node kinds follow their points; switching mode resets the preview to the new mode cleanly; Angle mode gives exactly the same point counts as v0.45 on the same part; Cancel and Undo restore rings exactly; a 10,000-point ring previews in under 150 ms per slider step; layout at 390x844 and 360x640 with the switch and slider (40 px targets); earlier checks pass; 0 JS errors.
-- **Risk:** low to medium. It is new math on live shapes, but it only runs on Confirm-able preview and is one undo step. The real risks are a self-crossing outline on very thin shapes at a large distance, and the smooth-node shift above. Defaults (1 px) keep both small.
-
 
 ## Build Planner
 
@@ -171,7 +155,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Symmetry angle: Sec 8 allows a specific angle, Sec 13 says no free-angle mode. Decided: 6B follows Sec 13 (Vertical / Horizontal / Horizontal-Vertical). The angle mode is deferred (see the Stage 6 Planner item); the .jon `setMirrorAxis` already stores two points, so no file change is needed later.
 - [ ] Minimum region size tops out at 500 px (my 4B choice). On a large canvas that is a small area; raise the limit or scale it with the canvas?
 - [ ] The 4B trace shows only on the Trace sub-tab. A way to see the image with and without the layers is in no spec line (see P16 in PROPOSALS).
-- [ ] Simplify Path barely reduces points on real traces (found in 5C). A traced outline is already a polygon with large turns at every point, so the angle rule removes about 0.1% on the hunter at 5° and about 23% at 45°; it only shines on dense runs like circles. Find the most efficient fix: a distance-based rule (drop a point if the outline moves less than N px), curve fitting (see P24 in PROPOSALS), or both. Not fixed; decide before changing.
+- [x] Simplify Path barely reduced points on real traces (5C). Distance mode (Douglas-Peucker) built in v0.46; it pays off from about 2 px up because the trace already simplifies at about 1 px. Curve mode and Visvalingam are not built.
 
 ## Build Log
 
@@ -201,8 +185,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 47. Nudge arrows for the reference points (v0.43)
-`index.html`: in the Reference points panel, a point chooser (shows your own names), four 40 px arrows (`nudgeRef()`, `nudgeSync()`), a position readout; 1 canvas px per tap, direction always as seen on screen; taps on one point within 2 s are one undo step; dragging a point chooses it. Checked at rotation 0, 90, and 17 plus Flip H; marker moves 1 px at 1x and 4 px at 4x. Worked? Yes, 0 JS errors.
 
 ### 48. Spec cleanup, v1.7 to v1.8 (docs only)
 `VectorTrace_ProjectDefinition.md`: header and Sec 16; Sec 2 pointer to Sec 13; reference points (nudge, Straighten), symmetry (snap, Mirror across axis, free-angle line removed); Sec 10 Concept, JONP structure rewritten to the built version 2 layout, JONV notes, coordinate clamp documented; theme in Sec 13; tap tolerance in Sec 4; reserved Sec 11. Needs Decision list updated, Symmetry angle mode closed. No app code changed (stays v0.43). Worked? Yes, spec checked against the code.
@@ -215,3 +197,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 51. Single-file rule lifted (docs only)
 `CLAUDE.md` Target environment and spec Sec 1 Tech Stack (spec v1.9): separate HTML, CSS and JS files are allowed; offline, no CDN and no frameworks still apply. The app stays one file for now. No app code changed (v0.45). Worked? Yes, text checked.
+
+### 52. Simplify Path: Distance mode (v0.46)
+`index.html`: `simplifyDist` (Ramer-Douglas-Peucker), `simplifyRings(..., mode)`, `simpMode`, Distance/Angle switch and 0.1 to 20 px slider in the Simplify panel. Angle mode gives the v0.45 counts exactly. Measured on the hunter's biggest part (1,310 points, already simplified at trace time): Angle 5 deg 1,308; Distance 1 px 1,306, 2 px 1,024, 5 px 609; worst deviation stays within the setting. Worked? Yes, 0 JS errors.

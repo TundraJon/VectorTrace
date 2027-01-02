@@ -1,5 +1,5 @@
 # VectorTrace App — Project Definition Document
-**Version:** 1.9  
+**Version:** 2.0  
 **Date:** January 2, 2027  
 **Status:** Build phase — Stages 0 to 7 built
 
@@ -347,8 +347,8 @@ Manual vector editing. Fully optional — use it to clean up auto-trace results 
 - Delete Unselected — removes everything not selected, ignores removed points
 
 #### Path Simplification
-- Simplify Path button — opens slider 0.1° to 45.0°
-- Degree value = angle difference threshold between consecutive segments
+- Simplify Path button — opens a panel with a **Distance** rule (default; slider 0.1 to 20 px, a point goes when the outline moves less than that; Ramer-Douglas-Peucker) and an **Angle** rule (slider 0.1° to 45.0°)
+- Angle value = angle difference threshold between consecutive segments
 - Live preview as slider moves
 - Confirm or cancel
 

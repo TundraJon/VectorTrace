@@ -95,3 +95,6 @@
 
 ### 46. P27: Straighten the image to Point A and Point B (v0.42)
 `index.html`: **Straighten to A and B** button in the Reference points panel (`straightenToPoints()`, `straightenApply()`): turns the image by the smallest angle (at most 45 degrees) that makes the A to B line vertical or horizontal, carries both points with it, switches symmetry on and puts the axis through both; confirm when a trace or parts exist; one undo step. 17, 70 and 45 degree skews, flip, offset and scale, and a roll into a quarter turn all end straight within 0.5 px; axis through both points under 0.001 px. Worked? Yes, 0 JS errors.
+
+### 47. Nudge arrows for the reference points (v0.43)
+`index.html`: in the Reference points panel, a point chooser (shows your own names), four 40 px arrows (`nudgeRef()`, `nudgeSync()`), a position readout; 1 canvas px per tap, direction always as seen on screen; taps on one point within 2 s are one undo step; dragging a point chooses it. Checked at rotation 0, 90, and 17 plus Flip H; marker moves 1 px at 1x and 4 px at 4x. Worked? Yes, 0 JS errors.

@@ -683,7 +683,7 @@ body.ctx-open .sheet{transform:translateY(calc(100% + 24px));visibility:hidden;t
 
 /* The one place the app version is written. Bump it by one on every build (v0.16, v0.17, ...); the splash, the Projects screen and the
    Settings header all read it. */
-const APP_VERSION = 'v0.45';
+const APP_VERSION = 'v0.46';
 
 /* =====================================================================================
    State
@@ -4587,7 +4587,7 @@ function drawPe(sp) {
 
 /* ----- Simplify Path: walk each ring; a point goes when the turn at it, measured from the LAST KEPT point, is under the angle.
    Slow curves collapse (the measured turn is small), sharp corners stay. With selected points only those can go. ----- */
-const simp = { open: false, id: null, before: null, rings0: null, st0: null, deg: 5, ui: null, text: null }; /* 5 deg default: Added by Claude. */
+const simp = { open: false, id: null, before: null, rings0: null, st0: null, deg: 5, mode: 'dist', dist: 1, ui: null, uiD: null, seg: null, text: null }; /* 5 deg and 1 px defaults, Distance first: Added by Claude. */
 const simpEl = document.getElementById('simp');
 function simplifyRing(q, st, deg, open) {
   const n = q.length / 2, th = deg * Math.PI / 180, keep = new Uint8Array(n);
@@ -4602,10 +4602,43 @@ function simplifyRing(q, st, deg, open) {
   }
   return kept < (open ? 2 : 3) ? null : { keep: keep, kept: kept };
 }
-function simplifyRings(rings0, st0, deg) {
+/* Distance mode: Ramer-Douglas-Peucker. The ring is cut into chains at fixed points (both ends of an open path, unselected points when only
+   some are selected, and for a closed ring with fewer than two of those, the point farthest from the first); each chain keeps its
+   farthest point while that point is more than eps from the chord. Every dropped point ends up within eps of the new outline. */
+function simplifyDist(q, st, eps, open) {
+  const n = q.length / 2, keep = new Uint8Array(n), anchors = [];
+  if (open) { keep[0] = 1; keep[n - 1] = 1; }
+  for (let i = 0; i < n; i++) if (keep[i] || (st && st[i] !== 1)) { keep[i] = 1; anchors.push(i); }
+  if (!open && anchors.length < 2) {
+    const a = anchors.length ? anchors[0] : 0; let far = -1, fd = -1;
+    for (let i = 0; i < n; i++) { if (i === a) continue; const dx = q[2 * i] - q[2 * a], dy = q[2 * i + 1] - q[2 * a + 1], d = dx * dx + dy * dy; if (d > fd) { fd = d; far = i; } }
+    if (far < 0) return null;
+    if (!anchors.length) anchors.push(a);
+    keep[a] = 1; keep[far] = 1; anchors.push(far); anchors.sort(function (x, y) { return x - y; });
+  }
+  const e2 = eps * eps, cnt = open ? anchors.length - 1 : anchors.length;
+  for (let c = 0; c < cnt; c++) {
+    const a = anchors[c], b = anchors[(c + 1) % anchors.length], m = ((b - a + n) % n) || n; /* chain a..b, m steps, wrapping on a closed ring */
+    const stack = [0, m];
+    while (stack.length) {
+      const hi = stack.pop(), lo = stack.pop();
+      if (hi - lo < 2) continue;
+      const ia = (a + lo) % n, ib = (a + hi) % n, ax = q[2 * ia], ay = q[2 * ia + 1], ex = q[2 * ib] - ax, ey = q[2 * ib + 1] - ay, len2 = ex * ex + ey * ey;
+      let md = -1, mi = -1;
+      for (let k = lo + 1; k < hi; k++) {
+        const ik = (a + k) % n, qx = q[2 * ik] - ax, qy = q[2 * ik + 1] - ay, cr = qx * ey - qy * ex, d2 = len2 === 0 ? qx * qx + qy * qy : cr * cr / len2;
+        if (d2 > md) { md = d2; mi = k; }
+      }
+      if (md > e2) { keep[(a + mi) % n] = 1; stack.push(lo, mi, mi, hi); }
+    }
+  }
+  let kept = 0; for (let i = 0; i < n; i++) kept += keep[i];
+  return kept < (open ? 2 : 3) ? null : { keep: keep, kept: kept };
+}
+function simplifyRings(rings0, st0, deg, mode) { /* deg is degrees in Angle mode and pixels in Distance mode */
   let total = 0;
   const rings = rings0.map(function (r, ri) {
-    const res = simplifyRing(r.p, st0 ? st0[ri] : null, deg, r.open), n = r.p.length / 2;
+    const res = (mode === 'dist' ? simplifyDist : simplifyRing)(r.p, st0 ? st0[ri] : null, deg, r.open), n = r.p.length / 2;
     if (!res || res.kept === n) { total += n; return r; }
     const q = new Float32Array(res.kept * 2);
     const kk = r.k ? new Uint8Array(res.kept) : null;
@@ -4619,19 +4652,27 @@ function simpBuild() {
   simpEl.textContent = '';
   const head = document.createElement('div'); head.className = 'pal-head';
   const t = document.createElement('h3'); t.textContent = 'Simplify path'; head.appendChild(t); simpEl.appendChild(head);
+  simp.seg = createSegmented({ label: 'Rule', options: [{ value: 'dist', label: 'Distance' }, { value: 'angle', label: 'Angle' }], value: simp.mode, onChange: function (v) { simpMode(v); } });
+  simpEl.appendChild(simp.seg.el);
+  simp.uiD = createSliderPair({ label: 'Distance (px)', min: 0.1, max: 20, step: 0.1, value: simp.dist, onChange: function (v) { simpPreview(v); } });
   simp.ui = createSliderPair({ label: 'Angle (degrees)', min: 0.1, max: 45, step: 0.1, value: simp.deg, onChange: function (v) { simpPreview(v); } });
-  simpEl.appendChild(simp.ui.el);
+  simpEl.appendChild(simp.uiD.el); simpEl.appendChild(simp.ui.el);
   simp.text = document.createElement('p'); simp.text.className = 'sub'; simp.text.id = 'simp-text'; simpEl.appendChild(simp.text);
   const row = document.createElement('div'); row.className = 'ctx-grid';
   const c = document.createElement('button'); c.type = 'button'; c.className = 'btn hit'; c.id = 'simp-cancel'; c.textContent = 'Cancel'; c.addEventListener('click', function () { simpClose(false); });
   const o = document.createElement('button'); o.type = 'button'; o.className = 'btn btn-primary hit'; o.id = 'simp-ok'; o.textContent = 'Confirm'; o.addEventListener('click', function () { simpClose(true); });
   row.appendChild(c); row.appendChild(o); simpEl.appendChild(row);
 }
-function simpPreview(deg) {
-  simp.deg = deg;
+function simpMode(m) { /* show the slider of the chosen rule and preview it */
+  simp.mode = m; simp.seg.set(m);
+  simp.uiD.el.hidden = m !== 'dist'; simp.ui.el.hidden = m !== 'angle';
+  simpPreview(m === 'dist' ? simp.dist : simp.deg);
+}
+function simpPreview(v) {
+  if (simp.mode === 'dist') simp.dist = v; else simp.deg = v;
   const f = findPart(simp.id);
   if (!f) return;
-  const res = simplifyRings(simp.rings0, simp.st0, deg), before = simp.rings0.reduce(function (a, r) { return a + r.p.length / 2; }, 0);
+  const res = simplifyRings(simp.rings0, simp.st0, v, simp.mode), before = simp.rings0.reduce(function (a, r) { return a + r.p.length / 2; }, 0);
   setRings(f.p, res.rings); model.dirty = true;
   simp.text.textContent = before.toLocaleString() + ' to ' + res.total.toLocaleString() + ' points' + (simp.st0 ? ' (selected points only)' : '');
   requestRender();
@@ -4644,7 +4685,7 @@ function openSimp() {
   if (pe.on) { peEnsure(sp); if (pe.nsel > 0) st0 = pe.state.map(function (s) { return s.slice(); }); }
   simp.open = true; simp.id = sp.id; simp.before = snapModel(); simp.rings0 = sp.rings; simp.st0 = st0;
   if (!simp.ui) simpBuild();
-  simpEl.hidden = false; simp.ui.set(simp.deg); simpPreview(simp.deg);
+  simpEl.hidden = false; simp.uiD.set(simp.dist); simp.ui.set(simp.deg); simpMode(simp.mode);
 }
 function simpClose(commit) {
   if (!simp.open) return;
