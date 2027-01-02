@@ -3,32 +3,6 @@ App to Trace images to Vectors
 
 ## Build Queue
 
-### Spec cleanup: VectorTrace_ProjectDefinition.md v1.7 to v1.8 (docs only)
-**Status:** Not yet authorized. **Target version:** none (a text edit to the spec and the Needs Decision list only; `APP_VERSION` stays v0.43, no app code changes). Each edit below is marked **Fix** (makes the spec match what is built or agreed) or **Decide** (needs your answer first).
-**Why:** the spec still describes things the app no longer does (Int16 coordinates in the project file, a separate group-name list), has numbering slips, and is missing the reference-point features built since. Wrapping and later stages should not build on stale text.
-
-**Edits that need no decision (Fix)**
-1. **Header:** "Version 1.7" to "1.8"; date to the edit date; status line to "Build phase: Stages 0 to 7 built". Sec 16: "locked as of v1.5" to "locked as of v1.5, updated through v1.8". Clears the v1.6 vs v1.5 note.
-2. **Sec 2, Settings Access:** "detailed in Section 14" to "Section 13". (Sec 14 is the Ship Builder logic list.)
-3. **Sec 8, Two Named Reference Points:** delete the duplicate line "Included in all export formats" (keep the one that names JONV). Add: "Can be nudged one pixel at a time with arrow buttons in the Reference points panel." and "A **Straighten to A and B** button turns the image so the line through the points is vertical or horizontal (whichever is closer), moves the points with it, and puts the symmetry axis through both."
-4. **Sec 8, Symmetry:** add "Points you place within 10 screen pixels of the centerline snap onto it" and "A **Mirror across axis** button in the part's Actions pane copies the selected part to the other side of the centerline."
-5. **Sec 10, Concept and Coordinate Encoding:** JONV keeps Int16 x 10. **JONP now stores coordinates as Float32** (exact round trip, no x10). Rewrite the Concept sentence so the x10 rule is "in the JONV export" and add one sentence for JONP.
-6. **Sec 10, JONP structure:** replace the block with what is built (version byte 2): magic, version, canvasW and canvasH as plain Int16, palette (colors, then empty names), two reference points (Float32 x and y, visible byte, name), imageFlag plus length-prefixed image bytes, a length-prefixed JSON block (project name, settings, trace, canvas state) with its length-prefixed array block, then a length-prefixed parts section of draw codes with Float32 coordinates and the JONP-only records 0x20 (part properties) and 0x22 (ring hole flag). Drop the separate group-name list (groups live in the parts section). Note that version 1 files are not read.
-7. **Sec 10, JONV structure:** canvas size is a plain Int16 (not x10); version byte is 2 only when the file has smooth nodes, otherwise 1; the mirror axis record (0x17) is written before the groups when symmetry is on. No other change.
-8. **Sec 8, Undo Stack:** "20 levels deep" stays (matches `UNDO_LIMIT`). No edit; listed so it is clear it was checked.
-9. **Sec 13, Theme:** add the theme setting (Blueprint Cyanotype or Sage Botanical, each light or dark, remembered between sessions) so the settings list matches the app. Clears the "Theme not in Sec 13" note.
-10. **Sec 4, Tap Tolerance:** add "(canvas elements: shapes, lines, points). Buttons and controls use a 40 px visual size with a 44 px minimum tap area." Clears the 40/44 vs 12 to 15 px note.
-11. **Needs Decision list:** tick the items the edits above resolve; leave the rest.
-
-**Edits that need your answer (Decide)**
-- **D1. Big canvases in JONV.** On 2026-06 you resolved that the file header carries a per-file scale so big canvases do not overflow Int16 x 10. It was **not built**: the encoder clamps at plus or minus 3276.7 and the Output tab reports how many coordinates were clamped. With a 10,000 px maximum canvas, anything past about 6,550 px wide clamps. Options: **(a)** write the spec as built (clamp plus warning) and add a Planner item to build the scale later; **(b)** build the scale now as its own build (changes the JONV header and reader, so version byte 3). **My pick: (a).** Edit 7 changes to match your answer.
-- **D2. Missing Section 11.** Options: **(a)** insert a one-line "## 11. (Reserved)" so every existing "Sec 12 / 13 / 14" reference in the spec, the code comments and this README stays valid; **(b)** renumber 12 to 16 down by one and update every reference. **My pick: (a).**
-- **D3. Free-angle symmetry.** Sec 8 says the centerline "can also be set to specific angle"; Sec 13 says there is no free-angle mode. Straighten to A and B (v0.42) covers the real need (a skewed reference image) without one. Options: **(a)** delete the Sec 8 line and keep Sec 13 as is; **(b)** keep a free-angle mode in the spec as a future item. **My pick: (a)**; close the Planner item "Symmetry angle mode".
-
-**Not in this edit:** rewriting any locked behaviour, renaming sections, changing the Stage list in the Planner, or touching the app.
-**Check:** after the edit, search the spec for "Int16", "Section 14", "v1.5", "angle" and "Included in all export" and confirm each hit reads correctly; every Sec number cited in `index.html` comments still points at the right section; the Needs Decision list shows only real open items.
-**Risk:** none for the app. The risk is wording: a spec line edited to match the build can hide a build mistake. Each Fix edit above names the code it was checked against.
-
 
 ## Build Planner
 
@@ -138,7 +112,7 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Line tool: two points, open path (Sec 8)
 - [x] Auto-commit shapes; each point and each completion is one undo step (Sec 8)
 - [x] Symmetry toggle: visible, draggable centerline, snap indicator, number input for position, live mirrored half (Sec 8)
-- [ ] Symmetry angle mode (deferred): a number box 0-180 degrees in Settings for a non-orthogonal centerline (Sec 8, line 381). Does not change the file format.
+- [x] Symmetry angle mode: dropped. Straighten to A and B (v0.42) turns the image instead, and the spec's free-angle line was removed in v1.8.
 - [x] Two named reference points: default Point A / Point B, renamable, visibility toggle, draggable, saved in project (Sec 8). Export is a Stage 7 item.
 
 ### Stage 7 — Output and File Formats
@@ -159,17 +133,18 @@ Stage order is as approved. Stage 0 added at user's request (visual design pass 
 - [x] Open-path guard (v0.29): force fill off on any part whose rings are all open, in `afterModel` / `restoreParts`, so a missed code path can never show a fill. Plus a scratch regression test that runs every operation on an open part. (Overrides a deliberate filled arc; needs an explicit exception if that is ever wanted.)
 
 ### Needs Decision (logged inconsistencies, not fixed)
-- [x] JONP body: hybrid built in 7C3 (shapes, palette, reference points and groups as binary; settings and trace data as JSON plus one array block). Float32 coordinates, version byte 2. Sec 10 still says Int16 x10 for coordinates and lists a separate group-name list; update the spec text to match.
-- [ ] JONV canvas size is a plain Int16 (not x10) as of 7C2; Sec 10 says "Int16, canvas width", so no spec change needed, but the 7C1 build wrote it x10 (v0.26, never shipped).
-- [ ] Doc has no Section 11 (numbering jumps 10 to 12)
-- [ ] Header says v1.6; Sec 16 says locked as of v1.5
-- [ ] Symmetry: Sec 8 allows a specific non-orthogonal angle; Sec 13 says no free-angle mode and a fixed 44° snap
-- [ ] Sec 2 points to Sec 14 for settings; settings are Sec 13
-- [ ] Reference-points "included in all export formats" line appears twice in Sec 8
+- [ ] JONV per-file coordinate scale (user-approved earlier) is not built: coordinates clamp at plus or minus 3276.7 and the Output tab reports the count; canvases wider than about 6,550 px are affected. Spec v1.8 documents the clamp. Build the scale later if big canvases matter (JONV version byte 3).
+- [x] JONP body: hybrid built in 7C3 (shapes, palette, reference points and groups as binary; settings and trace data as JSON plus one array block). Float32 coordinates, version byte 2. Spec Sec 10 updated to match in v1.8.
+- [x] JONV canvas size is a plain Int16 (not x10) as of 7C2; Sec 10 says "Int16, canvas width", so no spec change needed, but the 7C1 build wrote it x10 (v0.26, never shipped).
+- [x] Doc has no Section 11 (numbering jumps 10 to 12). Resolved in spec v1.8: a reserved Section 11 line keeps every reference valid.
+- [x] Header says v1.6; Sec 16 says locked as of v1.5. Resolved in spec v1.8.
+- [x] Symmetry: Sec 8 allowed a specific non-orthogonal angle; Sec 13 says no free-angle mode. Resolved in spec v1.8: the Sec 8 line is gone; Straighten to A and B covers the skewed-image need.
+- [x] Sec 2 points to Sec 14 for settings; settings are Sec 13. Fixed in spec v1.8.
+- [x] Reference-points "included in all export formats" line appeared twice in Sec 8. Fixed in spec v1.8.
 - [x] Int16 ×10 caps coordinates at ±3276.7; "Match Image" on a large photo (e.g. 4000 px) would overflow. Resolved by user: store a per-file scale in the header; the encoder picks the largest scale (up to x10) that fits the biggest coordinate and the decoder divides by it. Sec 10 and the Stage 7 spec need updating when that stage is queued
 - [ ] Stage 1 item "Visual design defined" now overlaps Stage 0
-- [ ] Theme setting is not in the source doc's Sec 13; Sec 13 needs updating if approved
-- [ ] Touch target 40/44px vs Sec 4 tap tolerance 12-15 px: confirm Sec 4 applies to canvas elements only
+- [x] Theme setting is not in the source doc's Sec 13. Sec 13 now lists the two themes with light and dark modes (spec v1.8).
+- [x] Touch target 40/44px vs Sec 4 tap tolerance 12-15 px. Sec 4 now says the 12 to 15 px radius is for canvas elements and controls are 40 px with a 44 px tap area (spec v1.8).
 - [ ] Sage layer names can truncate at 360px wide ("Horizo…" for "Horizon line"); row has little room at that width (seen in Stage 0 mockup)
 - [x] Tab bar position: spec Sec 2 says tabs "across the top"; the approved Stage 0 mockup showed them at the bottom. Resolved by user: tabs on top (built in 1A)
 - [ ] Sec 13 puts custom canvas-background presets inside the project file, but there are no projects until Stage 2 (JONP in Stage 7). Queue 1B keeps them in localStorage for now
@@ -206,8 +181,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 
 
-### 43. Denoise in the worker (v0.39)
-`index.html`: `dnCore()` is shared by the main thread and the trace worker; `getRaster()` returns a pending raster while the worker cleans a copy (`dnKick`, `dnFinish`, `dnPending`); Run Trace, Auto Pick and color taps wait; newest raster wins, stale answers dropped; main-thread fallback. 4 MP: longest main-thread gap under 150 ms, pixels identical to the main-thread filter, trace identical to v0.37. Worked? Yes, 0 JS errors.
 
 ### 44. P25: Mirror part across the axis (v0.40)
 `index.html`: Mirror across axis button next to Duplicate (`mirrorPart()`, `mirrorRing()`, `mirrorSync()`); reflects every ring with `symMirrorPt`, reverses point order and smooth flags; copy named "<name> mirror", unlocked, selected, one undo step. Vertical, dragged and horizontal axes exact to 0.0001 px; holes, curves and open Lines checked. **Differs from the Queue:** a locked part cannot be mirrored (the whole Actions pane is disabled for locked parts, same as Duplicate); the Queue said it would work. Worked? Yes, 0 JS errors.
@@ -220,3 +193,6 @@ _Entries before #18 are in `BUILD_LOG_ARCHIVE.md`._
 
 ### 47. Nudge arrows for the reference points (v0.43)
 `index.html`: in the Reference points panel, a point chooser (shows your own names), four 40 px arrows (`nudgeRef()`, `nudgeSync()`), a position readout; 1 canvas px per tap, direction always as seen on screen; taps on one point within 2 s are one undo step; dragging a point chooses it. Checked at rotation 0, 90, and 17 plus Flip H; marker moves 1 px at 1x and 4 px at 4x. Worked? Yes, 0 JS errors.
+
+### 48. Spec cleanup, v1.7 to v1.8 (docs only)
+`VectorTrace_ProjectDefinition.md`: header and Sec 16; Sec 2 pointer to Sec 13; reference points (nudge, Straighten), symmetry (snap, Mirror across axis, free-angle line removed); Sec 10 Concept, JONP structure rewritten to the built version 2 layout, JONV notes, coordinate clamp documented; theme in Sec 13; tap tolerance in Sec 4; reserved Sec 11. Needs Decision list updated, Symmetry angle mode closed. No app code changed (stays v0.43). Worked? Yes, spec checked against the code.

@@ -1,7 +1,7 @@
 # VectorTrace App — Project Definition Document
-**Version:** 1.7  
-**Date:** June 16, 2026  
-**Status:** Planning Phase — Complete (pre-build)
+**Version:** 1.8  
+**Date:** January 2, 2027  
+**Status:** Build phase — Stages 0 to 7 built
 
 ---
 
@@ -59,7 +59,7 @@ Format: `[-/1247 pts]  [12 colors]  [38 layers]  [400×300]`
 - Canvas size — current width × height
 
 ### Settings Access
-A settings icon lives in the persistent stats strip at the top. Tapping it opens the settings panel (overlay/slide-down). Accessible from any tab at any time. Full settings panel contents detailed in Section 14.
+A settings icon lives in the persistent stats strip at the top. Tapping it opens the settings panel (overlay/slide-down). Accessible from any tab at any time. Full settings panel contents detailed in Section 13.
 
 ---
 
@@ -91,7 +91,8 @@ Every single slider in the entire app must have a paired number input box next t
 ### Tap Tolerance
 - Forgiving tap detection on all selectable elements — shapes, lines, points
 - Tap NEAR a line, point, or shape edge is sufficient — never requires pixel-perfect accuracy
-- Generous hit radius of approximately 12-15 pixels around any selectable element
+- Generous hit radius of approximately 12-15 pixels around any selectable element on the canvas (shapes, lines, points)
+- Buttons and controls are drawn 40 px and have a tap area of at least 44 px
 
 ---
 
@@ -378,7 +379,8 @@ Manual vector editing. Fully optional — use it to clean up auto-trace results 
 - Visible centerline on canvas when active, hidden when off
 - Centerline is draggable to any position
 - Snaps to perfect vertical or horizontal with visual indicator when dragging near 0° or 90°
-- Can also be set to specific angle for non-orthogonal symmetry
+- Points placed within 10 screen pixels of the centerline snap onto it, so mirrored halves meet without a gap
+- A **Mirror across axis** button in the selected part's Actions pane copies the part to the other side of the centerline (one undo step)
 - Precise position settable via number input
 - Draw one half of a shape — mirrored half appears simultaneously on other side of centerline
 - Move centerline to new position for next shape — workflow for drawing multiple symmetric objects
@@ -393,8 +395,9 @@ Manual vector editing. Fully optional — use it to clean up auto-trace results 
 - Toggle visibility on/off without deleting
 - Repositionable by dragging at any time
 - Stored in project file
-- Included in all export formats
 - Included in all export formats, including the [JONV] binary format (Section 10)
+- Can be nudged one pixel at a time: the Reference points panel has a point chooser and four arrow buttons, with a position readout
+- A **Straighten to A and B** button turns the image so the line through the two points is exactly vertical or horizontal (whichever is closer, so never more than 45°), moves the two points with the image, switches symmetry on and puts the axis through both points
 
 ---
 
@@ -426,47 +429,54 @@ Visually distinct from the export zone (separate color treatment / labeled divid
 ## 10. THE .JON BINARY FILE FORMAT ✅ LOCKED
 
 ### Concept
-One file format, two modes, distinguished by a 4-byte magic header. Designed for maximum compactness — floats are converted to Int16 (×10 scale, 1 decimal precision preserved), colors are packed as 3-byte RGB instead of 7-character hex strings, and mirrored/symmetric shapes are stored once with a runtime mirror flag instead of being duplicated in the file.
+One file format, two modes, distinguished by a 4-byte magic header. Designed for maximum compactness — in the [JONV] export floats are converted to Int16 (×10 scale, 1 decimal precision preserved), while the [JONP] project file keeps exact Float32 coordinates so a saved project reloads identically. Colors are packed as 3-byte RGB instead of 7-character hex strings, and mirrored/symmetric shapes are stored once with a runtime mirror flag instead of being duplicated in the file.
 
 ### File Type Headers
 - **[JONP]** — Project file. Fully round-trip editable. Contains everything needed to resume work.
 - **[JONV]** — Vector file. Lean export. Contains only what the game engine / renderer needs to draw the object.
 
 ### [JONP] Project File Structure
+All numbers are little-endian. This is the layout written by the app (format version 2). Version 1 files are not read.
 ```
 [JONP]          — 4 bytes, magic identifier
-[version]       — 1 byte, format version number
-[canvasW]       — Int16, canvas width
-[canvasH]       — Int16, canvas height
-[colorCount]    — 1 byte, number of palette colors
+[version]       — 1 byte, format version number (2)
+[canvasW]       — Int16, canvas width (plain, not ×10)
+[canvasH]       — Int16, canvas height (plain, not ×10)
+[colorCount]    — 1 byte, number of recent palette colors
 [colors...]     — 3 bytes each (RGB)
-[colorNames...] — variable length strings, null terminated
-[groupCount]    — 1 byte, number of layer groups
-[groupNames...] — variable length strings, null terminated
-[refPointA]     — 2x Int16 coordinates + null terminated name string
-[refPointB]     — 2x Int16 coordinates + null terminated name string
+[colorNames...] — one null terminated string per color (written empty)
+[refPointA]     — Float32 x, Float32 y (NaN = default position), 1 byte visible, null terminated name
+[refPointB]     — same layout
 [imageFlag]     — 1 byte, 0 = no image stored, 1 = image included
-[imageData...]  — present only if imageFlag = 1; base64 encoded source image
-[appState...]   — zoom, pan, rotation, active tab, current tool
-[partCount]     — Int16, number of parts
-[parts...]      — full editable part structure with all properties
-[drawCodes...]  — binary opcodes and coordinates (see opcode table)
+[imageLen]      — UInt32, present only if imageFlag = 1
+[imageData...]  — present only if imageFlag = 1; the original image file bytes
+[jsonLen]       — UInt32
+[json...]       — UTF-8 JSON: project name and created time, rotation, flips, image offset and scale, view, Remove background and Denoise settings, color picks, Lines settings, trace data, symmetry axis
+[blockLen]      — UInt32
+[block...]      — one block of typed-array data that the JSON points into (for example the traced rings)
+[partsLen]      — UInt32
+[parts...]      — groups and parts as draw codes (below)
 ```
-Source image storage is optional and user-controlled at save time via the imageFlag — keeps the file lean when the image isn't needed, but available when exact orientation/size verification matters.
+Groups are not listed separately: each group starts with beginGroup inside the parts section. Source image storage is optional and user-controlled at save time via the imageFlag. Coordinates in the parts section are Float32 (exact round trip), not ×10 Int16.
+
+**Parts section.** The JONV opcodes are reused with Float32 coordinates: `beginGroup` (length-prefixed name, then the group id as a null terminated string and a collapsed byte), then for each part the JONP-only record `0x20` (id, name, type byte, a flags byte for visible / locked / fill on / stroke on / match, fill RGB, stroke RGB, stroke width as Float32, opacity byte), then for each ring the JONP-only record `0x22` (hole flag) followed by `moveTo` / `moveToSmooth`, `lineTo` / `smoothTo` with Float32 x and y, and `closePath` unless the ring is an open path. `endGroup` closes a group and `endOfFile` ends the section.
 
 ### [JONV] Vector Export File Structure
 ```
 [JONV]          — 4 bytes, magic identifier
 [version]       — 1 byte, format version number
-[canvasW]       — Int16, canvas width
-[canvasH]       — Int16, canvas height
-[refPointA]     — 2x Int16 + null terminated name string
-[refPointB]     — 2x Int16 + null terminated name string
+[canvasW]       — Int16, canvas width (plain, not ×10)
+[canvasH]       — Int16, canvas height (plain, not ×10)
+[refPointA]     — 2x Int16 (×10) + null terminated name string
+[refPointB]     — 2x Int16 (×10) + null terminated name string
+[setMirrorAxis] — opcode 0x17 and its 4 coordinates, only when symmetry is on, written before the groups
 [drawCodes...]  — binary opcodes and coordinates, nothing else
+[endOfFile]     — opcode 0xFF
 ```
+The version byte is 2 when the file contains smooth-node opcodes (0x18, 0x19) and 1 otherwise, so a file with no curves is identical to the older format.
 
 ### Coordinate Encoding
-All coordinates are multiplied by 10 and rounded, then stored as a signed 16-bit integer (Int16). Example: -68.3 → -683 → stored in 2 bytes. A full x,y coordinate pair = 4 bytes. Range covers -3276.8 to +3276.7 in original units, more than sufficient for any canvas size used in this app.
+All coordinates are multiplied by 10 and rounded, then stored as a signed 16-bit integer (Int16). Example: -68.3 → -683 → stored in 2 bytes. A full x,y coordinate pair = 4 bytes. Range covers -3276.8 to +3276.7 in original units. This applies to the [JONV] export. Values outside the range are clamped to the ends, and the Output tab reports how many coordinates were clamped; with the 10,000 px maximum canvas this can happen on canvases wider than about 6,550 px. (A per-file scale in the header is planned but not built.) The [JONP] project file is not affected because it stores Float32 coordinates.
 
 ### Opcode Table (Complete)
 
@@ -509,6 +519,12 @@ Curves are stored as **auto-handle nodes**: a node is either a corner (`moveTo` 
 
 ### Design Rationale
 Replaces verbose canvas.js text calls (e.g. `ctx.beginPath(); ctx.moveTo(x,y);`) with single-byte opcodes, replaces 7-character hex color strings with 3-byte RGB values, and eliminates duplicated mirror-shape data via a runtime mirror flag. Result is a highly compact binary file relative to an equivalent text-based format.
+
+---
+
+## 11. (Reserved)
+
+This number is intentionally unused so that every reference to Sections 12 to 16 stays valid.
 
 ---
 
@@ -590,9 +606,9 @@ Settings icon lives in the persistent stats strip at the top, accessible from an
 - No free-angle/custom-angle mode — no identified use case for it
 
 **App theme**
-- Dark mode / Light mode toggle
+- Two themes, **Blueprint Cyanotype** and **Sage Botanical**, each with a **Light** and a **Dark** mode; the choice is remembered between sessions
 - Applies to the app's own UI chrome (panels, tool strip, context bar, settings, etc.) — independent from the canvas background color setting, which is separate and project-specific
-- Default: TBD when visual design is defined
+- Default: Blueprint Cyanotype, Light mode
 
 ### Explicitly NOT Settings (fixed, not user-adjustable)
 - Tap tolerance radius — fixed at approximately 12-15 pixels, not exposed to the user
@@ -625,7 +641,7 @@ Hunter in fur clothing running through snow with mountains and pine trees in bac
 
 ## 16. PLANNING STATUS
 
-All sections of this document are locked as of v1.5. Planning phase is complete — ready to proceed to build phase upon explicit instruction.
+All sections of this document were locked as of v1.5 and have been updated since to match the build (latest: v1.8). Planning phase is complete and the build is under way.
 
 **This document is a living reference, not a fixed contract.** Build-phase discoveries, technical constraints, or simply seeing something rendered and wanting it different are all expected and normal. When changes are needed mid-build, this document gets updated and both parties confirm agreement before proceeding — no unilateral changes by either side.
 

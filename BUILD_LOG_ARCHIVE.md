@@ -83,3 +83,6 @@
 
 ### 42. P12: Save when the app goes to the background (v0.38)
 `index.html`: `saveOnHide()` on `visibilitychange` (hidden) and `pagehide`: silent auto snapshot when changed, Auto-save on, Simplify closed and the newest snapshot over a minute old. Ten quick hide/show cycles add no snapshot. Worked? Yes, 0 JS errors.
+
+### 43. Denoise in the worker (v0.39)
+`index.html`: `dnCore()` is shared by the main thread and the trace worker; `getRaster()` returns a pending raster while the worker cleans a copy (`dnKick`, `dnFinish`, `dnPending`); Run Trace, Auto Pick and color taps wait; newest raster wins, stale answers dropped; main-thread fallback. 4 MP: longest main-thread gap under 150 ms, pixels identical to the main-thread filter, trace identical to v0.37. Worked? Yes, 0 JS errors.
